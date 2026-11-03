@@ -9,7 +9,6 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import {
-  KybStatus,
   PassportStatus,
   SCORE_MAX,
   passportHistoryMonths,
@@ -17,17 +16,19 @@ import {
   type RiskBand,
 } from '@fondealo/types';
 import { DEFAULT_PASSPORT_THEME, themeStyleVars, type PassportTheme } from '@/lib/passport-theme';
+import { passportTrustCopy } from '@/lib/passport-trust';
+import type { DataSource } from '@/lib/data/opportunities';
 import { ScoreRing } from './score-ring';
-import { Check, ShieldCheck, Sparkle } from './icons';
+import { Sparkle } from './icons';
 
 /**
  * Business Passport — the product's signature object, built in two layers:
  *
  * - **Identity layer** (top): who the business is and how it looks. The owner
  *   chooses the colours and pattern; the name comes from KYB.
- * - **Trust layer** (bottom): what Fondealo attests — KYB status, credit score,
- *   risk band, repayment history, on-chain verification. Fixed styling, never
- *   themed, so no colour choice can make a weak business look strong.
+ * - **Data layer** (bottom): recorded KYB state, score and repayment history,
+ *   with their source stated on the card. Fixed styling prevents a theme from
+ *   making a weak business look strong.
  *
  * Effects are hand-rolled — pointer-tracked 3D tilt, a mount reveal, a
  * holographic sheen, a score count-up, colour transitions via registered CSS
@@ -45,6 +46,7 @@ const BAND_META: Record<RiskBand, { label: string; from: string; to: string }> =
 
 export interface PassportV2Props {
   passport: Passport;
+  source: Exclude<DataSource, 'unavailable'>;
   /** `showcase` floats and never shows the log-out affordances; `full` is the dashboard credential. */
   variant?: 'full' | 'showcase';
   /** Business identity line (legal name + place). Omitted when the name isn't known. */
@@ -62,6 +64,7 @@ export interface PassportV2Props {
 
 export function PassportV2({
   passport,
+  source,
   variant = 'full',
   holder,
   theme = DEFAULT_PASSPORT_THEME,
@@ -74,7 +77,7 @@ export function PassportV2({
 
   const band = BAND_META[passport.riskBand];
   const status = passport.status ?? PassportStatus.Active;
-  const verified = passport.kybStatus === KybStatus.Accepted && status === PassportStatus.Active;
+  const trust = passportTrustCopy(source, passport.kybStatus, status);
   const statList = stats ?? [
     { k: 'Repaid', v: `${passport.loansRepaid}/${passport.loansTotal}` },
     { k: 'Streak', v: String(passport.onTimeStreak) },
@@ -148,7 +151,7 @@ export function PassportV2({
                 Fondealo
               </div>
               <div className="flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[0.22em] text-white/70">
-                Stellar
+                {t(trust.sourceLabel)}
                 <span
                   className="h-2 w-2 rounded-full"
                   style={{ background: 'var(--t-a)', boxShadow: '0 0 8px var(--t-a)' }}
@@ -170,12 +173,12 @@ export function PassportV2({
             </div>
           </section>
 
-          {/* ============ TRUST LAYER — fixed, verified by Fondealo ============ */}
-          <section aria-label={t('Verified credit standing')} className="fdo-trust">
+          {/* ============ RECORDED DATA AND ITS PROVENANCE ============ */}
+          <section aria-label={t('Passport data and provenance')} className="fdo-trust">
             <div className="flex items-center justify-between">
-              <StatusPill kyb={passport.kybStatus} status={status} verified={verified} />
+              <StatusPill label={t(trust.statusLabel)} />
               <span className="text-[9px] font-semibold uppercase tracking-[0.2em] text-white/35">
-                {t('Set by Fondealo')}
+                {t(source === 'demo' ? 'Illustrative data' : 'Recorded data')}
               </span>
             </div>
 
@@ -186,7 +189,7 @@ export function PassportV2({
                   {displayScore}
                 </span>
                 <span className="mt-1 text-[9px] font-medium uppercase tracking-[0.24em] text-white/45">
-                  {t('Credit /')} {SCORE_MAX}
+                  {t(source === 'demo' ? 'Sample score' : 'Recorded score')} / {SCORE_MAX}
                 </span>
                 <RiskBadge band={passport.riskBand} label={t(band.label)} />
               </div>
@@ -216,11 +219,8 @@ export function PassportV2({
             ) : null}
 
             <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3">
-              <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-brand-300">
-                <span className="fdo-passport__seal">
-                  <Check width={11} height={11} />
-                </span>
-                {t('Verified on-chain')}
+              <span className="text-[10px] font-semibold text-white/65">
+                {t(trust.recordLabel)}
               </span>
               <span className="flex items-center gap-2">
                 <span className="font-mono text-[10.5px] tracking-wide text-white/55">
@@ -240,6 +240,7 @@ export function PassportV2({
                 ) : null}
               </span>
             </div>
+            <p className="mt-2 text-[10px] leading-relaxed text-white/50">{t(trust.detail)}</p>
           </section>
         </div>
       </div>
@@ -249,42 +250,10 @@ export function PassportV2({
 
 /* ------------------------------- pieces ------------------------------- */
 
-function StatusPill({
-  kyb,
-  status,
-  verified,
-}: {
-  kyb: string;
-  status: PassportStatus;
-  verified: boolean;
-}) {
-  const t = useAppTranslation();
-
-  if (status !== PassportStatus.Active) {
-    const revoked = status === PassportStatus.Revoked;
-    return (
-      <span
-        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider ${
-          revoked
-            ? 'border-red-400/40 bg-red-400/10 text-red-200'
-            : 'border-amber-400/40 bg-amber-400/10 text-amber-200'
-        }`}
-      >
-        {revoked ? t('Revoked') : t('Frozen')}
-      </span>
-    );
-  }
+function StatusPill({ label }: { label: string }) {
   return (
-    <span
-      className={[
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider',
-        verified
-          ? 'border-brand-400/40 bg-brand-400/10 text-brand-200'
-          : 'border-white/15 bg-white/5 text-white/60',
-      ].join(' ')}
-    >
-      {verified ? <ShieldCheck width={12} height={12} /> : null}
-      {verified ? t('KYB verified') : t('KYB {p0}', { p0: kyb })}
+    <span className="inline-flex items-center rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-white/75">
+      {label}
     </span>
   );
 }
