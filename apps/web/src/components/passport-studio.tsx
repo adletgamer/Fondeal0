@@ -4,6 +4,7 @@ import { useAppTranslation } from './app-locale-provider';
 import { useActionState, useEffect, useState } from 'react';
 import { Button, Card } from '@fondealo/ui';
 import type { Passport } from '@fondealo/types';
+import type { DataSource } from '@/lib/data/opportunities';
 import { savePassportTheme, type ThemeResult } from '@/lib/actions/passport-theme';
 import {
   DEFAULT_PASSPORT_THEME,
@@ -33,11 +34,13 @@ const initialState: ThemeResult | null = null;
  */
 export function PassportStudio({
   passport,
+  source,
   holder,
   explorerUrl,
   initialTheme,
 }: {
   passport: Passport;
+  source: Exclude<DataSource, 'unavailable'>;
   holder?: { name: string; place: string };
   explorerUrl?: string;
   initialTheme: PassportTheme;
@@ -71,6 +74,7 @@ export function PassportStudio({
     <div className="grid gap-6 lg:grid-cols-[400px_1fr]">
       <PassportV2
         passport={passport}
+        source={source}
         holder={holder}
         explorerUrl={explorerUrl}
         theme={customInvalid ? saved : theme}

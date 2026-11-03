@@ -33,8 +33,8 @@ export default async function OpportunityDetailPage({
   const { source, opportunity } = await getOpportunityDetail(id);
   if (!opportunity) notFound();
 
-  const { passport } = await getBorrowerPassport(opportunity.business);
-  const theme = await getPassportTheme(opportunity.business);
+  const { source: passportSource, passport } = await getBorrowerPassport(opportunity.business);
+  const theme = passport ? await getPassportTheme(opportunity.business) : null;
   const wallet = await getWalletSummary(session.stellarAddress);
 
   const collateral = requiredCollateral(opportunity.amount, opportunity.riskBand);
@@ -122,7 +122,19 @@ export default async function OpportunityDetailPage({
 
               <div>
                 <h2 className="mb-3 text-lg font-semibold text-slate-900">{t('The business')}</h2>
-                <PassportV2 passport={passport} theme={theme} />
+                {passport ? (
+                  <PassportV2
+                    passport={passport}
+                    source={passportSource}
+                    theme={theme ?? undefined}
+                  />
+                ) : (
+                  <Card className="p-6 text-sm text-slate-600" role="status">
+                    {t(
+                      'No Passport record is available for this business. Its identity and score are not verified here.',
+                    )}
+                  </Card>
+                )}
               </div>
 
               <Card className="p-6">

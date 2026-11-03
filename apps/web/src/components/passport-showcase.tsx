@@ -33,6 +33,7 @@ export function PassportShowcase() {
     <div className="relative mx-auto w-full max-w-sm">
       <PassportV2
         passport={SHOWCASE_PASSPORT}
+        source="demo"
         variant="showcase"
         theme={theme}
         holder={{ name: 'Café Andino SAC', place: 'Peru · Retail' }}
@@ -43,7 +44,7 @@ export function PassportShowcase() {
         ]}
         signals={[
           { k: 'Payments', v: '+32' },
-          { k: 'KYB', v: 'Verified' },
+          { k: 'KYB', v: 'Sample only' },
           { k: 'Repayment', v: '+18' },
         ]}
       />

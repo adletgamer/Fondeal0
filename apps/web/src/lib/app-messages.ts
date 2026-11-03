@@ -126,6 +126,58 @@ export const DASHBOARD_MESSAGES: Record<string, readonly [string, string]> = {
   'more installments': ['cuotas más', 'more installments'],
   'Business identity': ['Identidad empresarial', 'Business identity'],
   'Business Passport': ['Pasaporte de empresa', 'Business Passport'],
+  'Passport data and provenance': [
+    'Datos y procedencia del Pasaporte',
+    'Passport data and provenance',
+  ],
+  'Illustrative data': ['Datos ilustrativos', 'Illustrative data'],
+  'Recorded data': ['Datos registrados', 'Recorded data'],
+  'Sample score': ['Puntaje de ejemplo', 'Sample score'],
+  'Recorded score': ['Puntaje registrado', 'Recorded score'],
+  Sample: ['Ejemplo', 'Sample'],
+  'Sample · not verified': ['Ejemplo · sin verificar', 'Sample · not verified'],
+  'Synthetic example': ['Ejemplo sintético', 'Synthetic example'],
+  'Illustrative identity, score and activity. No KYB review or on-chain Passport is evidenced.': [
+    'La identidad, el puntaje y la actividad son ilustrativos. No consta una revisión KYB ni un Pasaporte en la red.',
+    'Illustrative identity, score and activity. No KYB review or on-chain Passport is evidenced.',
+  ],
+  'Stellar Testnet': ['Red de pruebas Stellar', 'Stellar Testnet'],
+  'Stored record': ['Registro almacenado', 'Stored record'],
+  'Passport revoked': ['Pasaporte revocado', 'Passport revoked'],
+  'Passport frozen': ['Pasaporte suspendido', 'Passport frozen'],
+  'KYB acceptance recorded': ['Aceptación KYB registrada', 'KYB acceptance recorded'],
+  'KYB pending': ['KYB pendiente', 'KYB pending'],
+  'KYB rejected': ['KYB rechazado', 'KYB rejected'],
+  'KYB not verified': ['KYB sin verificar', 'KYB not verified'],
+  'Passport record on Testnet': [
+    'Registro del Pasaporte en la red de pruebas',
+    'Passport record on Testnet',
+  ],
+  'An on-chain record alone does not prove an independent KYB review.': [
+    'Un registro en la red no demuestra por sí solo una revisión KYB independiente.',
+    'An on-chain record alone does not prove an independent KYB review.',
+  ],
+  'Database Passport record': [
+    'Registro del Pasaporte en la base de datos',
+    'Database Passport record',
+  ],
+  'This is stored data; live chain verification is not shown.': [
+    'Estos datos están almacenados; no se muestra una verificación en vivo de la red.',
+    'This is stored data; live chain verification is not shown.',
+  ],
+  'El Pasaporte no está disponible en este momento. Inténtalo de nuevo más tarde.': [
+    'El Pasaporte no está disponible en este momento. Inténtalo de nuevo más tarde.',
+    'The Passport is unavailable right now. Please try again later.',
+  ],
+  'El Pasaporte no está disponible en este momento. Vuelve a intentarlo más tarde.': [
+    'El Pasaporte no está disponible en este momento. Vuelve a intentarlo más tarde.',
+    'The Passport is unavailable right now. Please try again later.',
+  ],
+  'No Passport record is available for this business. Its identity and score are not verified here.':
+    [
+      'No hay un registro del Pasaporte para esta empresa. Su identidad y puntaje no están verificados aquí.',
+      'No Passport record is available for this business. Its identity and score are not verified here.',
+    ],
   'Verified credit standing': ['Perfil crediticio verificado', 'Verified credit standing'],
   'Set by Fondealo': ['Establecido por Fondealo', 'Set by Fondealo'],
   'Credit /': ['Crédito /', 'Credit /'],
