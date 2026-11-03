@@ -5,12 +5,14 @@ const LABEL: Record<DataSource, string> = {
   chain: 'En vivo — Testnet',
   database: 'Datos de prueba guardados',
   demo: 'Datos de demostración',
+  unavailable: 'Datos no disponibles',
 };
 
 const VARIANT: Record<DataSource, 'brand' | 'gold' | 'neutral'> = {
   chain: 'brand',
   database: 'gold',
   demo: 'neutral',
+  unavailable: 'neutral',
 };
 
 /** Tells the viewer exactly which tier answered — never claims to be live when it isn't. */

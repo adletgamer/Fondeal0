@@ -62,10 +62,9 @@ export default async function BusinessDashboard() {
     .map((o) => ({ opportunity: o, dueAt: o.createdAt + o.termDays * 86_400 }))
     .sort((a, b) => a.dueAt - b.dueAt)[0];
 
-  const currentRatioBps = eligible
-    ? COLLATERAL_CONFIG_V1[passport.riskBand].collateralRatioBps
-    : null;
-  const bandIndex = BAND_ORDER.indexOf(passport.riskBand);
+  const currentRatioBps =
+    eligible && passport ? COLLATERAL_CONFIG_V1[passport.riskBand].collateralRatioBps : null;
+  const bandIndex = passport ? BAND_ORDER.indexOf(passport.riskBand) : -1;
   const nextBand = bandIndex > 0 ? BAND_ORDER[bandIndex - 1] : null;
   const nextRatioBps = nextBand ? COLLATERAL_CONFIG_V1[nextBand].collateralRatioBps : null;
 
@@ -81,9 +80,6 @@ export default async function BusinessDashboard() {
               <p className="mt-1 text-slate-600">El estado de tu verificación y tus solicitudes.</p>
             </div>
             <div className="flex gap-2">
-              {eligible || hasObligations ? (
-                <DataSourceBadge source={loansSource === 'demo' ? loansSource : passportSource} />
-              ) : null}
               {eligible ? (
                 <a href="/business/new">
                   <Badge variant="brand">
@@ -101,9 +97,10 @@ export default async function BusinessDashboard() {
           {eligible || hasObligations ? <BalanceCard summary={wallet} className="mb-6" /> : null}
 
           <div className={eligible ? 'grid gap-6 lg:grid-cols-[380px_1fr]' : 'grid gap-6'}>
-            {eligible && theme ? (
+            {eligible && theme && passport ? (
               <PassportV2
                 passport={passport}
+                source={passportSource}
                 theme={theme}
                 holder={holder}
                 explorerUrl={
@@ -112,6 +109,10 @@ export default async function BusinessDashboard() {
                     : undefined
                 }
               />
+            ) : eligible ? (
+              <Card className="p-6 text-sm text-slate-600" role="status">
+                El Pasaporte no está disponible en este momento. Vuelve a intentarlo más tarde.
+              </Card>
             ) : null}
 
             {eligible || hasObligations ? (
@@ -163,7 +164,10 @@ export default async function BusinessDashboard() {
 
                 <Card className="p-6">
                   <div className="mb-4 flex items-center justify-between">
-                    <h2 className="text-lg font-semibold text-slate-900">Tus solicitudes</h2>
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-lg font-semibold text-slate-900">Tus solicitudes</h2>
+                      {opportunities.length > 0 ? <DataSourceBadge source={loansSource} /> : null}
+                    </div>
                     {eligible ? (
                       <a
                         href="/business/new"

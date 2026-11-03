@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { Container } from '@fondealo/ui';
+import { Card, Container } from '@fondealo/ui';
 import { CollateralCalculatorForm } from '@/components/collateral-calculator-form';
 import { getBorrowerPassport } from '@/lib/data/opportunities';
 import { getSession } from '@/lib/auth/session';
@@ -18,6 +18,17 @@ export default async function NewRequestPage() {
   if (!kyb?.eligible) redirect('/business/verify');
   const wallet = await getWalletSummary(address);
   const { passport } = await getBorrowerPassport(address);
+  if (!passport) {
+    return (
+      <main className="bg-slate-50 pb-20">
+        <Container className="py-10">
+          <Card className="p-6" role="status">
+            El Pasaporte no está disponible en este momento. Inténtalo de nuevo más tarde.
+          </Card>
+        </Container>
+      </main>
+    );
+  }
 
   return (
     <>

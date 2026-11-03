@@ -22,7 +22,10 @@ import {
  * chain-sourced row cannot carry them — this is fine because that path can't
  * be reached before Prompt 6 wires real indexing anyway.
  */
-export type DataSource = 'chain' | 'database' | 'demo';
+export type DataSource = 'chain' | 'database' | 'demo' | 'unavailable';
+export type PassportRead =
+  | { source: Exclude<DataSource, 'unavailable'>; passport: Passport }
+  | { source: 'unavailable'; passport: null };
 
 export interface PositionView {
   opportunityId: string;
@@ -279,7 +282,7 @@ export async function getOpportunityDetail(
       };
     }
   } catch {
-    // fall through to demo
+    // A failed database read cannot turn a real business into a demo Passport.
   }
 
   const demo = DEMO_OPPORTUNITIES.find((o) => o.id === id) ?? null;
@@ -409,12 +412,10 @@ export async function getRepaidSoFar(opportunityId: string): Promise<number> {
 /**
  * A business's Passport, by Stellar address. Tries the deployed
  * `business_passport` contract, then the Postgres `PassportProjection`
- * mirror (not written by any code path yet, so this tier is currently
- * always empty — kept for when Phase 4's app wiring lands), then demo.
+ * mirror. A missing real record stays unavailable; it is never replaced with
+ * a fictional company's score or verification state.
  */
-export async function getBorrowerPassport(
-  address: string,
-): Promise<{ source: DataSource; passport: Passport }> {
+export async function getBorrowerPassport(address: string): Promise<PassportRead> {
   const client = tryPassportClient();
   if (client) {
     try {
@@ -450,5 +451,8 @@ export async function getBorrowerPassport(
     // fall through to demo
   }
 
-  return { source: 'demo', passport: { ...DEMO_PASSPORT, business: address } };
+  if (DEMO_OPPORTUNITIES.some((o) => o.business === address)) {
+    return { source: 'demo', passport: { ...DEMO_PASSPORT, business: address } };
+  }
+  return { source: 'unavailable', passport: null };
 }

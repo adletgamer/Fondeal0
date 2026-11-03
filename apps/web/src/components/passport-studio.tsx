@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useState } from 'react';
 import { Button, Card } from '@fondealo/ui';
 import type { Passport } from '@fondealo/types';
+import type { DataSource } from '@/lib/data/opportunities';
 import { savePassportTheme, type ThemeResult } from '@/lib/actions/passport-theme';
 import {
   DEFAULT_PASSPORT_THEME,
@@ -32,11 +33,13 @@ const initialState: ThemeResult | null = null;
  */
 export function PassportStudio({
   passport,
+  source,
   holder,
   explorerUrl,
   initialTheme,
 }: {
   passport: Passport;
+  source: Exclude<DataSource, 'unavailable'>;
   holder?: { name: string; place: string };
   explorerUrl?: string;
   initialTheme: PassportTheme;
@@ -68,6 +71,7 @@ export function PassportStudio({
     <div className="grid gap-6 lg:grid-cols-[400px_1fr]">
       <PassportV2
         passport={passport}
+        source={source}
         holder={holder}
         explorerUrl={explorerUrl}
         theme={customInvalid ? saved : theme}
@@ -79,8 +83,8 @@ export function PassportStudio({
           <div>
             <h2 className="text-lg font-semibold text-slate-900">Make it yours</h2>
             <p className="mt-1 text-sm text-slate-500">
-              Choose how your Passport looks. Changes preview instantly; save to publish them to
-              lenders who view your profile.
+              Choose how your Passport looks. Changes preview instantly; save the look shown on your
+              profile.
             </p>
           </div>
         </div>
@@ -204,9 +208,9 @@ export function PassportStudio({
             <Lock width={14} height={14} />
           </span>
           <p className="text-sm text-slate-600">
-            <strong className="text-slate-900">Style, not substance.</strong> The top of the card is
-            yours. The bottom — KYB status, credit score, risk band and repayment history — is set
-            by Fondealo and the on-chain record, so colours can never change how your credit reads.
+            <strong className="text-slate-900">Style, not substance.</strong> Colours cannot change
+            the recorded KYB status, score or history. The card identifies its data source; a
+            Testnet record alone does not prove an independent KYB review.
           </p>
         </div>
       </Card>

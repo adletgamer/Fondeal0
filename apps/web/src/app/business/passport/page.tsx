@@ -24,6 +24,17 @@ export default async function BusinessPassportPage() {
     getBorrowerPassport(address),
     getPassportTheme(address),
   ]);
+  if (!passport) {
+    return (
+      <main className="bg-slate-50 pb-20">
+        <Container className="py-10">
+          <Card className="p-6" role="status">
+            El Pasaporte no está disponible en este momento. Vuelve a intentarlo más tarde.
+          </Card>
+        </Container>
+      </main>
+    );
+  }
   const holder = kyb?.legalName
     ? { name: kyb.legalName, place: [kyb.country, kyb.sector].filter(Boolean).join(' · ') }
     : undefined;
@@ -44,6 +55,7 @@ export default async function BusinessPassportPage() {
 
           <PassportStudio
             passport={passport}
+            source={source}
             holder={holder}
             initialTheme={theme}
             explorerUrl={
