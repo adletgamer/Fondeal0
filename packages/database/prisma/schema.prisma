@@ -33,6 +33,18 @@ enum UnderwritingStatus {
   Declined
 }
 
+enum PassportIssuanceStatus {
+  Pending
+  Approved
+  ReadyToSign
+  Submitted
+  Confirmed
+  Reconciled
+  Failed
+  Retrying
+  ManualReview
+}
+
 enum RiskBand {
   A
   B
@@ -85,6 +97,7 @@ model Business {
   verificationAuditEvents VerificationAuditEvent[]
   underwritingDecisions   UnderwritingDecision[]
   kybDecisions            KybDecision[]
+  passportIssuance        PassportIssuance?
   opportunities           Opportunity[]
   passport                PassportProjection?
   financingProfile        BusinessFinancingProfile?
@@ -318,8 +331,10 @@ model UnderwritingDecision {
   decidedBy           String?
   maxPrincipalStroops BigInt?
   maxTermDays         Int?
+  maxAprBps           Int?
   expiresAt           DateTime?
   createdAt           DateTime           @default(now())
+  passportIssuances   PassportIssuance[]
 
   @@index([businessId, createdAt])
   @@index([kybSubmissionId])
@@ -559,9 +574,52 @@ model KybDecision {
   idempotencyKey       String          @unique
   decidedAt            DateTime        @default(now())
   expiresAt            DateTime?
+  passportIssuances    PassportIssuance[]
 
   @@index([kybSubmissionId, decidedAt])
   @@index([businessId, decidedAt])
+}
+
+/// Durable issuance outbox. One business can have only one on-chain Passport.
+/// A row is not evidence of issuance until Reconciled and a chain read agrees.
+model PassportIssuance {
+  id                     String                 @id @default(cuid())
+  businessId             String                 @unique
+  business               Business               @relation(fields: [businessId], references: [id])
+  kybDecisionId          String
+  kybDecision            KybDecision            @relation(fields: [kybDecisionId], references: [id])
+  underwritingDecisionId String
+  underwritingDecision   UnderwritingDecision   @relation(fields: [underwritingDecisionId], references: [id])
+  status                 PassportIssuanceStatus @default(Pending)
+  contractId             String?
+  networkPassphrase      String?
+  transactionHash        String?                @unique
+  signedXdr              String?
+  retryCount             Int                    @default(0)
+  nextAttemptAt          DateTime                @default(now())
+  leaseOwner             String?
+  leaseUntil             DateTime?
+  lastErrorCode          String?
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
+  events                 PassportIssuanceEvent[]
+
+  @@index([status, nextAttemptAt])
+}
+
+/// Append-only lifecycle trace. No KYB documents or private keys.
+model PassportIssuanceEvent {
+  id          String           @id @default(cuid())
+  issuanceId  String
+  issuance    PassportIssuance @relation(fields: [issuanceId], references: [id])
+  fromStatus  PassportIssuanceStatus?
+  toStatus    PassportIssuanceStatus
+  reasonCode  String
+  actor       String
+  txHash      String?
+  createdAt   DateTime         @default(now())
+
+  @@index([issuanceId, createdAt])
 }
 
 /// Append-only record of staff access changes and sensitive reads (bootstrap,

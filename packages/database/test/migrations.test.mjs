@@ -175,3 +175,33 @@ describe('business financing profiles', () => {
     );
   });
 });
+
+describe('Passport issuance outbox', () => {
+  it('enforces APR bounds, single issuance per business, atomic transaction identity and append-only events', async () => {
+    await db.exec(decision({ id: 'issuance-approve' }));
+    await db.exec(`INSERT INTO "UnderwritingDecision"(id,"businessId","kybSubmissionId",status,"policyVersion","reasonCodes","evidenceRefs","maxAprBps")
+      VALUES ('risk-issuance','b1','s1','Approved','risk-v1','[]','["registry"]',1800);`);
+    await rejects(
+      `UPDATE "UnderwritingDecision" SET "maxAprBps"=6001 WHERE id='risk-issuance';`,
+      /max_apr_bps/,
+    );
+    await db.exec(`INSERT INTO "PassportIssuance"(id,"businessId","kybDecisionId","underwritingDecisionId","updatedAt")
+      VALUES ('issuance-1','b1','issuance-approve','risk-issuance',now());`);
+    await rejects(
+      `INSERT INTO "PassportIssuance"(id,"businessId","kybDecisionId","underwritingDecisionId","updatedAt")
+      VALUES ('issuance-duplicate','b1','issuance-approve','risk-issuance',now());`,
+      /businessId_key/,
+    );
+    await rejects(
+      `UPDATE "PassportIssuance" SET "transactionHash"='hash' WHERE id='issuance-1';`,
+      /transaction_pair/,
+    );
+    await db.exec(`INSERT INTO "PassportIssuanceEvent"(id,"issuanceId","toStatus","reasonCode",actor)
+      VALUES ('issuance-event','issuance-1','Pending','QUEUED','outbox');`);
+    await rejects(
+      `UPDATE "PassportIssuanceEvent" SET "reasonCode"='CHANGED' WHERE id='issuance-event';`,
+      /append-only/,
+    );
+    await rejects(`DELETE FROM "PassportIssuanceEvent" WHERE id='issuance-event';`, /append-only/);
+  });
+});

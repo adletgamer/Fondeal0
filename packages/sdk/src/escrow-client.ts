@@ -27,8 +27,9 @@ import {
   rpc,
   scValToNative,
   TransactionBuilder,
-  type xdr,
+  xdr,
 } from '@stellar/stellar-sdk';
+import { Buffer } from 'buffer';
 import { OpportunityStatus } from '@fondealo/types';
 import { getNetworkConfig } from './config';
 
@@ -62,6 +63,18 @@ export interface UnsignedTx {
   xdr: string;
 }
 
+/** ABI v2 authorization; hashes are opaque commitments, never KYB documents. */
+export interface FinancingAuthorizationInput {
+  business: string;
+  decisionHash: string;
+  policyHash: string;
+  nonce: string;
+  maxPrincipal: string;
+  maxTermDays: number;
+  maxAprBps: number;
+  expiresAt: number;
+}
+
 export class EscrowClient {
   private readonly server: rpc.Server;
   private readonly contract: Contract;
@@ -90,6 +103,17 @@ export class EscrowClient {
     const raw = await this.simulateRead('get_opportunity', [arg]);
     if (raw === null || raw === undefined) return null;
     return normalizeOpportunity(raw as Record<string, unknown>);
+  }
+
+  async getAuthorizer(): Promise<string> {
+    return String(await this.simulateRead('authorizer', []));
+  }
+
+  async getAuthorization(opportunityId: string): Promise<Record<string, unknown> | null> {
+    const raw = await this.simulateRead('get_authorization', [
+      nativeToScVal(BigInt(opportunityId), { type: 'u64' }),
+    ]);
+    return raw == null ? null : (raw as Record<string, unknown>);
   }
 
   /** List all opportunities known to the escrow. */
@@ -160,6 +184,41 @@ export class EscrowClient {
     return this.buildTransaction(keeper, 'default', args);
   }
 
+  /** Role-gated by Loan Escrow v2. Only the configured authorizer may sign. */
+  async authorizeFinancing(
+    opportunityId: string,
+    authorizer: string,
+    auth: FinancingAuthorizationInput,
+  ): Promise<UnsignedTx> {
+    const values: Record<string, xdr.ScVal> = {
+      business: new Address(auth.business).toScVal(),
+      decision_hash: hashScVal(auth.decisionHash),
+      policy_hash: hashScVal(auth.policyHash),
+      nonce: hashScVal(auth.nonce),
+      max_principal: nativeToScVal(BigInt(auth.maxPrincipal), { type: 'i128' }),
+      max_term_days: nativeToScVal(auth.maxTermDays, { type: 'u32' }),
+      max_apr_bps: nativeToScVal(auth.maxAprBps, { type: 'u32' }),
+      expires_at: nativeToScVal(BigInt(auth.expiresAt), { type: 'u64' }),
+      consumed: xdr.ScVal.scvBool(false),
+      revoked: xdr.ScVal.scvBool(false),
+    };
+    const struct = xdr.ScVal.scvMap(
+      Object.entries(values)
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([key, val]) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(key), val })),
+    );
+    return this.buildTransaction(authorizer, 'authorize_financing', [
+      nativeToScVal(BigInt(opportunityId), { type: 'u64' }),
+      struct,
+    ]);
+  }
+
+  async revokeFinancing(opportunityId: string, authorizer: string): Promise<UnsignedTx> {
+    return this.buildTransaction(authorizer, 'revoke_financing', [
+      nativeToScVal(BigInt(opportunityId), { type: 'u64' }),
+    ]);
+  }
+
   private async buildTransaction(
     sourceAddress: string,
     method: string,
@@ -194,6 +253,11 @@ export class EscrowClient {
     const retval = sim.result?.retval;
     return retval ? scValToNative(retval) : null;
   }
+}
+
+function hashScVal(value: string): xdr.ScVal {
+  if (!/^(0x)?[0-9a-fA-F]{64}$/.test(value)) throw new Error('Expected a 32-byte hash');
+  return xdr.ScVal.scvBytes(Buffer.from(value.replace(/^0x/, ''), 'hex'));
 }
 
 function normalizeOpportunity(raw: Record<string, unknown>): EscrowOpportunity {

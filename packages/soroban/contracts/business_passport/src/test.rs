@@ -91,6 +91,41 @@ fn issue_creates_passport_with_derived_band() {
 }
 
 #[test]
+fn issue_with_credential_is_atomic_and_rejects_duplicate_issuance() {
+    let f = setup();
+    let business = Address::generate(&f.env);
+    let submission_hash = hash(&f.env);
+    let credential_hash = BytesN::from_array(&f.env, &[8u8; 32]);
+    assert_eq!(
+        f.client
+            .try_issue_with_credential(&business, &500, &submission_hash, &credential_hash, &0),
+        Err(Ok(Error::InvalidExpiry))
+    );
+    assert!(!f.client.exists(&business));
+    f.client
+        .issue_with_credential(&business, &500, &submission_hash, &credential_hash, &FAR);
+    assert_eq!(f.client.get(&business).unwrap().data_hash, submission_hash);
+    let credential = f
+        .client
+        .get_credential(&business, &symbol_short!("KYB"))
+        .unwrap();
+    assert_eq!(credential.data_hash, credential_hash);
+    assert!(f
+        .client
+        .is_credential_valid(&business, &symbol_short!("KYB")));
+    assert_eq!(
+        f.client.try_issue_with_credential(
+            &business,
+            &500,
+            &submission_hash,
+            &credential_hash,
+            &FAR
+        ),
+        Err(Ok(Error::PassportAlreadyIssued))
+    );
+}
+
+#[test]
 fn issue_requires_accepted_kyb() {
     let f = setup();
     let business = Address::generate(&f.env);

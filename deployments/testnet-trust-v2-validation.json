@@ -1,0 +1,37 @@
+{
+  "schema": 3,
+  "abi": 2,
+  "network": "testnet",
+  "note": "Isolated v2 validation only; v1 deployment and app configuration are unchanged.",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "deployedAt": "2026-11-04T04:33:01Z",
+  "gitCommit": "43ad42ac509350cc8a7a2425a29c9926b4bb31f0",
+  "roles": {
+    "admin": "GD3E2HEMKTQ2N4KEVG6ZNVV2NC5YOWZTVAMGJXZJKA3TTMJ47CJHSRQT",
+    "issuer": "GDKXQFREA76LXIH7Y2SLDTZCG65GD5QMWQQASYSZHGHDKLRESG6TY4ZG",
+    "keeper": "GCAEGXX7ETCXRTRCJQEWQV6TFCGMYIEHZFIKJSV6CPYSZCIKX3DNI6V3",
+    "authorizer": "GB55RBNL6AEZDAAH6F73U7XEC35XYYWBTCKLGZQYAEMSFV7Z3R2GDE5A"
+  },
+  "token": {
+    "contractId": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "description": "Existing Testnet-only asset"
+  },
+  "contracts": {
+    "businessPassport": {
+      "id": "CC5CVPZYGX76Y47CMGCD5CYUDB4DF7ZPRSGFBKZQLHGIMUATQWJGX5OE",
+      "wasmHash": "960b0b8a8e409b32fe13f4bbf588858196d11743a52114cc81de64a6d46132d6"
+    },
+    "reputation": {
+      "id": "CCVN4NAELHU7UTOEEANZ4XFOLLDIH5W3ZELNEN22DXY2X3OOCO44TM7R",
+      "wasmHash": "a2d4a98d41d8ca9cea1d0683d639c0cca323dd00c3a77f29b9b2053009df131f"
+    },
+    "loanEscrow": {
+      "id": "CCN5BIBVS5TXYTETH3PGOASPK6CPXK6BPQRUX7B3C7TNRGEYRLMXKB6O",
+      "wasmHash": "899ce689989b7b0946269db2b733213c4f81be72b1748378c006dd98c0d2b51c"
+    }
+  },
+  "wiring": {
+    "business_passport.reputation_manager": "CCVN4NAELHU7UTOEEANZ4XFOLLDIH5W3ZELNEN22DXY2X3OOCO44TM7R",
+    "credit_score.reporter": "CCN5BIBVS5TXYTETH3PGOASPK6CPXK6BPQRUX7B3C7TNRGEYRLMXKB6O"
+  }
+}
