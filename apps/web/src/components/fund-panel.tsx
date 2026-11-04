@@ -19,6 +19,7 @@ export function FundPanel({
   termDays,
   isOpen,
   balanceUsdc,
+  financeEnabled,
 }: {
   opportunityId: string;
   remaining: number;
@@ -26,6 +27,7 @@ export function FundPanel({
   termDays: number;
   isOpen: boolean;
   balanceUsdc: number | null;
+  financeEnabled: boolean;
 }) {
   const t = useAppTranslation();
 
@@ -55,6 +57,16 @@ export function FundPanel({
   }
 
   const insufficient = balanceUsdc !== null && amount > balanceUsdc;
+
+  if (!financeEnabled)
+    return (
+      <Card className="p-6" role="status">
+        <h2 className="text-lg font-semibold text-slate-900">{t('Funding unavailable')}</h2>
+        <p className="mt-2 text-sm text-slate-600">
+          {t('Stellar wallet funding is not enabled for this deployment.')}
+        </p>
+      </Card>
+    );
 
   if (!isOpen) {
     return (

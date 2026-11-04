@@ -3,8 +3,14 @@ import { notFound, redirect } from 'next/navigation';
 import { Badge, Card, Container } from '@fondealo/ui';
 import { buildRepaymentSchedule, requiredCollateral } from '@fondealo/types';
 import { RepayForm } from '@/components/repay-form';
+import { ChainTransactionHistory } from '@/components/chain-transaction-history';
 import { DataSourceBadge } from '@/components/data-source-badge';
-import { getOpportunityDetail, getRepaidSoFar } from '@/lib/data/opportunities';
+import {
+  getOpportunityDetail,
+  getRepaidSoFar,
+  getReputationStatus,
+  getTransactionHistory,
+} from '@/lib/data/opportunities';
 import { getSession } from '@/lib/auth/session';
 import { getWalletSummary } from '@/lib/wallet/ledger';
 import { Calendar } from '@/components/icons';
@@ -44,6 +50,10 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ id:
     opportunity.status === 'Repaid' ? totalDue : await getRepaidSoFar(opportunity.id);
   const remaining = Math.max(0, totalDue - repaidSoFar);
   const wallet = await getWalletSummary(session.stellarAddress);
+  const [transactions, reputationStatus] = await Promise.all([
+    getTransactionHistory(opportunity.id),
+    getReputationStatus(opportunity.id),
+  ]);
 
   return (
     <>
@@ -127,11 +137,13 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ id:
                   </table>
                 </div>
               </Card>
+              <ChainTransactionHistory transactions={transactions} />
             </div>
 
             <div className="grid content-start gap-6">
               {opportunity.status === 'Funded' || opportunity.status === 'Active' ? (
                 <RepayForm
+                  financeEnabled={false}
                   opportunityId={opportunity.id}
                   remaining={remaining}
                   balanceUsdc={wallet?.balanceUsdc ?? null}
@@ -140,7 +152,11 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ id:
                 <Card className="p-6">
                   <h2 className="text-lg font-semibold text-emerald-700">{t('Fully repaid')}</h2>
                   <p className="mt-2 text-sm text-slate-500">
-                    {t('Collateral returned, score updated. Nothing else to do here.')}
+                    {reputationStatus === 'Reconciled'
+                      ? t('Collateral returned and reputation reconciled on Stellar.')
+                      : t(
+                          'Collateral returned. Reputation reporting remains pending or under review.',
+                        )}
                   </p>
                 </Card>
               ) : (

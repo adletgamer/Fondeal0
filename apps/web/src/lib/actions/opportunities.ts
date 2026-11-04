@@ -31,6 +31,8 @@ const DB_UNREACHABLE = 'We could not reach the database. Try again in a moment.'
 const SESSION_EXPIRED = 'Your session expired. Refresh the page and log in again.';
 const REVIEW_REQUIRED =
   'Business verification and underwriting approval are required before requesting financing.';
+const DEMO_ONLY =
+  'Financing transactions are unavailable until the Stellar wallet flow is enabled.';
 
 class ReviewRequiredError extends Error {}
 
@@ -76,6 +78,7 @@ export async function createOpportunity(
 ): Promise<ActionResult> {
   const auth = await requireRole('Business');
   if ('error' in auth) return { ok: false, error: auth.error };
+  if (process.env.ENABLE_OFFCHAIN_FINANCE_DEMO !== 'true') return { ok: false, error: DEMO_ONLY };
   const address = auth.session.stellarAddress;
 
   const parsed = createOpportunitySchema.safeParse(Object.fromEntries(formData));
@@ -138,7 +141,7 @@ export async function createOpportunity(
     revalidatePath('/business', 'layout');
     return {
       ok: true,
-      message: `Opportunity created — ${collateral.toLocaleString()} USDC collateral locked, now open for funding.`,
+      message: `Test ledger only — opportunity recorded with ${collateral.toLocaleString()} simulated USDC collateral.`,
     };
   } catch (err) {
     if (err instanceof ReviewRequiredError) return { ok: false, error: err.message };
@@ -167,11 +170,14 @@ export async function fundOpportunity(
 ): Promise<ActionResult> {
   const auth = await requireRole('Investor');
   if ('error' in auth) return { ok: false, error: auth.error };
+  if (process.env.ENABLE_OFFCHAIN_FINANCE_DEMO !== 'true') return { ok: false, error: DEMO_ONLY };
   const investor = auth.session.stellarAddress;
 
   const parsed = fundOpportunitySchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
   const { opportunityId } = parsed.data;
+  if (/^\d+$/.test(opportunityId))
+    return { ok: false, error: 'This Stellar opportunity cannot use the simulated ledger.' };
   const amount = round2(parsed.data.amount);
   if (amount <= 0) return { ok: false, error: 'Amount must be greater than 0' };
 
@@ -254,8 +260,8 @@ export async function fundOpportunity(
     return {
       ok: true,
       message: outcome.isFull
-        ? 'Fully funded — the business received the loan.'
-        : 'Funding recorded — thank you.',
+        ? 'Test ledger only — simulated funding complete.'
+        : 'Test ledger only — simulated funding recorded.',
     };
   } catch (err) {
     if (err instanceof InsufficientFundsError) {
@@ -311,11 +317,14 @@ export async function repayOpportunity(
 ): Promise<ActionResult> {
   const auth = await requireRole('Business');
   if ('error' in auth) return { ok: false, error: auth.error };
+  if (process.env.ENABLE_OFFCHAIN_FINANCE_DEMO !== 'true') return { ok: false, error: DEMO_ONLY };
   const address = auth.session.stellarAddress;
 
   const parsed = repayOpportunitySchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
   const { opportunityId } = parsed.data;
+  if (/^\d+$/.test(opportunityId))
+    return { ok: false, error: 'This Stellar opportunity cannot use the simulated ledger.' };
   const amount = round2(parsed.data.amount);
   if (amount <= 0) return { ok: false, error: 'Amount must be greater than 0' };
 
@@ -405,7 +414,9 @@ export async function repayOpportunity(
     revalidatePath('/invest', 'layout');
     return {
       ok: true,
-      message: outcome.isFinal ? 'Loan fully repaid — collateral returned.' : 'Payment recorded.',
+      message: outcome.isFinal
+        ? 'Test ledger only — simulated repayment complete.'
+        : 'Test ledger only — simulated payment recorded.',
     };
   } catch (err) {
     if (err instanceof InsufficientFundsError) {

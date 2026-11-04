@@ -11,16 +11,28 @@ export function RepayForm({
   opportunityId,
   remaining,
   balanceUsdc,
+  financeEnabled,
 }: {
   opportunityId: string;
   remaining: number;
   balanceUsdc: number | null;
+  financeEnabled: boolean;
 }) {
   const t = useAppTranslation();
 
   const [state, formAction, pending] = useActionState(repayOpportunity, initialState);
   const [amount, setAmount] = useState(remaining);
   const insufficient = balanceUsdc !== null && amount > balanceUsdc;
+
+  if (!financeEnabled)
+    return (
+      <Card className="p-6" role="status">
+        <h2 className="text-lg font-semibold text-slate-900">{t('Repayment unavailable')}</h2>
+        <p className="mt-2 text-sm text-slate-600">
+          {t('Stellar wallet repayment is not enabled for this deployment.')}
+        </p>
+      </Card>
+    );
 
   if (remaining <= 0) {
     return (

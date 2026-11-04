@@ -5,6 +5,7 @@ import type { DataSource } from '@/lib/data/opportunities';
 
 const LABEL: Record<DataSource, string> = {
   chain: 'En vivo — Testnet',
+  indexed: 'Eventos confirmados — Testnet',
   database: 'Datos de prueba guardados',
   demo: 'Datos de demostración',
   unavailable: 'Datos no disponibles',
@@ -12,6 +13,7 @@ const LABEL: Record<DataSource, string> = {
 
 const VARIANT: Record<DataSource, 'brand' | 'gold' | 'neutral'> = {
   chain: 'brand',
+  indexed: 'brand',
   database: 'gold',
   demo: 'neutral',
   unavailable: 'neutral',

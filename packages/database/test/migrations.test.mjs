@@ -205,3 +205,35 @@ describe('Passport issuance outbox', () => {
     await rejects(`DELETE FROM "PassportIssuanceEvent" WHERE id='issuance-event';`, /append-only/);
   });
 });
+
+describe('chain event archive and reconciliation', () => {
+  it('adds audit rotation and explicit current-observation and credential-expiry columns', async () => {
+    await db.exec(`INSERT INTO "ChainCheckpoint"(id,network,"contractId","nextLedger","updatedAt") VALUES ('checkpoint-1','testnet','contract-1',1,now());`);
+    const checkpoint = await db.query(`SELECT "auditOffset" FROM "ChainCheckpoint" WHERE "contractId"='contract-1'`);
+    assert.equal(checkpoint.rows[0].auditOffset, 0);
+    const columns = await db.query(`SELECT table_name,column_name FROM information_schema.columns WHERE (table_name='ChainPassport' AND column_name='observedAt') OR (table_name='ChainCredential' AND column_name IN ('expiresAt','observedAt'))`);
+    assert.equal(columns.rows.length, 3);
+  });
+  it('uniquely identifies events and forbids rewriting their chain facts', async () => {
+    await db.exec(`INSERT INTO "ChainEvent"(id,network,"contractId","txHash","eventPosition",ledger,topic,payload)
+      VALUES ('event-1','testnet','contract-1','tx-1','position-1',10,'funded','{}');`);
+    await rejects(`INSERT INTO "ChainEvent"(id,network,"contractId","txHash","eventPosition",ledger,topic,payload)
+      VALUES ('event-2','testnet','contract-1','tx-1','position-1',10,'funded','{}');`,
+      /network_contractId_txHash_eventPosition_key/);
+    await rejects(`UPDATE "ChainEvent" SET payload='{"amount":"999"}' WHERE id='event-1';`,
+      /immutable/);
+    await db.exec(`UPDATE "ChainEvent" SET status='Processed' WHERE id='event-1';`);
+    await rejects(`UPDATE "ChainEvent" SET status='Confirmed' WHERE id='event-1';`,
+      /status_valid/);
+  });
+
+  it('requires a valid reputation state and a paired retry transaction envelope', async () => {
+    await db.exec(`INSERT INTO "ReputationReconciliation"(id,network,"escrowContract","loanId",business,outcome,"settlementTx","updatedAt")
+      VALUES ('job-1','testnet','contract-1','loan-1','GBUSINESS','Repaid','settlement-1',now());`);
+    await rejects(`UPDATE "ReputationReconciliation" SET status='Confirmed' WHERE id='job-1';`,
+      /state_valid/);
+    await rejects(`UPDATE "ReputationReconciliation" SET "retryTx"='retry-1' WHERE id='job-1';`,
+      /state_valid/);
+    await db.exec(`UPDATE "ReputationReconciliation" SET status='Retrying',"retryTx"='retry-1',"signedXdr"='signed-envelope' WHERE id='job-1';`);
+  });
+});

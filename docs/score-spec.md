@@ -83,9 +83,9 @@ The score lives in the Passport (persistent storage, TTL-kept-alive), so it
 
 - [x] Self-funded round trips are score-neutral (`external` flag).
 - [x] Score is bounded `0..=1000`; no overflow (`saturating_*`, `min`).
-- [ ] `external` must be **proven**, not asserted — in the funding flow (Phase 6)
-      `external` is derived on-chain from escrow facts (distinct funder ≠ business),
-      not passed as a trusted boolean by the caller. **Open — Phase 6.**
+- [x] Escrow derives `external` from funded wallet shares (distinct funder ≠ business)
+      and stores the original result for any v3 reputation retry. The score contract
+      accepts reports only from its configured escrow reporter.
 - [ ] Sybil businesses: mitigated by KYB-gated issuance (only `Accepted` KYB gets a
       Passport). Depends on real KYB (Phase 4 backend). **Open.**
 - [ ] Collusion (investor and business are different entities but coordinated):

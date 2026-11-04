@@ -64,7 +64,7 @@ export function MarketGrid({ opportunities }: { opportunities: Opportunity[] }) 
       <Card className="mb-6 p-5">
         <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-700">
           <Filter width={16} height={16} />
-          {t('Filters')}
+          {t('Filters for this page')}
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <div>
@@ -183,8 +183,8 @@ export function MarketGrid({ opportunities }: { opportunities: Opportunity[] }) 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-sm">
         <p role="status" className="text-ink-muted">
           {filtered.length === 1
-            ? t('Showing one scenario')
-            : t('Showing {count} scenarios', { count: filtered.length })}
+            ? t('Showing one scenario on this page')
+            : t('Showing {count} scenarios on this page', { count: filtered.length })}
         </p>
         <button
           type="button"

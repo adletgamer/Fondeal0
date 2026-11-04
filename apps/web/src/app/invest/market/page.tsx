@@ -1,5 +1,5 @@
 import { getAppTranslator } from '@/lib/app-locale';
-import { Container } from '@fondealo/ui';
+import { Card, Container } from '@fondealo/ui';
 import { DataSourceBadge } from '@/components/data-source-badge';
 import { MarketGrid } from '@/components/market-grid';
 import { RiskDisclosure } from '@/components/risk-disclosure';
@@ -9,14 +9,20 @@ import { redirect } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
 
-export default async function MarketPage() {
+export default async function MarketPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const session = await getSession();
   if (!session?.stellarAddress) redirect('/onboarding');
   if (session.role !== 'Investor')
     redirect(session.role === 'Business' ? '/business' : '/onboarding');
   const t = await getAppTranslator();
 
-  const { source, opportunities } = await getMarketOpportunities();
+  const requested = Number((await searchParams).page ?? '0');
+  const page = Number.isSafeInteger(requested) && requested >= 0 ? requested : 0;
+  const { source, opportunities, hasMore } = await getMarketOpportunities(page);
 
   return (
     <>
@@ -34,7 +40,21 @@ export default async function MarketPage() {
             <DataSourceBadge source={source} />
           </div>
 
-          <MarketGrid opportunities={opportunities} />
+          {source === 'unavailable' ? (
+            <Card className="p-6 text-sm text-amber-700" role="status">
+              {t(
+                'Marketplace financial data is unavailable while chain reconciliation is pending.',
+              )}
+            </Card>
+          ) : (
+            <MarketGrid opportunities={opportunities} />
+          )}
+          {source !== 'unavailable' && (page > 0 || hasMore) && (
+            <nav className="mt-6 flex gap-4 text-sm" aria-label="Marketplace pages">
+              {page > 0 && <a href={`/invest/market?page=${page - 1}`}>{t('Previous')}</a>}
+              {hasMore && <a href={`/invest/market?page=${page + 1}`}>{t('Next')}</a>}
+            </nav>
+          )}
           <RiskDisclosure className="mt-8" />
         </Container>
       </main>

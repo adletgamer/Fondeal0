@@ -9,6 +9,9 @@
     ".": "./src/index.ts",
     "./passport": "./src/passport-client.ts",
     "./escrow": "./src/escrow-client.ts",
+    "./score": "./src/score-client.ts",
+    "./token": "./src/token-client.ts",
+    "./amounts": "./src/amounts.ts",
     "./stellar-tx": "./src/stellar-tx.ts"
   },
   "scripts": {

@@ -67,8 +67,8 @@ export default async function BusinessDashboard() {
     0,
   );
   const nextDue = activeLoans
-    .filter((o) => o.status === 'Funded' || o.status === 'Active')
-    .map((o) => ({ opportunity: o, dueAt: o.createdAt + o.termDays * 86_400 }))
+    .filter((o) => o.status === 'Active' && o.dueAt !== undefined)
+    .map((o) => ({ opportunity: o, dueAt: o.dueAt! }))
     .sort((a, b) => a.dueAt - b.dueAt)[0];
 
   const currentRatioBps =
@@ -167,7 +167,11 @@ export default async function BusinessDashboard() {
               </Card>
             ) : null}
 
-            {eligible || hasObligations ? (
+            {loansSource === 'unavailable' ? (
+              <Card className="p-6 text-sm text-amber-700" role="status">
+                {t('Business financing data is unavailable while chain reconciliation is pending.')}
+              </Card>
+            ) : eligible || hasObligations ? (
               <div className="grid content-start gap-6">
                 <div className={`grid gap-4 ${eligible ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
                   <Card className="p-5">

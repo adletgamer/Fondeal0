@@ -51,6 +51,7 @@ pub enum DataKey {
     /// Address allowed to report loan outcomes (the escrow contract). Unset at
     /// deployment until the admin wires it.
     Reporter,
+    AppliedLoan(Address, u64),
 }
 
 #[contracterror]
@@ -61,6 +62,7 @@ pub enum Error {
     AlreadyInitialized = 2,
     PassportNotFound = 3,
     NoPendingAdmin = 4,
+    LoanAlreadyReported = 5,
 }
 
 /// Emitted on every scored event. Topic: `scored`.
@@ -70,6 +72,17 @@ pub struct Scored {
     #[topic]
     pub business: Address,
     pub score_before: u32,
+    pub score_after: u32,
+}
+
+/// Confirms the immutable escrow loan ID was scored exactly once.
+#[contractevent]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LoanScored {
+    #[topic]
+    pub loan_id: u64,
+    pub business: Address,
+    pub escrow: Address,
     pub score_after: u32,
 }
 
@@ -122,7 +135,94 @@ impl CreditScoreContract {
         external: bool,
     ) -> Result<u32, Error> {
         Self::require_reporter(&env)?;
-        let passport = Self::passport_client(&env);
+        Self::apply_repayment(&env, business, on_time, external)
+    }
+
+    /// Report a default. Reporter-gated. Applies a penalty and resets the streak.
+    /// Counts the loan as taken but not repaid. Returns the new score.
+    pub fn on_default(env: Env, business: Address) -> Result<u32, Error> {
+        Self::require_reporter(&env)?;
+        Self::apply_default(&env, business)
+    }
+
+    /// ABI v2: the escrow reporter binds one reputation result to one loan.
+    pub fn on_repayment_for_loan(
+        env: Env,
+        loan_id: u64,
+        business: Address,
+        on_time: bool,
+        external: bool,
+    ) -> Result<u32, Error> {
+        Self::require_reporter(&env)?;
+        let escrow: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Reporter)
+            .ok_or(Error::NotInitialized)?;
+        let key = DataKey::AppliedLoan(escrow.clone(), loan_id);
+        if env.storage().persistent().has(&key) {
+            return Err(Error::LoanAlreadyReported);
+        }
+        let score = Self::apply_repayment(&env, business.clone(), on_time, external)?;
+        env.storage().persistent().set(&key, &business);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, TTL_BUMP_THRESHOLD, TTL_EXTEND_TO);
+        LoanScored {
+            loan_id,
+            business,
+            escrow,
+            score_after: score,
+        }
+        .publish(&env);
+        Ok(score)
+    }
+
+    pub fn on_default_for_loan(env: Env, loan_id: u64, business: Address) -> Result<u32, Error> {
+        Self::require_reporter(&env)?;
+        let escrow: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Reporter)
+            .ok_or(Error::NotInitialized)?;
+        let key = DataKey::AppliedLoan(escrow.clone(), loan_id);
+        if env.storage().persistent().has(&key) {
+            return Err(Error::LoanAlreadyReported);
+        }
+        let score = Self::apply_default(&env, business.clone())?;
+        env.storage().persistent().set(&key, &business);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, TTL_BUMP_THRESHOLD, TTL_EXTEND_TO);
+        LoanScored {
+            loan_id,
+            business,
+            escrow,
+            score_after: score,
+        }
+        .publish(&env);
+        Ok(score)
+    }
+
+    pub fn was_loan_reported(env: Env, escrow: Address, loan_id: u64) -> bool {
+        let key = DataKey::AppliedLoan(escrow, loan_id);
+        if env.storage().persistent().has(&key) {
+            env.storage()
+                .persistent()
+                .extend_ttl(&key, TTL_BUMP_THRESHOLD, TTL_EXTEND_TO);
+            true
+        } else {
+            false
+        }
+    }
+
+    fn apply_repayment(
+        env: &Env,
+        business: Address,
+        on_time: bool,
+        external: bool,
+    ) -> Result<u32, Error> {
+        let passport = Self::passport_client(env);
         let current = passport.get(&business).ok_or(Error::PassportNotFound)?;
 
         let before = current.score;
@@ -136,21 +236,18 @@ impl CreditScoreContract {
         let loans_repaid = current.loans_repaid + 1;
 
         passport.apply_reputation(&business, &after, &loans_total, &loans_repaid, &streak);
-        Self::bump(&env);
+        Self::bump(env);
         Scored {
             business,
             score_before: before,
             score_after: after,
         }
-        .publish(&env);
+        .publish(env);
         Ok(after)
     }
 
-    /// Report a default. Reporter-gated. Applies a penalty and resets the streak.
-    /// Counts the loan as taken but not repaid. Returns the new score.
-    pub fn on_default(env: Env, business: Address) -> Result<u32, Error> {
-        Self::require_reporter(&env)?;
-        let passport = Self::passport_client(&env);
+    fn apply_default(env: &Env, business: Address) -> Result<u32, Error> {
+        let passport = Self::passport_client(env);
         let current = passport.get(&business).ok_or(Error::PassportNotFound)?;
 
         let before = current.score;
@@ -158,13 +255,13 @@ impl CreditScoreContract {
         let loans_total = current.loans_total + 1;
 
         passport.apply_reputation(&business, &after, &loans_total, &current.loans_repaid, &0);
-        Self::bump(&env);
+        Self::bump(env);
         Scored {
             business,
             score_before: before,
             score_after: after,
         }
-        .publish(&env);
+        .publish(env);
         Ok(after)
     }
 

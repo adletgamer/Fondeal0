@@ -35,4 +35,12 @@ pub trait BusinessPassportInterface {
 pub trait CreditScoreInterface {
     fn on_repayment(env: Env, business: Address, on_time: bool, external: bool) -> u32;
     fn on_default(env: Env, business: Address) -> u32;
+    fn on_repayment_for_loan(
+        env: Env,
+        loan_id: u64,
+        business: Address,
+        on_time: bool,
+        external: bool,
+    ) -> u32;
+    fn on_default_for_loan(env: Env, loan_id: u64, business: Address) -> u32;
 }

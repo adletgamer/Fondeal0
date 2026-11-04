@@ -44,7 +44,14 @@ const fundingForm = (amount: string) => form({ opportunityId: 'loan-1', amount }
 const creationForm = () =>
   form({ title: 'Working capital', amount: '100', termDays: '90', aprBps: '1800' });
 
+it('keeps all off-chain financing writes disabled by default', async () => {
+  delete process.env.ENABLE_OFFCHAIN_FINANCE_DEMO;
+  expect(await fundOpportunity(null, fundingForm('10'))).toMatchObject({ ok: false });
+  expect(state.debit).not.toHaveBeenCalled();
+});
+
 beforeEach(() => {
+  process.env.ENABLE_OFFCHAIN_FINANCE_DEMO = 'true';
   vi.clearAllMocks();
   state.session = { privyUserId: 'investor', stellarAddress: 'GINVESTOR', role: 'Investor' };
   state.opportunityFind.mockResolvedValue({

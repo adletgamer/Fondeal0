@@ -22,6 +22,7 @@ mod test;
 
 pub use types::{
     collateral_ratio_bps, DataKey, Error, FinancingAuthorization, Opportunity, OpportunityStatus,
+    ReputationOutcome,
 };
 
 use fondealo_soroban_shared::{
@@ -67,6 +68,8 @@ pub struct Created {
     pub business: Address,
     pub principal: i128,
     pub collateral_amount: i128,
+    pub apr_bps: u32,
+    pub term_days: u32,
 }
 
 /// Emitted on each investor contribution. Topic: `funded`.
@@ -87,6 +90,7 @@ pub struct Released {
     pub opportunity_id: u64,
     pub business: Address,
     pub principal: i128,
+    pub due_at: u64,
 }
 
 /// Emitted on each repayment. `final_payment` is true iff this call brought
@@ -130,6 +134,15 @@ pub struct ReputationNotReported {
     #[topic]
     pub opportunity_id: u64,
     pub business: Address,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReputationReported {
+    #[topic]
+    pub opportunity_id: u64,
+    pub business: Address,
+    pub defaulted: bool,
 }
 
 /// Emitted when the admin pauses or resumes new activity. Topic: `pause_changed`.
@@ -387,6 +400,8 @@ impl LoanEscrowContract {
             business,
             principal,
             collateral_amount,
+            apr_bps,
+            term_days,
         }
         .publish(&env);
         Ok(())
@@ -473,6 +488,7 @@ impl LoanEscrowContract {
             opportunity_id,
             business: opportunity.business,
             principal: opportunity.principal,
+            due_at: opportunity.due_at,
         }
         .publish(&env);
         Ok(())
@@ -532,16 +548,38 @@ impl LoanEscrowContract {
             let external = Self::has_external_funder(&shares, &opportunity.business);
             // The money has moved; a frozen Passport must not trap the final
             // payment, so a failed reputation report is recorded, not fatal.
+            let mut outcome = ReputationOutcome {
+                business: opportunity.business.clone(),
+                defaulted: false,
+                on_time,
+                external,
+                settled_at: env.ledger().timestamp(),
+                reported: false,
+            };
             if Self::score_client(&env)
-                .try_on_repayment(&opportunity.business, &on_time, &external)
-                .is_err()
+                .try_on_repayment_for_loan(
+                    &opportunity_id,
+                    &opportunity.business,
+                    &on_time,
+                    &external,
+                )
+                .is_ok()
             {
+                outcome.reported = true;
+                ReputationReported {
+                    opportunity_id,
+                    business: opportunity.business.clone(),
+                    defaulted: false,
+                }
+                .publish(&env);
+            } else {
                 ReputationNotReported {
                     opportunity_id,
                     business: opportunity.business.clone(),
                 }
                 .publish(&env);
             }
+            Self::save_reputation(&env, opportunity_id, &outcome);
 
             opportunity.status = OpportunityStatus::Repaid;
         }
@@ -581,16 +619,33 @@ impl LoanEscrowContract {
         let recovered = opportunity.collateral_amount + opportunity.repaid;
         Self::distribute_pro_rata(&env, &token, &shares, opportunity.principal, recovered);
 
+        let mut outcome = ReputationOutcome {
+            business: opportunity.business.clone(),
+            defaulted: true,
+            on_time: false,
+            external: false,
+            settled_at: env.ledger().timestamp(),
+            reported: false,
+        };
         if Self::score_client(&env)
-            .try_on_default(&opportunity.business)
-            .is_err()
+            .try_on_default_for_loan(&opportunity_id, &opportunity.business)
+            .is_ok()
         {
+            outcome.reported = true;
+            ReputationReported {
+                opportunity_id,
+                business: opportunity.business.clone(),
+                defaulted: true,
+            }
+            .publish(&env);
+        } else {
             ReputationNotReported {
                 opportunity_id,
                 business: opportunity.business.clone(),
             }
             .publish(&env);
         }
+        Self::save_reputation(&env, opportunity_id, &outcome);
 
         opportunity.status = OpportunityStatus::Defaulted;
         env.storage().persistent().set(&key, &opportunity);
@@ -727,6 +782,52 @@ impl LoanEscrowContract {
             .persistent()
             .get(&DataKey::Shares(opportunity_id));
         shares.and_then(|m| m.get(investor)).unwrap_or(0)
+    }
+
+    pub fn get_reputation(env: Env, opportunity_id: u64) -> Option<ReputationOutcome> {
+        env.storage()
+            .persistent()
+            .get(&DataKey::Reputation(opportunity_id))
+    }
+
+    /// Keeper-only retry of the original settlement facts; no caller-supplied score inputs.
+    pub fn retry_reputation(env: Env, opportunity_id: u64) -> Result<(), Error> {
+        Self::require_keeper(&env)?;
+        let key = DataKey::Reputation(opportunity_id);
+        let mut outcome: ReputationOutcome = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .ok_or(Error::ReputationNotReady)?;
+        if outcome.reported {
+            return Err(Error::ReputationAlreadyReported);
+        }
+        let succeeded = if outcome.defaulted {
+            Self::score_client(&env)
+                .try_on_default_for_loan(&opportunity_id, &outcome.business)
+                .is_ok()
+        } else {
+            Self::score_client(&env)
+                .try_on_repayment_for_loan(
+                    &opportunity_id,
+                    &outcome.business,
+                    &outcome.on_time,
+                    &outcome.external,
+                )
+                .is_ok()
+        };
+        if !succeeded {
+            return Err(Error::ReputationNotReady);
+        }
+        outcome.reported = true;
+        Self::save_reputation(&env, opportunity_id, &outcome);
+        ReputationReported {
+            opportunity_id,
+            business: outcome.business,
+            defaulted: outcome.defaulted,
+        }
+        .publish(&env);
+        Ok(())
     }
 
     pub fn admin(env: Env) -> Result<Address, Error> {
@@ -1009,6 +1110,14 @@ impl LoanEscrowContract {
         Ok(())
     }
 
+    fn save_reputation(env: &Env, opportunity_id: u64, outcome: &ReputationOutcome) {
+        let key = DataKey::Reputation(opportunity_id);
+        env.storage().persistent().set(&key, outcome);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, TTL_BUMP_THRESHOLD, TTL_EXTEND_TO);
+    }
+
     fn bump(env: &Env, opportunity_id: u64) {
         if let Some(auth) = env
             .storage()
@@ -1027,6 +1136,14 @@ impl LoanEscrowContract {
             TTL_BUMP_THRESHOLD,
             TTL_EXTEND_TO,
         );
+        let reputation_key = DataKey::Reputation(opportunity_id);
+        if env.storage().persistent().has(&reputation_key) {
+            env.storage().persistent().extend_ttl(
+                &reputation_key,
+                TTL_BUMP_THRESHOLD,
+                TTL_EXTEND_TO,
+            );
+        }
         env.storage()
             .instance()
             .extend_ttl(TTL_BUMP_THRESHOLD, TTL_EXTEND_TO);
