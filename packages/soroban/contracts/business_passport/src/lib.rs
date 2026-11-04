@@ -308,6 +308,56 @@ impl BusinessPassportContract {
         Ok(())
     }
 
+    /// ABI v2: issue the Passport and its KYB commitment in one Soroban call.
+    /// The existing issue/add_credential methods remain for older clients.
+    pub fn issue_with_credential(
+        env: Env,
+        business: Address,
+        initial_score: u32,
+        data_hash: BytesN<32>,
+        credential_hash: BytesN<32>,
+        credential_expires_at: u64,
+    ) -> Result<(), Error> {
+        if credential_expires_at <= env.ledger().timestamp() {
+            return Err(Error::InvalidExpiry);
+        }
+        Self::issue(
+            env.clone(),
+            business.clone(),
+            KybStatus::Accepted,
+            initial_score,
+            data_hash,
+        )?;
+        // A newly issued Passport has no credential kind. Build its first
+        // credential here so require_auth is executed only once in the frame.
+        let kind = symbol_short!("KYB");
+        let ckey = DataKey::Credential(business.clone(), kind.clone());
+        let kinds_key = DataKey::CredentialKinds(business.clone());
+        let issuer: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Issuer)
+            .ok_or(Error::NotInitialized)?;
+        env.storage().persistent().set(
+            &ckey,
+            &Credential {
+                kind: kind.clone(),
+                issuer,
+                data_hash: credential_hash,
+                issued_at: env.ledger().timestamp(),
+                expires_at: credential_expires_at,
+                status: CredentialStatus::Active,
+            },
+        );
+        let mut kinds = Vec::<Symbol>::new(&env);
+        kinds.push_back(kind.clone());
+        env.storage().persistent().set(&kinds_key, &kinds);
+        Self::bump(&env, &ckey);
+        Self::bump(&env, &kinds_key);
+        CredentialAdded { business, kind }.publish(&env);
+        Ok(())
+    }
+
     /// Read a Passport. Public — this is the composable trust primitive.
     pub fn get(env: Env, business: Address) -> Option<Passport> {
         let key = DataKey::Passport(business);

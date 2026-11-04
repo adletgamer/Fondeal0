@@ -78,6 +78,7 @@ beforeEach(() => {
         decidedBy: 'reviewer-1',
         maxPrincipalStroops: 2_000_000_000n,
         maxTermDays: 180,
+        maxAprBps: 1800,
         expiresAt: new Date('2099-01-01T00:00:00Z'),
       },
     ],

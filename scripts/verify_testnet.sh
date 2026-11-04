@@ -21,7 +21,8 @@ SOURCE="${VERIFY_SOURCE:-fondealo-admin}"
 
 get() { node -e 'const m=require(process.argv[1]); console.log(process.argv[2].split(".").reduce((o,k)=>o[k],m))' "$MANIFEST" "$1"; }
 
-[ "$(get schema)" = "2" ] || { echo "error: manifest schema $(get schema) is not supported (expected 2)" >&2; exit 1; }
+SCHEMA="$(get schema)"
+[[ "$SCHEMA" = "2" || "$SCHEMA" = "3" ]] || { echo "error: unsupported manifest schema $SCHEMA" >&2; exit 1; }
 NETWORK="$(get network)"
 case "$NETWORK" in
   testnet | local) ;;
@@ -32,6 +33,7 @@ net=(--network "$NETWORK")
 ADMIN="$(get roles.admin)"
 ISSUER="$(get roles.issuer)"
 KEEPER="$(get roles.keeper)"
+if [ "$SCHEMA" = "3" ]; then AUTHORIZER="$(get roles.authorizer)"; fi
 TOKEN="$(get token.contractId)"
 PASSPORT="$(get contracts.businessPassport.id)"
 SCORE="$(get contracts.reputation.id)"
@@ -60,6 +62,10 @@ check "credit_score.passport" "$PASSPORT" "$(call "$SCORE" passport)"
 check "credit_score.reporter" "$ESCROW" "$(call "$SCORE" reporter)"
 check "loan_escrow.admin" "$ADMIN" "$(call "$ESCROW" admin)"
 check "loan_escrow.keeper" "$KEEPER" "$(call "$ESCROW" keeper)"
+if [ "$SCHEMA" = "3" ]; then
+  check "loan_escrow.authorizer" "$AUTHORIZER" "$(call "$ESCROW" authorizer)"
+  check "roles are distinct (authorizer != admin, issuer, keeper)" "yes" "$([ "$AUTHORIZER" != "$ADMIN" ] && [ "$AUTHORIZER" != "$ISSUER" ] && [ "$AUTHORIZER" != "$KEEPER" ] && echo yes || echo no)"
+fi
 check "loan_escrow.passport" "$PASSPORT" "$(call "$ESCROW" passport)"
 check "loan_escrow.score" "$SCORE" "$(call "$ESCROW" score)"
 check "loan_escrow.token" "$TOKEN" "$(call "$ESCROW" token)"

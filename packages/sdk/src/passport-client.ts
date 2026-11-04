@@ -2,20 +2,21 @@
  * Read-only client for the `business_passport` Soroban contract.
  *
  * Reads are done by simulating a contract invocation against Soroban RPC — no
- * signing, no fees. Write paths (issue / set_kyb / apply_reputation) are
- * authorized by the `writer` key and are built server-side; they are added in
- * the Phase 4 integration once the contract is deployed and its ID is known.
+ * signing, no fees. Issuer writes are prepared here but signed only by an
+ * external authorized signing service.
  */
 import {
   Account,
   Address,
   BASE_FEE,
   Contract,
+  nativeToScVal,
   rpc,
   scValToNative,
   TransactionBuilder,
-  type xdr,
+  xdr,
 } from '@stellar/stellar-sdk';
+import { Buffer } from 'buffer';
 import {
   bandForScore,
   KybStatus,
@@ -41,13 +42,20 @@ const KYB_BY_INDEX: readonly KybStatus[] = [
   KybStatus.Accepted,
   KybStatus.Rejected,
 ];
+const BAND_BY_INDEX: readonly RiskBand[] = ['A', 'B', 'C', 'D', 'E'] as RiskBand[];
+
+export class PassportSimulationRejectedError extends Error {
+  constructor() {
+    super('Passport issuance simulation was rejected');
+  }
+}
 
 export class PassportClient {
   private readonly server: rpc.Server;
   private readonly contract: Contract;
   private readonly networkPassphrase: string;
 
-  constructor(contractId?: string) {
+  constructor(contractId?: string, transport?: { rpcUrl: string; networkPassphrase: string }) {
     const cfg = getNetworkConfig();
     const id = contractId ?? cfg.passportContractId;
     if (!id) {
@@ -55,11 +63,12 @@ export class PassportClient {
         'PassportClient: no contract id. Set NEXT_PUBLIC_PASSPORT_CONTRACT_ID or pass one.',
       );
     }
-    this.server = new rpc.Server(cfg.sorobanRpcUrl, {
-      allowHttp: cfg.sorobanRpcUrl.startsWith('http://'),
+    const rpcUrl = transport?.rpcUrl ?? cfg.sorobanRpcUrl;
+    this.server = new rpc.Server(rpcUrl, {
+      allowHttp: rpcUrl.startsWith('http://'),
     });
     this.contract = new Contract(id);
-    this.networkPassphrase = cfg.networkPassphrase;
+    this.networkPassphrase = transport?.networkPassphrase ?? cfg.networkPassphrase;
   }
 
   /** Read a business's Passport, or `null` if none exists. */
@@ -75,6 +84,96 @@ export class PassportClient {
     const arg = new Address(business).toScVal();
     const raw = await this.simulateRead('exists', [arg]);
     return Boolean(raw);
+  }
+
+  /** A read used for post-confirmation reconciliation. */
+  async getCredential(business: string, kind = 'KYB'): Promise<Record<string, unknown> | null> {
+    const raw = await this.simulateRead('get_credential', [
+      new Address(business).toScVal(),
+      xdr.ScVal.scvSymbol(kind),
+    ]);
+    return raw == null ? null : (raw as Record<string, unknown>);
+  }
+
+  async isCredentialValid(business: string, kind = 'KYB'): Promise<boolean> {
+    return Boolean(
+      await this.simulateRead('is_credential_valid', [
+        new Address(business).toScVal(),
+        xdr.ScVal.scvSymbol(kind),
+      ]),
+    );
+  }
+
+  async getIssuer(): Promise<string> {
+    return String(await this.simulateRead('issuer', []));
+  }
+
+  /** One atomic transaction issues a Passport and its KYB credential. */
+  async prepareIssue(args: {
+    issuer: string;
+    business: string;
+    submissionHash: string;
+    credentialHash: string;
+    credentialExpiresAt: number;
+    initialScore: number;
+  }): Promise<string> {
+    const account = await this.server.getAccount(args.issuer);
+    const business = new Address(args.business).toScVal();
+    const tx = new TransactionBuilder(account, {
+      fee: BASE_FEE,
+      networkPassphrase: this.networkPassphrase,
+    })
+      .addOperation(
+        this.contract.call(
+          'issue_with_credential',
+          business,
+          nativeToScVal(args.initialScore, { type: 'u32' }),
+          hashScVal(args.submissionHash),
+          hashScVal(args.credentialHash),
+          nativeToScVal(BigInt(args.credentialExpiresAt), { type: 'u64' }),
+        ),
+      )
+      .setTimeout(60)
+      .build();
+    const simulation = await this.server.simulateTransaction(tx);
+    if (rpc.Api.isSimulationError(simulation)) throw new PassportSimulationRejectedError();
+    return (await this.server.prepareTransaction(tx)).toXDR();
+  }
+
+  async prepareSetKyb(issuer: string, business: string, status: KybStatus): Promise<string> {
+    const account = await this.server.getAccount(issuer);
+    const tx = new TransactionBuilder(account, {
+      fee: BASE_FEE,
+      networkPassphrase: this.networkPassphrase,
+    })
+      .addOperation(
+        this.contract.call(
+          'set_kyb',
+          new Address(business).toScVal(),
+          nativeToScVal(KYB_BY_INDEX.indexOf(status), { type: 'u32' }),
+        ),
+      )
+      .setTimeout(60)
+      .build();
+    return (await this.server.prepareTransaction(tx)).toXDR();
+  }
+
+  async prepareRevokeCredential(issuer: string, business: string, kind = 'KYB'): Promise<string> {
+    const account = await this.server.getAccount(issuer);
+    const tx = new TransactionBuilder(account, {
+      fee: BASE_FEE,
+      networkPassphrase: this.networkPassphrase,
+    })
+      .addOperation(
+        this.contract.call(
+          'revoke_credential',
+          new Address(business).toScVal(),
+          xdr.ScVal.scvSymbol(kind),
+        ),
+      )
+      .setTimeout(60)
+      .build();
+    return (await this.server.prepareTransaction(tx)).toXDR();
   }
 
   private async simulateRead(method: string, args: xdr.ScVal[]): Promise<unknown> {
@@ -103,7 +202,13 @@ export class PassportClient {
  */
 export function normalizePassport(business: string, raw: Record<string, unknown>): Passport {
   const score = Number(raw['score'] ?? 0);
-  const riskBand = (raw['risk_band'] as RiskBand) ?? bandForScore(score);
+  const band = raw['risk_band'];
+  const riskBand =
+    typeof band === 'number'
+      ? (BAND_BY_INDEX[band] ?? bandForScore(score))
+      : typeof band === 'string' && BAND_BY_INDEX.includes(band as RiskBand)
+        ? (band as RiskBand)
+        : bandForScore(score);
   return {
     business,
     kybStatus: decodeKyb(raw['kyb_status']),
@@ -114,11 +219,24 @@ export function normalizePassport(business: string, raw: Record<string, unknown>
     onTimeStreak: Number(raw['on_time_streak'] ?? 0),
     issuedAt: Number(raw['issued_at'] ?? 0),
     updatedAt: Number(raw['updated_at'] ?? 0),
-    dataHash: String(raw['data_hash'] ?? ''),
+    dataHash: hashHex(raw['data_hash']),
     passportId: raw['passport_id'] === undefined ? undefined : Number(raw['passport_id']),
     status: decodeStatus(raw['status']),
     metadataUri: raw['metadata_uri'] === undefined ? undefined : String(raw['metadata_uri']),
   };
+}
+
+function hashScVal(value: string): xdr.ScVal {
+  if (!/^(0x)?[0-9a-fA-F]{64}$/.test(value)) throw new Error('Expected a 32-byte commitment');
+  const hex = value.replace(/^0x/, '');
+  return xdr.ScVal.scvBytes(Buffer.from(hex, 'hex'));
+}
+
+function hashHex(value: unknown): string {
+  if (value instanceof Uint8Array)
+    return `0x${Array.from(value, (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
+  if (typeof value === 'string') return value.startsWith('0x') ? value : `0x${value}`;
+  return '';
 }
 
 function decodeStatus(value: unknown): PassportStatus {

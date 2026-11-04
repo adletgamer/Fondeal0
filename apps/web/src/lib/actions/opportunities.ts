@@ -103,6 +103,7 @@ export async function createOpportunity(
           passport: business.passport,
           amountStroops: usdcToStroops(data.amount),
           termDays: data.termDays,
+          aprBps: data.aprBps,
           now: new Date(),
         })
       ) {
@@ -207,6 +208,7 @@ export async function fundOpportunity(
           passport: business.passport,
           amountStroops: usdcToStroops(Number(opportunity.amount)),
           termDays: opportunity.termDays,
+          aprBps: opportunity.aprBps,
           now: new Date(),
         })
       ) {

@@ -10,13 +10,14 @@ pub use types::{
     MAX_CREDENTIALS, MAX_METADATA_URI_LEN, SCORE_MAX,
 };
 
-use soroban_sdk::{contractclient, Address, Env};
+use soroban_sdk::{contractclient, Address, Env, Symbol};
 
 /// The Business Passport entrypoints called by the score and escrow contracts.
 /// Keep these signatures in step with `business_passport`'s deployed ABI.
 #[contractclient(name = "BusinessPassportClient")]
 pub trait BusinessPassportInterface {
     fn get(env: Env, business: Address) -> Option<Passport>;
+    fn is_credential_valid(env: Env, business: Address, kind: Symbol) -> bool;
 
     fn apply_reputation(
         env: Env,

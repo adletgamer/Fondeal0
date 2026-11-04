@@ -9,6 +9,7 @@ type Decision = Pick<
   | 'decidedBy'
   | 'maxPrincipalStroops'
   | 'maxTermDays'
+  | 'maxAprBps'
   | 'expiresAt'
 >;
 
@@ -22,9 +23,10 @@ export function canRequestFinancing(input: {
   passport: Passport | null;
   amountStroops: bigint;
   termDays: number;
+  aprBps: number;
   now: Date;
 }): boolean {
-  const { kyb, decision, passport, amountStroops, termDays, now } = input;
+  const { kyb, decision, passport, amountStroops, termDays, aprBps, now } = input;
   if (!kyb || kyb.status !== 'Accepted' || kyb.provider === 'sandbox' || !kyb.reviewedAt)
     return false;
   if (!kyb.dataHash || !passport || passport.kybStatus !== 'Accepted') return false;
@@ -36,5 +38,6 @@ export function canRequestFinancing(input: {
   if (!decision.expiresAt || decision.expiresAt <= now) return false;
   if (!decision.maxPrincipalStroops || amountStroops > decision.maxPrincipalStroops) return false;
   if (!decision.maxTermDays || termDays > decision.maxTermDays) return false;
-  return amountStroops > 0n && termDays > 0;
+  if (decision.maxAprBps === null || aprBps > decision.maxAprBps) return false;
+  return amountStroops > 0n && termDays > 0 && aprBps >= 0;
 }

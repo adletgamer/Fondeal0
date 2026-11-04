@@ -47,9 +47,15 @@ importers:
       '@fondealo/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@fondealo/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@fondealo/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@stellar/stellar-sdk':
+        specifier: 16.3.0
+        version: 16.3.0
       '@x402/core':
         specifier: ^2.28.0
         version: 2.28.0
