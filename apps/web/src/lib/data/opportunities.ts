@@ -90,6 +90,7 @@ function projected(o: ChainOpportunity, meta?: Metadata): Opportunity {
     riskBand: band(o.principalStroops, o.collateralStroops),
     status: status(o.status),
     createdAt: meta ? Math.floor(meta.createdAt.getTime() / 1000) : 0,
+    dueAt: o.dueAt > 0n ? Number(o.dueAt) : undefined,
   };
 }
 
@@ -109,42 +110,73 @@ async function metadata(rows: ChainOpportunity[]): Promise<Metadata[]> {
   );
 }
 
-async function indexedRows(where: { business?: string } = {}): Promise<ChainOpportunity[] | null> {
+async function indexedRows(
+  where: { business?: string; status?: { in: string[] } } = {},
+  page = 0,
+): Promise<ChainOpportunity[] | null> {
   const config = scope();
   if (!config) return null;
   const checkpoint = await prisma.chainCheckpoint.findUnique({
     where: { network_contractId: config },
   });
   if (!checkpoint || Date.now() - checkpoint.updatedAt.getTime() > 5 * 60_000) return null;
-  return prisma.chainOpportunity.findMany({
+  const rows = await prisma.chainOpportunity.findMany({
     where: { ...config, ...where },
-    orderBy: { lastLedger: 'desc' },
-    take: 100,
+    orderBy: [{ lastLedger: 'desc' }, { id: 'desc' }],
+    skip: page * 20,
+    take: 20,
   });
+  const alerts = await prisma.chainMismatchAlert.count({
+    where: { ...config, status: 'Open', subject: { in: rows.map((row) => row.opportunityId) } },
+  });
+  if (alerts > 0) throw new Error('FINANCIAL_PROJECTION_MISMATCH_OPEN');
+  const client = new EscrowClient(config.contractId);
+  for (const row of rows) {
+    const chain = await client.getOpportunity(row.opportunityId);
+    if (
+      !chain ||
+      chain.business !== row.business ||
+      chain.principal !== row.principalStroops ||
+      chain.collateralAmount !== row.collateralStroops ||
+      chain.funded !== row.fundedStroops ||
+      chain.repaid !== row.repaidStroops ||
+      chain.status !== row.status ||
+      chain.aprBps !== row.aprBps ||
+      chain.termDays !== row.termDays ||
+      BigInt(chain.dueAt) !== row.dueAt
+    )
+      throw new Error('FINANCIAL_PROJECTION_STALE');
+  }
+  return rows;
 }
 
 /** The marketplace includes only opportunities discovered from confirmed escrow events. */
-export async function getMarketOpportunities(): Promise<{
+export async function getMarketOpportunities(page = 0): Promise<{
   source: DataSource;
   opportunities: Opportunity[];
+  hasMore: boolean;
 }> {
   try {
-    const rows = await indexedRows();
-    if (!rows) return { source: 'unavailable', opportunities: [] };
+    if (!Number.isSafeInteger(page) || page < 0 || page > 10_000) throw new Error('INVALID_PAGE');
+    const config = scope();
+    if (!config) return { source: 'unavailable', opportunities: [], hasMore: false };
+    const filter = { status: { in: ['Open', 'Funded', 'Active'] } };
+    const rows = await indexedRows(filter, page);
+    if (!rows) return { source: 'unavailable', opportunities: [], hasMore: false };
+    const total = await prisma.chainOpportunity.count({ where: { ...config, ...filter } });
     const meta = await metadata(rows);
     return {
       source: 'indexed',
-      opportunities: rows
-        .filter((o) => ['Open', 'Funded', 'Active'].includes(o.status))
-        .map((o) =>
-          projected(
-            o,
-            meta.find((m) => m.onchainId === o.opportunityId),
-          ),
+      hasMore: (page + 1) * 20 < total,
+      opportunities: rows.map((o) =>
+        projected(
+          o,
+          meta.find((m) => m.onchainId === o.opportunityId),
         ),
+      ),
     };
   } catch {
-    return { source: 'unavailable', opportunities: [] };
+    return { source: 'unavailable', opportunities: [], hasMore: false };
   }
 }
 
@@ -179,6 +211,7 @@ export async function getOpportunityDetail(id: string): Promise<{
         riskBand: band(direct.principal, direct.collateralAmount),
         status: direct.status,
         createdAt: meta[0] ? Math.floor(meta[0].createdAt.getTime() / 1000) : 0,
+        dueAt: direct.dueAt > 0 ? direct.dueAt : undefined,
       },
     };
   } catch {
@@ -196,9 +229,24 @@ export async function getInvestorPositions(address: string): Promise<{
     const positions = await prisma.chainPosition.findMany({
       where: { ...config, investor: address },
       orderBy: { lastLedger: 'desc' },
+      take: 101,
     });
-    const rows = await indexedRows();
-    if (!rows) return { source: 'unavailable', positions: [] };
+    if (positions.length > 100) throw new Error('POSITION_PAGE_REQUIRED');
+    const rows = await prisma.chainOpportunity.findMany({
+      where: {
+        ...config,
+        opportunityId: { in: positions.map((position) => position.opportunityId) },
+      },
+    });
+    const checkpoint = await prisma.chainCheckpoint.findUnique({
+      where: { network_contractId: config },
+    });
+    if (!checkpoint || Date.now() - checkpoint.updatedAt.getTime() > 5 * 60_000)
+      throw new Error('INDEXER_STALE');
+    const alerts = await prisma.chainMismatchAlert.count({
+      where: { ...config, status: 'Open', subject: { in: rows.map((row) => row.opportunityId) } },
+    });
+    if (alerts > 0) throw new Error('FINANCIAL_PROJECTION_MISMATCH_OPEN');
     const meta = await metadata(rows);
     const client = new EscrowClient(config.contractId);
     const views: PositionView[] = [];
@@ -207,6 +255,16 @@ export async function getInvestorPositions(address: string): Promise<{
       if (!o) throw new Error('POSITION_OPPORTUNITY_MISSING');
       const chain = await client.getPosition(position.opportunityId, address);
       if (chain.amount !== position.contributedStroops) throw new Error('POSITION_MISMATCH');
+      const direct = await client.getOpportunity(position.opportunityId);
+      if (
+        !direct ||
+        direct.business !== o.business ||
+        direct.principal !== o.principalStroops ||
+        direct.funded !== o.fundedStroops ||
+        direct.repaid !== o.repaidStroops ||
+        direct.status !== o.status
+      )
+        throw new Error('FINANCIAL_PROJECTION_STALE');
       const view = projected(
         o,
         meta.find((m) => m.onchainId === o.opportunityId),
@@ -236,6 +294,10 @@ export async function getBusinessOpportunities(address: string): Promise<{
   opportunities: Opportunity[];
 }> {
   try {
+    const config = scope();
+    if (!config) return { source: 'unavailable', opportunities: [] };
+    const count = await prisma.chainOpportunity.count({ where: { ...config, business: address } });
+    if (count > 20) return { source: 'unavailable', opportunities: [] }; // No truncated business totals.
     const rows = await indexedRows({ business: address });
     if (!rows) return { source: 'unavailable', opportunities: [] };
     const meta = await metadata(rows);
@@ -265,10 +327,14 @@ export async function getRepaidSoFar(opportunityId: string): Promise<number> {
 
 export async function getTransactionHistory(
   opportunityId: string,
-): Promise<ChainTransactionView[]> {
+): Promise<ChainTransactionView[] | null> {
   const config = scope();
-  if (!config || !/^\d+$/.test(opportunityId)) return [];
+  if (!config || !/^\d+$/.test(opportunityId)) return null;
   try {
+    const checkpoint = await prisma.chainCheckpoint.findUnique({
+      where: { network_contractId: config },
+    });
+    if (!checkpoint || Date.now() - checkpoint.updatedAt.getTime() > 5 * 60_000) return null;
     const rows = await prisma.chainCashFlow.findMany({
       where: { ...config, opportunityId },
       orderBy: [{ ledger: 'desc' }, { id: 'desc' }],
@@ -286,7 +352,7 @@ export async function getTransactionHistory(
       txHash: row.txHash,
     }));
   } catch {
-    return [];
+    return null;
   }
 }
 

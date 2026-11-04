@@ -143,7 +143,7 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ id:
             <div className="grid content-start gap-6">
               {opportunity.status === 'Funded' || opportunity.status === 'Active' ? (
                 <RepayForm
-                  financeEnabled={process.env.ENABLE_OFFCHAIN_FINANCE_DEMO === 'true'}
+                  financeEnabled={false}
                   opportunityId={opportunity.id}
                   remaining={remaining}
                   balanceUsdc={wallet?.balanceUsdc ?? null}

@@ -207,6 +207,13 @@ describe('Passport issuance outbox', () => {
 });
 
 describe('chain event archive and reconciliation', () => {
+  it('adds audit rotation and explicit current-observation and credential-expiry columns', async () => {
+    await db.exec(`INSERT INTO "ChainCheckpoint"(id,network,"contractId","nextLedger","updatedAt") VALUES ('checkpoint-1','testnet','contract-1',1,now());`);
+    const checkpoint = await db.query(`SELECT "auditOffset" FROM "ChainCheckpoint" WHERE "contractId"='contract-1'`);
+    assert.equal(checkpoint.rows[0].auditOffset, 0);
+    const columns = await db.query(`SELECT table_name,column_name FROM information_schema.columns WHERE (table_name='ChainPassport' AND column_name='observedAt') OR (table_name='ChainCredential' AND column_name IN ('expiresAt','observedAt'))`);
+    assert.equal(columns.rows.length, 3);
+  });
   it('uniquely identifies events and forbids rewriting their chain facts', async () => {
     await db.exec(`INSERT INTO "ChainEvent"(id,network,"contractId","txHash","eventPosition",ledger,topic,payload)
       VALUES ('event-1','testnet','contract-1','tx-1','position-1',10,'funded','{}');`);

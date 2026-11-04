@@ -67,19 +67,17 @@ export class ReputationWorker {
       });
       if (claimed.count === 0) continue;
       try {
-        await this.process(row);
+        await this.process(row, owner);
       } catch (error) {
         const code = error instanceof Error ? error.message.slice(0, 120) : 'UNKNOWN';
         console.error('[reputation] retry required', { loanId: row.loanId, code });
-        await prisma.reputationReconciliation.update({
-          where: { id: row.id },
-          data: {
+        if (code !== 'RECONCILIATION_LEASE_LOST')
+          await this.write(row.id, owner, {
             status: 'Retrying',
             attempts: { increment: 1 },
             lastErrorCode: code,
             nextAttemptAt: new Date(Date.now() + Math.min(3_600_000, 60_000 * (row.attempts + 1))),
-          },
-        });
+          });
       } finally {
         await prisma.reputationReconciliation.updateMany({
           where: { id: row.id, leaseOwner: owner },
@@ -91,67 +89,74 @@ export class ReputationWorker {
     return processed;
   }
 
-  private async process(row: ReputationReconciliation): Promise<void> {
+  private async write(
+    id: string,
+    owner: string,
+    data: Parameters<typeof prisma.reputationReconciliation.updateMany>[0]['data'],
+  ): Promise<void> {
+    const updated = await prisma.reputationReconciliation.updateMany({
+      where: { id, leaseOwner: owner, leaseUntil: { gt: new Date() } },
+      data: { ...data, leaseUntil: new Date(Date.now() + 90_000) },
+    });
+    if (updated.count !== 1) throw new Error('RECONCILIATION_LEASE_LOST');
+  }
+
+  private async process(row: ReputationReconciliation, owner: string): Promise<void> {
     if (!this.retryAbiReady) {
-      await this.manualReview(row.id, 'ESCROW_ABI_NOT_RETRYABLE');
+      await this.manualReview(row.id, owner, 'ESCROW_ABI_NOT_RETRYABLE');
       return;
     }
     const outcome = await this.escrow.getReputation(row.loanId);
     if (!outcome || outcome['business'] !== row.business || !outcome['settled_at']) {
-      await this.manualReview(row.id, 'SETTLEMENT_OUTCOME_MISMATCH');
+      await this.manualReview(row.id, owner, 'SETTLEMENT_OUTCOME_MISMATCH');
       return;
     }
     const onchainOutcome = outcome['defaulted'] === true ? 'Defaulted' : 'Repaid';
     if (row.outcome !== 'Unknown' && row.outcome !== onchainOutcome) {
-      await this.manualReview(row.id, 'SETTLEMENT_OUTCOME_MISMATCH');
+      await this.manualReview(row.id, owner, 'SETTLEMENT_OUTCOME_MISMATCH');
       return;
     }
     const marker = await this.score.wasLoanReported(this.config.escrowContractId, row.loanId);
     if (marker !== (outcome['reported'] === true)) {
-      await this.manualReview(row.id, 'SCORE_ESCROW_MISMATCH');
+      await this.manualReview(row.id, owner, 'SCORE_ESCROW_MISMATCH');
       return;
     }
     if (marker) {
       const passport = await this.passport.get(row.business);
       if (!passport) {
-        await this.manualReview(row.id, 'PASSPORT_MISSING_AFTER_REPORT');
+        await this.manualReview(row.id, owner, 'PASSPORT_MISSING_AFTER_REPORT');
         return;
       }
-      await prisma.reputationReconciliation.update({
-        where: { id: row.id },
-        data: {
-          status: 'Reconciled',
-          outcome: onchainOutcome,
-          lastErrorCode: null,
-        },
+      await this.write(row.id, owner, {
+        status: 'Reconciled',
+        outcome: onchainOutcome,
+        lastErrorCode: null,
       });
       return;
     }
     const passport = await this.passport.get(row.business);
     if (!passport || passport.status === 'Revoked') {
-      await this.manualReview(row.id, 'PASSPORT_NOT_RETRYABLE');
+      await this.manualReview(row.id, owner, 'PASSPORT_NOT_RETRYABLE');
       return;
     }
     if (passport.status === 'Frozen') {
-      await prisma.reputationReconciliation.update({
-        where: { id: row.id },
-        data: {
-          status: 'ReconciliationRequired',
-          lastErrorCode: 'PASSPORT_FROZEN',
-          nextAttemptAt: new Date(Date.now() + 3_600_000),
-        },
+      await this.write(row.id, owner, {
+        status: 'ReconciliationRequired',
+        lastErrorCode: 'PASSPORT_FROZEN',
+        nextAttemptAt: new Date(Date.now() + 3_600_000),
       });
       return;
     }
     if (row.retryTx && row.signedXdr) {
       const status = await this.server.getTransaction(row.retryTx);
       if (status.status === 'SUCCESS') {
-        await this.verifyAfterRetry(row);
+        await this.verifyAfterRetry(row, owner);
         return;
       }
       if (status.status === 'NOT_FOUND' && Date.now() - row.updatedAt.getTime() < 120_000) return; // Uncertain RPC result: allow it to confirm before preparing another tx.
     }
     const unsigned = await this.escrow.retryReputation(row.loanId, this.config.keeperAddress);
+    await this.write(row.id, owner, {}); // Fence again before requesting a signature.
     const tx = TransactionBuilder.fromXDR(
       unsigned.xdr,
       this.config.networkPassphrase,
@@ -168,53 +173,41 @@ export class ReputationWorker {
       this.config.keeperAddress,
       this.config.networkPassphrase,
     );
-    await prisma.reputationReconciliation.update({
-      where: { id: row.id },
-      data: {
-        status: 'Retrying',
-        outcome: onchainOutcome,
-        retryTx: signed.hash,
-        signedXdr: signed.signedXdr,
-        attempts: { increment: 1 },
-        nextAttemptAt: new Date(Date.now() + 120_000),
-      },
+    await this.write(row.id, owner, {
+      status: 'Retrying',
+      outcome: onchainOutcome,
+      retryTx: signed.hash,
+      signedXdr: signed.signedXdr,
+      attempts: { increment: 1 },
+      nextAttemptAt: new Date(Date.now() + 120_000),
     });
     const sent = await this.server.sendTransaction(
       TransactionBuilder.fromXDR(signed.signedXdr, this.config.networkPassphrase) as Transaction,
     );
     if (sent.status === 'ERROR' || sent.hash !== signed.hash)
       throw new Error('REPUTATION_TX_REJECTED');
-    await this.verifyAfterRetry(row);
+    await this.verifyAfterRetry(row, owner);
   }
 
-  private async verifyAfterRetry(row: ReputationReconciliation): Promise<void> {
+  private async verifyAfterRetry(row: ReputationReconciliation, owner: string): Promise<void> {
     const outcome = await this.escrow.getReputation(row.loanId);
     const marker = await this.score.wasLoanReported(this.config.escrowContractId, row.loanId);
     if (outcome?.['reported'] === true && marker && (await this.passport.get(row.business))) {
-      await prisma.reputationReconciliation.update({
-        where: { id: row.id },
-        data: { status: 'Reconciled', lastErrorCode: null },
-      });
+      await this.write(row.id, owner, { status: 'Reconciled', lastErrorCode: null });
     } else {
-      await prisma.reputationReconciliation.update({
-        where: { id: row.id },
-        data: {
-          status: 'Retrying',
-          nextAttemptAt: new Date(Date.now() + 120_000),
-          lastErrorCode: 'AWAITING_CHAIN_CONFIRMATION',
-        },
+      await this.write(row.id, owner, {
+        status: 'Retrying',
+        nextAttemptAt: new Date(Date.now() + 120_000),
+        lastErrorCode: 'AWAITING_CHAIN_CONFIRMATION',
       });
     }
   }
 
-  private async manualReview(id: string, code: string): Promise<void> {
+  private async manualReview(id: string, owner: string, code: string): Promise<void> {
     console.error('[reputation] manual review required', { id, code });
-    await prisma.reputationReconciliation.update({
-      where: { id },
-      data: {
-        status: 'ManualReview',
-        lastErrorCode: code,
-      },
+    await this.write(id, owner, {
+      status: 'ManualReview',
+      lastErrorCode: code,
     });
   }
 }

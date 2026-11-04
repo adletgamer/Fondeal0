@@ -424,6 +424,7 @@ model ChainCheckpoint {
   network        String
   contractId     String
   nextLedger     BigInt
+  auditOffset    Int      @default(0)
   cursor         String?
   leaseOwner     String?
   leaseUntil     DateTime?
@@ -522,6 +523,8 @@ model ChainPassport {
   dataHash      String
   lastLedger    BigInt
   lastTxHash    String
+  /// Current contract read time. lastLedger/lastTxHash identify the last archived event, not the snapshot's historical state.
+  observedAt    DateTime?
   updatedAt     DateTime @updatedAt
 
   @@unique([network, contractId, business])
@@ -534,10 +537,13 @@ model ChainCredential {
   business     String
   kind         String
   status       String
+  expiresAt    BigInt?
+  observedAt   DateTime?
   lastLedger   BigInt
   lastTxHash   String
 
   @@unique([network, contractId, business, kind])
+  @@index([status, expiresAt])
 }
 
 model ChainScoreEvent {

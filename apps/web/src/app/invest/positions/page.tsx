@@ -44,7 +44,11 @@ export default async function PositionsPage() {
             {t('Estimated totals follow the scenario terms; they are not recorded payouts.')}
           </p>
 
-          {positions.length === 0 ? (
+          {source === 'unavailable' ? (
+            <Card className="p-6 text-sm text-amber-700" role="status">
+              {t('Investor positions are unavailable while chain reconciliation is pending.')}
+            </Card>
+          ) : positions.length === 0 ? (
             <Card className="flex flex-col items-center gap-2 px-8 py-14 text-center">
               <span className="text-lg font-semibold text-slate-900">{t('No positions yet')}</span>
               <p className="max-w-sm text-sm text-slate-500">
@@ -90,7 +94,7 @@ export default async function PositionsPage() {
                         <td className="px-4 py-3 text-right text-slate-600">
                           {expected.toLocaleString(t('__locale'), { maximumFractionDigits: 2 })}{' '}
                           USDC
-                          <span className="ml-1.5 text-xs text-slate-500">{t('(realized)')}</span>
+                          <span className="ml-1.5 text-xs text-slate-500">{t('(estimated)')}</span>
                         </td>
                         <td className="px-4 py-3 text-slate-500">
                           {t('Risk')} {p.riskBand}

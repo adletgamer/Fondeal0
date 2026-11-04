@@ -30,21 +30,59 @@ const state = vi.hoisted(() => {
     upsert: vi.fn(async ({ create, update }: { create: object; update: object }) => {
       checkpoint = { ...(checkpoint ?? create), ...(checkpoint ? update : {}) };
     }),
-    updateMany: vi.fn(async () => ({ count: 1 })),
+    updateMany: vi.fn(
+      async ({
+        where,
+        data,
+      }: {
+        where: Record<string, unknown>;
+        data: Record<string, unknown>;
+      }) => {
+        if (!checkpoint) return { count: 0 };
+        if (typeof where.auditOffset === 'number' && checkpoint.auditOffset !== where.auditOffset)
+          return { count: 0 };
+        if (where.leaseOwner && checkpoint.leaseOwner !== where.leaseOwner) return { count: 0 };
+        if (where.leaseUntil && (checkpoint.leaseUntil as Date)?.getTime() <= Date.now())
+          return { count: 0 };
+        checkpoint = { ...checkpoint, ...data };
+        return { count: 1 };
+      },
+    ),
     findUniqueOrThrow: vi.fn(async () => checkpoint),
   };
   const projectionDelete = vi.fn();
+  const auditRows = Array.from({ length: 12 }, (_, n) => ({
+    id: `loan-${n}`,
+    network: 'testnet',
+    contractId: 'escrow',
+    opportunityId: String(n),
+    principalStroops: '100',
+    collateralStroops: '50',
+    fundedStroops: '0',
+    repaidStroops: '0',
+    status: 'Open',
+  }));
+  const auditRead = vi.fn();
+  const chainOpportunity = {
+    deleteMany: vi.fn(),
+    count: vi.fn(async () => auditRows.length),
+    findMany: vi.fn(async ({ skip = 0, take = 20 }: { skip?: number; take?: number }) =>
+      auditRows.slice(skip, skip + take),
+    ),
+  };
   return {
     events,
     chainEvent,
     chainCheckpoint,
     projectionDelete,
+    auditRead,
     prisma: {
       chainEvent,
       chainCheckpoint,
       chainCashFlow: { deleteMany: vi.fn() },
       chainPosition: { deleteMany: vi.fn() },
-      chainOpportunity: { deleteMany: vi.fn() },
+      chainOpportunity,
+      chainMismatchAlert: { upsert: vi.fn(), updateMany: vi.fn() },
       chainCredential: { deleteMany: vi.fn() },
       chainPassport: { deleteMany: vi.fn() },
       chainScoreEvent: { deleteMany: vi.fn() },
@@ -54,7 +92,7 @@ const state = vi.hoisted(() => {
           chainCheckpoint,
           chainCashFlow: { deleteMany: projectionDelete },
           chainPosition: { deleteMany: projectionDelete },
-          chainOpportunity: { deleteMany: projectionDelete },
+          chainOpportunity: { ...chainOpportunity, deleteMany: projectionDelete },
           chainCredential: { deleteMany: projectionDelete },
           chainPassport: { deleteMany: projectionDelete },
           chainScoreEvent: { deleteMany: projectionDelete },
@@ -65,6 +103,15 @@ const state = vi.hoisted(() => {
       events.clear();
       checkpoint = null;
     },
+    transferLease: () => {
+      checkpoint = {
+        ...checkpoint,
+        leaseOwner: 'worker-b',
+        leaseUntil: new Date(Date.now() + 90_000),
+        nextLedger: 5549001n,
+      };
+    },
+    checkpoint: () => checkpoint,
   };
 });
 
@@ -123,9 +170,10 @@ describe('indexer checkpoints and duplicate events', () => {
     await indexer.ingestContract('escrow');
     expect(state.events.size).toBe(1);
     expect(state.chainEvent.update).toHaveBeenCalledTimes(1);
-    expect(state.chainCheckpoint.upsert).toHaveBeenCalledWith(
+    expect(state.chainCheckpoint.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        update: expect.objectContaining({ nextLedger: 5549001n }),
+        where: expect.objectContaining({ leaseOwner: expect.any(String) }),
+        data: expect.objectContaining({ nextLedger: 5549001n }),
       }),
     );
   });
@@ -137,6 +185,73 @@ describe('indexer checkpoints and duplicate events', () => {
     });
     await expect(indexer.ingestContract('escrow')).rejects.toBeInstanceOf(HistoryGapError);
     expect(state.chainEvent.upsert).not.toHaveBeenCalled();
+  });
+
+  it('rejects an expired worker after another worker claims the checkpoint', async () => {
+    const indexer = new StellarIndexer(config);
+    Reflect.set(indexer, 'server', {
+      getHealth: async () => ({ oldestLedger: 5547000, latestLedger: 5549000 }),
+      getEvents: async () => {
+        state.transferLease();
+        return { events: [event], cursor: event.id, oldestLedger: 5547000, latestLedger: 5549000 };
+      },
+    });
+    await expect(indexer.ingestContract('escrow')).rejects.toThrow('INDEXER_LEASE_LOST');
+    expect(state.events.size).toBe(0);
+    expect(state.checkpoint()?.leaseOwner).toBe('worker-b');
+    expect(state.checkpoint()?.nextLedger).toBe(5549001n);
+  });
+
+  it('archives a malformed or unknown event before stopping the checkpoint', async () => {
+    const indexer = new StellarIndexer(config);
+    Reflect.set(indexer, 'server', {
+      getHealth: async () => ({ oldestLedger: 5547000, latestLedger: 5549000 }),
+      getEvents: async () => ({
+        events: [{ ...event, topic: [xdr.ScVal.scvSymbol('unexpected_event')] }],
+        cursor: event.id,
+        oldestLedger: 5547000,
+        latestLedger: 5549000,
+      }),
+    });
+    await expect(indexer.ingestContract('escrow')).rejects.toThrow('EVENT_TOPIC_UNKNOWN');
+    expect([...state.events.values()][0]).toMatchObject({
+      status: 'DeadLetter',
+      errorCode: 'EVENT_TOPIC_UNKNOWN',
+    });
+    expect(state.checkpoint()?.nextLedger).toBe(BigInt(config.startLedger));
+  });
+
+  it('rotates a bounded audit window across more than the five newest loans', async () => {
+    await state.chainCheckpoint.upsert({ create: { auditOffset: 0 }, update: {} });
+    state.auditRead.mockResolvedValue({
+      principal: '100',
+      collateralAmount: '50',
+      funded: '0',
+      repaid: '0',
+      status: 'Open',
+    });
+    const indexer = new StellarIndexer(config);
+    Reflect.set(indexer, 'escrow', { getOpportunity: state.auditRead });
+    await indexer.auditRecent(5);
+    await indexer.auditRecent(5);
+    await indexer.auditRecent(5);
+    expect(state.auditRead.mock.calls.map((call) => call[0])).toEqual([
+      '0',
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+      '6',
+      '7',
+      '8',
+      '9',
+      '10',
+      '11',
+      '0',
+      '1',
+      '2',
+    ]);
   });
 
   it('rebuilds from the durable archive without deleting raw events', async () => {

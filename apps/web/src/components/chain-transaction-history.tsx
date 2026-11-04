@@ -6,13 +6,19 @@ import { useAppTranslation } from './app-locale-provider';
 export function ChainTransactionHistory({
   transactions,
 }: {
-  transactions: ChainTransactionView[];
+  transactions: ChainTransactionView[] | null;
 }) {
   const t = useAppTranslation();
   return (
     <Card className="p-6">
-      <h2 className="text-lg font-semibold text-slate-900">{t('Stellar transaction history')}</h2>
-      {transactions.length === 0 ? (
+      <h2 className="text-lg font-semibold text-slate-900">
+        {t('Recent Stellar transactions (up to 50)')}
+      </h2>
+      {transactions === null ? (
+        <p className="mt-3 text-sm text-amber-700">
+          {t('Transaction history is temporarily unavailable while reconciliation is pending.')}
+        </p>
+      ) : transactions.length === 0 ? (
         <p className="mt-3 text-sm text-slate-500">
           {t('No confirmed escrow transactions are indexed for this opportunity.')}
         </p>

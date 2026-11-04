@@ -40,6 +40,7 @@ vi.mock('@/components/icons', () => ({ Calendar: () => null, ShieldCheck: () => 
 
 const { default: MarketPage } = await import('./market/page');
 const { default: OpportunityDetailPage } = await import('./opportunity/[id]/page');
+const marketParams = { searchParams: Promise.resolve({}) };
 const detailParams = { params: Promise.resolve({ id: 'private-opportunity' }) };
 
 beforeEach(() => {
@@ -49,7 +50,7 @@ beforeEach(() => {
 
 describe('investor pages', () => {
   it.each([
-    ['market', () => MarketPage()],
+    ['market', () => MarketPage(marketParams)],
     ['opportunity detail', () => OpportunityDetailPage(detailParams)],
   ])('%s denies absent or invalid sessions before any data access', async (_name, render) => {
     await expect(render()).rejects.toThrow('REDIRECT:/onboarding');
@@ -61,7 +62,7 @@ describe('investor pages', () => {
   });
 
   it.each([
-    ['market', () => MarketPage()],
+    ['market', () => MarketPage(marketParams)],
     ['opportunity detail', () => OpportunityDetailPage(detailParams)],
   ])('%s denies a Business role before any data access', async (_name, render) => {
     state.session = { privyUserId: 'user', stellarAddress: 'GBUSINESS', role: 'Business' };
@@ -73,7 +74,7 @@ describe('investor pages', () => {
   it('continues to load the marketplace for a verified investor', async () => {
     state.session = { privyUserId: 'user', stellarAddress: 'GINVESTOR', role: 'Investor' };
     state.market.mockResolvedValue({ source: 'demo', opportunities: [] });
-    await expect(MarketPage()).resolves.toBeTruthy();
+    await expect(MarketPage(marketParams)).resolves.toBeTruthy();
     expect(state.market).toHaveBeenCalledOnce();
   });
 });

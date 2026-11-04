@@ -176,6 +176,8 @@ export async function fundOpportunity(
   const parsed = fundOpportunitySchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
   const { opportunityId } = parsed.data;
+  if (/^\d+$/.test(opportunityId))
+    return { ok: false, error: 'This Stellar opportunity cannot use the simulated ledger.' };
   const amount = round2(parsed.data.amount);
   if (amount <= 0) return { ok: false, error: 'Amount must be greater than 0' };
 
@@ -321,6 +323,8 @@ export async function repayOpportunity(
   const parsed = repayOpportunitySchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
   const { opportunityId } = parsed.data;
+  if (/^\d+$/.test(opportunityId))
+    return { ok: false, error: 'This Stellar opportunity cannot use the simulated ledger.' };
   const amount = round2(parsed.data.amount);
   if (amount <= 0) return { ok: false, error: 'Amount must be greater than 0' };
 
