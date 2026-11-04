@@ -4,23 +4,40 @@ const state = vi.hoisted(() => ({
   owner: 'worker-a',
   leaseUntil: new Date(Date.now() + 90_000),
   row: { status: 'Pending' } as Record<string, unknown>,
+  staleClaim: false,
 }));
 vi.mock('@fondealo/database', () => ({
   prisma: {
     reputationReconciliation: {
-      findMany: vi.fn(async () => [state.row]),
+      findMany: vi.fn(async () => {
+        const selected = { ...state.row };
+        if (state.staleClaim)
+          state.row = { ...state.row, status: 'ManualReview', updatedAt: new Date() };
+        return [selected];
+      }),
       updateMany: vi.fn(
         async ({
           where,
           data,
         }: {
-          where: { leaseOwner?: string; leaseUntil?: { gt: Date } };
+          where: {
+            leaseOwner?: string;
+            leaseUntil?: { gt: Date };
+            status?: string;
+            updatedAt?: Date;
+          };
           data: Record<string, unknown>;
         }) => {
           if (
             where.leaseOwner &&
             (where.leaseOwner !== state.owner ||
               (where.leaseUntil && state.leaseUntil <= where.leaseUntil.gt))
+          )
+            return { count: 0 };
+          if (where.status && where.status !== state.row.status) return { count: 0 };
+          if (
+            where.updatedAt &&
+            (where.updatedAt as Date).getTime() !== (state.row.updatedAt as Date).getTime()
           )
             return { count: 0 };
           state.row = { ...state.row, ...data };
@@ -50,6 +67,7 @@ beforeEach(() => {
   state.owner = 'worker-a';
   state.leaseUntil = new Date(Date.now() + 90_000);
   state.row = { status: 'Pending' };
+  state.staleClaim = false;
 });
 
 describe('reconciliation lease fencing', () => {
@@ -169,5 +187,11 @@ describe('reputation recovery from uncertain RPC outcomes', () => {
       status: 'ReconciliationRequired',
       lastErrorCode: 'PASSPORT_FROZEN',
     });
+  });
+  it('cannot reclaim a stale Pending row after another worker moved it to ManualReview', async () => {
+    setup(false, async () => ({ status: 'NOT_FOUND' }));
+    state.staleClaim = true;
+    expect(await worker.runOnce()).toBe(0);
+    expect(state.row.status).toBe('ManualReview');
   });
 });

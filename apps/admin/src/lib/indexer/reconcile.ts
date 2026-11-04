@@ -62,7 +62,13 @@ export class ReputationWorker {
     for (const row of rows) {
       const owner = randomUUID();
       const claimed = await prisma.reputationReconciliation.updateMany({
-        where: { id: row.id, OR: [{ leaseUntil: null }, { leaseUntil: { lt: new Date() } }] },
+        where: {
+          id: row.id,
+          status: row.status,
+          updatedAt: row.updatedAt,
+          nextAttemptAt: { lte: new Date() },
+          OR: [{ leaseUntil: null }, { leaseUntil: { lt: new Date() } }],
+        },
         data: { leaseOwner: owner, leaseUntil: new Date(Date.now() + 90_000) },
       });
       if (claimed.count === 0) continue;
