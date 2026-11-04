@@ -69,6 +69,18 @@ pub struct Opportunity {
     pub due_at: u64,
 }
 
+/// The settlement facts are fixed when funds move. A keeper may retry only these facts.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReputationOutcome {
+    pub business: Address,
+    pub defaulted: bool,
+    pub on_time: bool,
+    pub external: bool,
+    pub settled_at: u64,
+    pub reported: bool,
+}
+
 /// Storage keys. Roles live in instance storage; each opportunity and its
 /// investor shares are persistent entries keyed by the caller-supplied id.
 #[contracttype]
@@ -94,6 +106,7 @@ pub enum DataKey {
     Opportunity(u64),
     /// Per-opportunity map of investor address -> amount funded.
     Shares(u64),
+    Reputation(u64),
 }
 
 #[contracterror]
@@ -136,4 +149,6 @@ pub enum Error {
     NonceAlreadyUsed = 24,
     ArithmeticOverflow = 25,
     NonceMarkerMissing = 26,
+    ReputationNotReady = 27,
+    ReputationAlreadyReported = 28,
 }

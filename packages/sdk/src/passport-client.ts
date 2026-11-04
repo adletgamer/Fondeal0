@@ -25,10 +25,10 @@ import {
   type RiskBand,
 } from '@fondealo/types';
 import { getNetworkConfig } from './config';
+import { SIMULATION_SOURCE } from './simulation-source';
 
 // A well-known, non-existent-but-valid account used only as the simulation
 // source. Simulation never touches this account's state.
-const SIMULATION_SOURCE = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF5';
 
 const STATUS_BY_INDEX: readonly PassportStatus[] = [
   PassportStatus.Active,
@@ -205,10 +205,13 @@ export function normalizePassport(business: string, raw: Record<string, unknown>
   const band = raw['risk_band'];
   const riskBand =
     typeof band === 'number'
-      ? (BAND_BY_INDEX[band] ?? bandForScore(score))
+      ? BAND_BY_INDEX[band]
       : typeof band === 'string' && BAND_BY_INDEX.includes(band as RiskBand)
         ? (band as RiskBand)
-        : bandForScore(score);
+        : Array.isArray(band) && band.length === 1 && BAND_BY_INDEX.includes(band[0] as RiskBand)
+          ? (band[0] as RiskBand)
+          : undefined;
+  if (!riskBand || riskBand !== bandForScore(score)) throw new Error('Invalid on-chain risk band');
   return {
     business,
     kybStatus: decodeKyb(raw['kyb_status']),
@@ -240,15 +243,19 @@ function hashHex(value: unknown): string {
 }
 
 function decodeStatus(value: unknown): PassportStatus {
-  if (typeof value === 'string' && value in PassportStatus) return value as PassportStatus;
-  if (typeof value === 'number' && STATUS_BY_INDEX[value]) {
-    return STATUS_BY_INDEX[value] as PassportStatus;
+  const tag = Array.isArray(value) && value.length === 1 ? value[0] : value;
+  if (typeof tag === 'string' && Object.values(PassportStatus).includes(tag as PassportStatus))
+    return tag as PassportStatus;
+  if (typeof tag === 'number' && STATUS_BY_INDEX[tag]) {
+    return STATUS_BY_INDEX[tag] as PassportStatus;
   }
-  return PassportStatus.Active;
+  throw new Error(`Unknown on-chain Passport status: ${String(tag)}`);
 }
 
 function decodeKyb(value: unknown): KybStatus {
-  if (typeof value === 'string' && value in KybStatus) return value as KybStatus;
-  if (typeof value === 'number' && KYB_BY_INDEX[value]) return KYB_BY_INDEX[value] as KybStatus;
-  return KybStatus.None;
+  const tag = Array.isArray(value) && value.length === 1 ? value[0] : value;
+  if (typeof tag === 'string' && Object.values(KybStatus).includes(tag as KybStatus))
+    return tag as KybStatus;
+  if (typeof tag === 'number' && KYB_BY_INDEX[tag]) return KYB_BY_INDEX[tag] as KybStatus;
+  throw new Error(`Unknown on-chain KYB status: ${String(tag)}`);
 }

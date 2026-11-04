@@ -21,9 +21,11 @@ function installmentsFor(termDays: number): number {
 export function CollateralCalculatorForm({
   riskBand,
   balanceUsdc,
+  financeEnabled,
 }: {
   riskBand: RiskBand;
   balanceUsdc: number | null;
+  financeEnabled: boolean;
 }) {
   const t = useAppTranslation();
 
@@ -43,6 +45,18 @@ export function CollateralCalculatorForm({
     return buildRepaymentSchedule(String(amount), aprBps, termDays, installmentsFor(termDays));
   }, [amount, aprBps, termDays]);
   const totalDue = schedule.reduce((sum, s) => sum + Number(s.total), 0);
+
+  if (!financeEnabled)
+    return (
+      <Card className="p-6" role="status">
+        <h2 className="text-lg font-semibold text-slate-900">
+          {t('Financing requests unavailable')}
+        </h2>
+        <p className="mt-2 text-sm text-slate-600">
+          {t('Stellar wallet financing is not enabled for this deployment.')}
+        </p>
+      </Card>
+    );
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_360px]">

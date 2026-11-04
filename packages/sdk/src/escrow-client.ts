@@ -1,7 +1,7 @@
 /**
  * Client for the `loan_escrow` Soroban contract (docs/product-v2.md §5).
  *
- * Read methods (getOpportunity/listOpportunities/getPositions) simulate a
+ * Read methods (getOpportunity/getPosition) simulate a
  * call — no signing, no fees. Write methods (create/fund/release/repay/
  * default) build and *prepare* (simulate + populate the Soroban footprint,
  * resource fee, and auth) a transaction and hand back its **unsigned**
@@ -32,9 +32,9 @@ import {
 import { Buffer } from 'buffer';
 import { OpportunityStatus } from '@fondealo/types';
 import { getNetworkConfig } from './config';
+import { SIMULATION_SOURCE } from './simulation-source';
 
 // Same well-known, non-existent-but-valid simulation source as PassportClient.
-const SIMULATION_SOURCE = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF5';
 
 const NOT_DEPLOYED =
   'loan_escrow is not deployed yet — see docs/product-v2.md Prompt 3 (contract) and Prompt 6 (wiring).';
@@ -46,8 +46,10 @@ export interface EscrowOpportunity {
   principal: string;
   collateralAmount: string;
   funded: string;
+  repaid: string;
   aprBps: number;
   termDays: number;
+  dueAt: number;
   status: OpportunityStatus;
 }
 
@@ -80,7 +82,7 @@ export class EscrowClient {
   private readonly contract: Contract;
   private readonly networkPassphrase: string;
 
-  constructor(contractId?: string) {
+  constructor(contractId?: string, transport?: { rpcUrl: string; networkPassphrase: string }) {
     const cfg = getNetworkConfig();
     const id = contractId ?? cfg.escrowContractId;
     if (!id) {
@@ -88,11 +90,12 @@ export class EscrowClient {
         `EscrowClient: no contract id. Set NEXT_PUBLIC_ESCROW_CONTRACT_ID or pass one — ${NOT_DEPLOYED}`,
       );
     }
-    this.server = new rpc.Server(cfg.sorobanRpcUrl, {
-      allowHttp: cfg.sorobanRpcUrl.startsWith('http://'),
+    const rpcUrl = transport?.rpcUrl ?? cfg.sorobanRpcUrl;
+    this.server = new rpc.Server(rpcUrl, {
+      allowHttp: rpcUrl.startsWith('http://'),
     });
     this.contract = new Contract(id);
-    this.networkPassphrase = cfg.networkPassphrase;
+    this.networkPassphrase = transport?.networkPassphrase ?? cfg.networkPassphrase;
   }
 
   // ---- Read (simulated — no signing, no fees) ----
@@ -102,11 +105,15 @@ export class EscrowClient {
     const arg = nativeToScVal(BigInt(opportunityId), { type: 'u64' });
     const raw = await this.simulateRead('get_opportunity', [arg]);
     if (raw === null || raw === undefined) return null;
-    return normalizeOpportunity(raw as Record<string, unknown>);
+    return normalizeOpportunity(opportunityId, raw as Record<string, unknown>);
   }
 
   async getAuthorizer(): Promise<string> {
     return String(await this.simulateRead('authorizer', []));
+  }
+
+  async getKeeper(): Promise<string> {
+    return String(await this.simulateRead('keeper', []));
   }
 
   async getAuthorization(opportunityId: string): Promise<Record<string, unknown> | null> {
@@ -116,19 +123,20 @@ export class EscrowClient {
     return raw == null ? null : (raw as Record<string, unknown>);
   }
 
-  /** List all opportunities known to the escrow. */
-  async listOpportunities(): Promise<EscrowOpportunity[]> {
-    const raw = await this.simulateRead('list_opportunities', []);
-    if (!Array.isArray(raw)) return [];
-    return raw.map((o) => normalizeOpportunity(o as Record<string, unknown>));
+  /** The ABI exposes only one position by opportunity and investor. */
+  async getPosition(opportunityId: string, investor: string): Promise<EscrowPosition> {
+    const amount = await this.simulateRead('get_position', [
+      nativeToScVal(BigInt(opportunityId), { type: 'u64' }),
+      new Address(investor).toScVal(),
+    ]);
+    return { opportunityId, investor, amount: String(amount) };
   }
 
-  /** List an investor's funding positions across all opportunities. */
-  async getPositions(investor: string): Promise<EscrowPosition[]> {
-    const arg = new Address(investor).toScVal();
-    const raw = await this.simulateRead('get_positions', [arg]);
-    if (!Array.isArray(raw)) return [];
-    return raw.map((p) => normalizePosition(investor, p as Record<string, unknown>));
+  async getReputation(opportunityId: string): Promise<Record<string, unknown> | null> {
+    const raw = await this.simulateRead('get_reputation', [
+      nativeToScVal(BigInt(opportunityId), { type: 'u64' }),
+    ]);
+    return raw == null ? null : (raw as Record<string, unknown>);
   }
 
   // ---- Write (build + prepare an unsigned tx; caller signs and submits — see stellar-tx.ts) ----
@@ -182,6 +190,12 @@ export class EscrowClient {
   async default(opportunityId: string, keeper: string): Promise<UnsignedTx> {
     const args = [nativeToScVal(BigInt(opportunityId), { type: 'u64' })];
     return this.buildTransaction(keeper, 'default', args);
+  }
+
+  async retryReputation(opportunityId: string, keeper: string): Promise<UnsignedTx> {
+    return this.buildTransaction(keeper, 'retry_reputation', [
+      nativeToScVal(BigInt(opportunityId), { type: 'u64' }),
+    ]);
   }
 
   /** Role-gated by Loan Escrow v2. Only the configured authorizer may sign. */
@@ -260,28 +274,31 @@ function hashScVal(value: string): xdr.ScVal {
   return xdr.ScVal.scvBytes(Buffer.from(value.replace(/^0x/, ''), 'hex'));
 }
 
-function normalizeOpportunity(raw: Record<string, unknown>): EscrowOpportunity {
+function normalizeOpportunity(
+  opportunityId: string,
+  raw: Record<string, unknown>,
+): EscrowOpportunity {
   return {
-    opportunityId: String(raw['opportunity_id'] ?? ''),
+    opportunityId,
     business: String(raw['business'] ?? ''),
     principal: String(raw['principal'] ?? '0'),
     collateralAmount: String(raw['collateral_amount'] ?? '0'),
     funded: String(raw['funded'] ?? '0'),
+    repaid: String(raw['repaid'] ?? '0'),
     aprBps: Number(raw['apr_bps'] ?? 0),
     termDays: Number(raw['term_days'] ?? 0),
+    dueAt: Number(raw['due_at'] ?? 0),
     status: decodeStatus(raw['status']),
   };
 }
 
-function normalizePosition(investor: string, raw: Record<string, unknown>): EscrowPosition {
-  return {
-    opportunityId: String(raw['opportunity_id'] ?? ''),
-    investor,
-    amount: String(raw['amount'] ?? '0'),
-  };
-}
-
 function decodeStatus(value: unknown): OpportunityStatus {
-  if (typeof value === 'string' && value in OpportunityStatus) return value as OpportunityStatus;
-  return OpportunityStatus.Draft;
+  const tag = Array.isArray(value) && value.length === 1 ? value[0] : value;
+  if (
+    typeof tag === 'string' &&
+    Object.values(OpportunityStatus).includes(tag as OpportunityStatus)
+  ) {
+    return tag as OpportunityStatus;
+  }
+  throw new Error(`Unknown on-chain opportunity status: ${String(tag)}`);
 }

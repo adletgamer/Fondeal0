@@ -418,6 +418,181 @@ model ScoreEvent {
   @@index([business])
 }
 
+/// One cursor per network and contract. Gaps must stop ingestion, never advance it.
+model ChainCheckpoint {
+  id             String   @id @default(cuid())
+  network        String
+  contractId     String
+  nextLedger     BigInt
+  cursor         String?
+  leaseOwner     String?
+  leaseUntil     DateTime?
+  updatedAt      DateTime @updatedAt
+
+  @@unique([network, contractId])
+}
+
+/// Immutable raw event archive and processing/dead-letter state.
+model ChainEvent {
+  id             String   @id
+  network        String
+  contractId     String
+  txHash         String
+  eventPosition  String
+  ledger         BigInt
+  topic          String
+  payload        Json
+  status         String   @default("Pending")
+  attempts       Int      @default(0)
+  errorCode      String?
+  createdAt      DateTime @default(now())
+  processedAt    DateTime?
+
+  @@unique([network, contractId, txHash, eventPosition])
+  @@index([status, ledger])
+  @@index([network, contractId, ledger])
+}
+
+model ChainOpportunity {
+  id                 String   @id
+  network            String
+  contractId         String
+  opportunityId      String
+  business           String
+  principalStroops   String
+  collateralStroops  String
+  fundedStroops      String   @default("0")
+  repaidStroops      String   @default("0")
+  aprBps             Int
+  termDays           Int
+  status             String
+  dueAt              BigInt   @default(0)
+  lastLedger         BigInt
+  lastTxHash         String
+  updatedAt          DateTime @updatedAt
+
+  @@unique([network, contractId, opportunityId])
+  @@index([network, status])
+  @@index([business])
+}
+
+model ChainPosition {
+  id                String   @id
+  network           String
+  contractId        String
+  opportunityId     String
+  investor          String
+  contributedStroops String  @default("0")
+  lastLedger        BigInt
+  lastTxHash        String
+
+  @@unique([network, contractId, opportunityId, investor])
+  @@index([network, investor])
+}
+
+/// One confirmed financial contract event; amounts remain integer token units.
+model ChainCashFlow {
+  id             String   @id
+  network        String
+  contractId     String
+  opportunityId  String
+  kind           String
+  actor          String?
+  amountStroops  String
+  ledger         BigInt
+  txHash         String
+
+  @@index([network, contractId, opportunityId, ledger])
+  @@index([network, actor])
+}
+
+model ChainPassport {
+  id            String   @id
+  network       String
+  contractId    String
+  business      String
+  passportId    String
+  kybStatus     String
+  status        String
+  score         Int
+  riskBand      String
+  loansTotal    Int
+  loansRepaid   Int
+  onTimeStreak  Int
+  dataHash      String
+  lastLedger    BigInt
+  lastTxHash    String
+  updatedAt     DateTime @updatedAt
+
+  @@unique([network, contractId, business])
+}
+
+model ChainCredential {
+  id           String   @id
+  network      String
+  contractId   String
+  business     String
+  kind         String
+  status       String
+  lastLedger   BigInt
+  lastTxHash   String
+
+  @@unique([network, contractId, business, kind])
+}
+
+model ChainScoreEvent {
+  id           String   @id
+  network      String
+  contractId   String
+  business     String
+  loanId       String?
+  escrowContract String?
+  scoreBefore  Int?
+  scoreAfter   Int
+  ledger       BigInt
+  txHash       String
+
+  @@index([network, business, ledger])
+}
+
+model ChainMismatchAlert {
+  id           String   @id
+  network      String
+  contractId   String
+  subject      String
+  field        String
+  projected    String
+  onchain      String
+  status       String   @default("Open")
+  firstSeenAt  DateTime @default(now())
+  lastSeenAt   DateTime @updatedAt
+
+  @@unique([network, contractId, subject, field])
+  @@index([status, lastSeenAt])
+}
+
+model ReputationReconciliation {
+  id             String   @id
+  network        String
+  escrowContract String
+  loanId         String
+  business       String
+  outcome        String
+  status         String   @default("Pending")
+  settlementTx   String
+  retryTx         String?
+  signedXdr       String?
+  leaseOwner      String?
+  leaseUntil      DateTime?
+  attempts        Int      @default(0)
+  nextAttemptAt   DateTime @default(now())
+  lastErrorCode   String?
+  updatedAt       DateTime @updatedAt
+
+  @@unique([network, escrowContract, loanId])
+  @@index([status, nextAttemptAt])
+}
+
 enum LedgerKind {
   Grant
   Deposit

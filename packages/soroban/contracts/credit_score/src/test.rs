@@ -59,6 +59,21 @@ fn external_on_time_repayment_raises_score() {
 }
 
 #[test]
+fn loan_specific_score_application_rejects_duplicate_outcomes() {
+    let f = setup(500);
+    assert_eq!(
+        f.score.on_repayment_for_loan(&7, &f.business, &true, &true),
+        520
+    );
+    assert!(f.score.was_loan_reported(&f.score.reporter(), &7));
+    assert_eq!(
+        f.score.try_on_default_for_loan(&7, &f.business),
+        Err(Ok(Error::LoanAlreadyReported))
+    );
+    assert_eq!(f.passport.get(&f.business).unwrap().loans_total, 1);
+}
+
+#[test]
 fn self_funded_repayment_is_score_neutral() {
     // Anti-gaming (R-01): funding your own loan must not move the score.
     let f = setup(500);

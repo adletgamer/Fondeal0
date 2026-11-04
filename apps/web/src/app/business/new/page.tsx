@@ -49,6 +49,7 @@ export default async function NewRequestPage() {
           </div>
 
           <CollateralCalculatorForm
+            financeEnabled={process.env.ENABLE_OFFCHAIN_FINANCE_DEMO === 'true'}
             riskBand={passport.riskBand}
             balanceUsdc={wallet?.balanceUsdc ?? null}
           />

@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { Badge, Card, Container } from '@fondealo/ui';
 import { DataSourceBadge } from '@/components/data-source-badge';
 import { RiskDisclosure } from '@/components/risk-disclosure';
-import { getInvestorPositions } from '@/lib/data/opportunities';
+import { getInvestorPositions, getOnChainTokenBalance } from '@/lib/data/opportunities';
 import { getSession } from '@/lib/auth/session';
 import { getWalletSummary } from '@/lib/wallet/ledger';
 import { BalanceCard } from '@/components/balance-card';
@@ -19,9 +19,10 @@ export default async function InvestDashboard() {
     redirect(session.role === 'Business' ? '/business' : '/onboarding');
   const t = await getAppTranslator();
 
-  const [{ source, positions }, wallet] = await Promise.all([
+  const [{ source, positions }, wallet, chainBalance] = await Promise.all([
     getInvestorPositions(session.stellarAddress),
     getWalletSummary(session.stellarAddress),
+    getOnChainTokenBalance(session.stellarAddress),
   ]);
 
   const deployed = positions
@@ -55,10 +56,11 @@ export default async function InvestDashboard() {
     },
     {
       icon: TrendingUp,
-      label: 'Available USDC',
-      value: wallet
-        ? wallet.balanceUsdc.toLocaleString(t('__locale'), { maximumFractionDigits: 2 })
-        : '—',
+      label: 'On-chain token balance',
+      value:
+        chainBalance !== null
+          ? chainBalance.toLocaleString(t('__locale'), { maximumFractionDigits: 2 })
+          : '—',
     },
   ];
 

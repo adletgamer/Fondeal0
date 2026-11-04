@@ -1,30 +1,21 @@
-import { prisma } from '@fondealo/database';
-import { EscrowClient, PassportClient } from '@fondealo/sdk';
+import { prisma, type ChainOpportunity, type Opportunity as Metadata } from '@fondealo/database';
+import { EscrowClient, type EscrowOpportunity } from '@fondealo/sdk/escrow';
+import { PassportClient } from '@fondealo/sdk/passport';
+import { TokenClient } from '@fondealo/sdk/token';
+import { usdcStroopsToDecimal } from '@fondealo/sdk/amounts';
 import {
   COLLATERAL_CONFIG_V1,
   KybStatus,
+  OpportunityStatus,
   RiskBand,
   type Opportunity,
   type Passport,
 } from '@fondealo/types';
 
-/**
- * Three-tier read layer for the investor/business screens: try the deployed
- * `loan_escrow` contract first (via @fondealo/sdk's EscrowClient), fall back
- * to the Postgres projection, and only fall back to clearly-labeled demo data
- * if neither is available. `source` tells the UI which tier actually
- * answered, so nothing ever claims to be live when it isn't.
- *
- * Today `EscrowClient` always throws (no Testnet contract id is configured
- * yet — see docs/product-v2.md Prompt 3/6), so the chain tier is exercised
- * but never actually reachable until deploy. Title/description are
- * intentionally off-chain-only UX metadata (docs/architecture.md), so a
- * chain-sourced row cannot carry them — this is fine because that path can't
- * be reached before Prompt 6 wires real indexing anyway.
- */
-export type DataSource = 'chain' | 'database' | 'demo' | 'unavailable';
+/** Financial values come only from confirmed contract reads or chain projections. */
+export type DataSource = 'chain' | 'indexed' | 'database' | 'demo' | 'unavailable';
 export type PassportRead =
-  | { source: Exclude<DataSource, 'unavailable'>; passport: Passport }
+  | { source: 'chain' | 'database' | 'demo'; passport: Passport }
   | { source: 'unavailable'; passport: null };
 
 export interface PositionView {
@@ -41,89 +32,14 @@ export interface PositionView {
   createdAt: number;
 }
 
-const DEMO_OPPORTUNITIES: Opportunity[] = [
-  {
-    id: 'demo-1',
-    business: 'GBODEGA…LIMA',
-    title: 'Inventory financing — bodega, Lima',
-    description: 'Restock for high season.',
-    amount: '5000',
-    funded: '3200',
-    termDays: 90,
-    aprBps: 1800,
-    riskBand: RiskBand.B,
-    status: 'Open',
-    createdAt: 1_766_000_000,
-  },
-  {
-    id: 'demo-2',
-    business: 'GTALLER…BOG',
-    title: 'Equipment loan — taller, Bogotá',
-    description: 'New machine.',
-    amount: '12000',
-    funded: '12000',
-    termDays: 180,
-    aprBps: 2200,
-    riskBand: RiskBand.C,
-    status: 'Funded',
-    createdAt: 1_765_000_000,
-  },
-  {
-    id: 'demo-3',
-    business: 'GTIENDA…CDMX',
-    title: 'Working capital — tienda, CDMX',
-    description: 'Bridge for receivables.',
-    amount: '8000',
-    funded: '2100',
-    termDays: 120,
-    aprBps: 2000,
-    riskBand: RiskBand.B,
-    status: 'Open',
-    createdAt: 1_766_500_000,
-  },
-  {
-    id: 'demo-4',
-    business: 'GFARMA…SAO',
-    title: 'Seasonal stock — farmácia, São Paulo',
-    description: 'Higher-risk, newly onboarded business.',
-    amount: '3000',
-    funded: '0',
-    termDays: 60,
-    aprBps: 3200,
-    riskBand: RiskBand.E,
-    status: 'Open',
-    createdAt: 1_767_000_000,
-  },
-];
-
-const DEMO_POSITIONS: PositionView[] = [
-  {
-    opportunityId: 'demo-2',
-    title: 'Equipment loan — taller, Bogotá',
-    business: 'GTALLER…BOG',
-    investorAmount: '4000',
-    principal: '12000',
-    funded: '12000',
-    aprBps: 2200,
-    termDays: 180,
-    riskBand: RiskBand.C,
-    status: 'Funded',
-    createdAt: 1_765_000_000,
-  },
-  {
-    opportunityId: 'demo-1',
-    title: 'Inventory financing — bodega, Lima',
-    business: 'GBODEGA…LIMA',
-    investorAmount: '1200',
-    principal: '5000',
-    funded: '3200',
-    aprBps: 1800,
-    termDays: 90,
-    riskBand: RiskBand.B,
-    status: 'Open',
-    createdAt: 1_766_000_000,
-  },
-];
+export interface ChainTransactionView {
+  id: string;
+  kind: string;
+  amount: string | null;
+  actor: string | null;
+  ledger: string;
+  txHash: string;
+}
 
 const DEMO_PASSPORT: Passport = {
   business: 'GBODEGA…LIMA',
@@ -138,299 +54,282 @@ const DEMO_PASSPORT: Passport = {
   dataHash: '0x…',
 };
 
-function tryEscrowClient(): EscrowClient | null {
-  try {
-    return new EscrowClient();
-  } catch {
-    return null;
-  }
+function scope() {
+  const contractId = process.env.NEXT_PUBLIC_ESCROW_CONTRACT_ID;
+  const network = process.env.NEXT_PUBLIC_STELLAR_NETWORK ?? 'testnet';
+  return contractId ? { contractId, network } : null;
 }
 
-function tryPassportClient(): PassportClient | null {
-  try {
-    return new PassportClient();
-  } catch {
-    return null;
-  }
-}
-
-/** Reverse-derive the risk band from an on-chain ratio (chain doesn't store the band itself). */
-function bandFromCollateralRatio(collateralAmount: string, principal: string): RiskBand {
-  const p = BigInt(principal || '0');
-  if (p === 0n) return RiskBand.C;
-  const ratioBps = Number((BigInt(collateralAmount || '0') * 10_000n) / p);
-  const match = Object.values(RiskBand).find(
-    (band) => COLLATERAL_CONFIG_V1[band].collateralRatioBps === ratioBps,
+function band(principal: string, collateral: string): RiskBand {
+  const p = BigInt(principal);
+  if (p <= 0n) throw new Error('INVALID_CHAIN_PRINCIPAL');
+  const ratio = (BigInt(collateral) * 10_000n) / p;
+  const found = Object.values(RiskBand).find(
+    (value) => BigInt(COLLATERAL_CONFIG_V1[value].collateralRatioBps) === ratio,
   );
-  return match ?? RiskBand.C;
+  if (!found) throw new Error('UNKNOWN_CHAIN_COLLATERAL_RATIO');
+  return found;
 }
 
-async function chainOpportunities(): Promise<Opportunity[] | null> {
-  const escrow = tryEscrowClient();
-  if (!escrow) return null;
-  try {
-    const rows = await escrow.listOpportunities();
-    if (rows.length === 0) return null;
-    return rows.map((o) => ({
-      id: o.opportunityId,
-      business: o.business,
-      title: `On-chain opportunity #${o.opportunityId}`,
-      description: '',
-      amount: o.principal,
-      funded: o.funded,
-      termDays: o.termDays,
-      aprBps: o.aprBps,
-      riskBand: bandFromCollateralRatio(o.collateralAmount, o.principal),
-      status: o.status,
-      createdAt: 0,
-    }));
-  } catch {
-    return null;
-  }
+function status(value: string): Opportunity['status'] {
+  if (Object.values(OpportunityStatus).includes(value as Opportunity['status']))
+    return value as Opportunity['status'];
+  throw new Error('UNKNOWN_CHAIN_OPPORTUNITY_STATUS');
 }
 
-async function databaseOpportunities(): Promise<Opportunity[] | null> {
-  try {
-    const rows = await prisma.opportunity.findMany({
-      where: { status: { in: ['Open', 'Funded', 'Active'] } },
-      orderBy: { createdAt: 'desc' },
-      take: 24,
-      include: { business: true },
-    });
-    if (rows.length === 0) return null;
-    return rows.map((row) => ({
-      id: row.id,
-      business: row.business.stellarAddress,
-      title: row.title,
-      description: row.description,
-      amount: row.amount,
-      funded: row.funded,
-      termDays: row.termDays,
-      aprBps: row.aprBps,
-      riskBand: row.riskBand,
-      status: row.status,
-      createdAt: Math.floor(row.createdAt.getTime() / 1000),
-    }));
-  } catch {
-    return null;
-  }
+function projected(o: ChainOpportunity, meta?: Metadata): Opportunity {
+  return {
+    id: o.opportunityId,
+    business: o.business,
+    title: meta?.title ?? `Stellar opportunity #${o.opportunityId}`,
+    description: meta?.description ?? '',
+    amount: usdcStroopsToDecimal(o.principalStroops),
+    funded: usdcStroopsToDecimal(o.fundedStroops),
+    termDays: o.termDays,
+    aprBps: o.aprBps,
+    riskBand: band(o.principalStroops, o.collateralStroops),
+    status: status(o.status),
+    createdAt: meta ? Math.floor(meta.createdAt.getTime() / 1000) : 0,
+  };
 }
 
-/** The investor marketplace grid. Tries chain, then database, then demo. */
+async function metadata(rows: ChainOpportunity[]): Promise<Metadata[]> {
+  if (rows.length === 0) return [];
+  const ids = rows.map((o) => o.opportunityId);
+  // Metadata never supplies financial values or trust state.
+  const businesses = await prisma.business.findMany({
+    where: { stellarAddress: { in: rows.map((o) => o.business) } },
+    select: { id: true, stellarAddress: true },
+  });
+  const known = new Map(businesses.map((b) => [b.id, b.stellarAddress]));
+  const result = await prisma.opportunity.findMany({ where: { onchainId: { in: ids } } });
+  return result.filter(
+    (item) =>
+      known.get(item.businessId) === rows.find((o) => o.opportunityId === item.onchainId)?.business,
+  );
+}
+
+async function indexedRows(where: { business?: string } = {}): Promise<ChainOpportunity[] | null> {
+  const config = scope();
+  if (!config) return null;
+  const checkpoint = await prisma.chainCheckpoint.findUnique({
+    where: { network_contractId: config },
+  });
+  if (!checkpoint || Date.now() - checkpoint.updatedAt.getTime() > 5 * 60_000) return null;
+  return prisma.chainOpportunity.findMany({
+    where: { ...config, ...where },
+    orderBy: { lastLedger: 'desc' },
+    take: 100,
+  });
+}
+
+/** The marketplace includes only opportunities discovered from confirmed escrow events. */
 export async function getMarketOpportunities(): Promise<{
   source: DataSource;
   opportunities: Opportunity[];
 }> {
-  const chain = await chainOpportunities();
-  if (chain) return { source: 'chain', opportunities: chain };
-
-  const db = await databaseOpportunities();
-  if (db) return { source: 'database', opportunities: db };
-
-  return { source: 'demo', opportunities: DEMO_OPPORTUNITIES };
-}
-
-/** One opportunity's detail. Tries chain, then database, then demo (by id). */
-export async function getOpportunityDetail(
-  id: string,
-): Promise<{ source: DataSource; opportunity: Opportunity | null }> {
-  const escrow = tryEscrowClient();
-  if (escrow) {
-    try {
-      const onchain = await escrow.getOpportunity(id);
-      if (onchain) {
-        return {
-          source: 'chain',
-          opportunity: {
-            id: onchain.opportunityId,
-            business: onchain.business,
-            title: `On-chain opportunity #${onchain.opportunityId}`,
-            description: '',
-            amount: onchain.principal,
-            funded: onchain.funded,
-            termDays: onchain.termDays,
-            aprBps: onchain.aprBps,
-            riskBand: bandFromCollateralRatio(onchain.collateralAmount, onchain.principal),
-            status: onchain.status,
-            createdAt: 0,
-          },
-        };
-      }
-    } catch {
-      // fall through to database
-    }
-  }
-
   try {
-    const row = await prisma.opportunity.findUnique({ where: { id }, include: { business: true } });
-    if (row) {
-      return {
-        source: 'database',
-        opportunity: {
-          id: row.id,
-          business: row.business.stellarAddress,
-          title: row.title,
-          description: row.description,
-          amount: row.amount,
-          funded: row.funded,
-          termDays: row.termDays,
-          aprBps: row.aprBps,
-          riskBand: row.riskBand,
-          status: row.status,
-          createdAt: Math.floor(row.createdAt.getTime() / 1000),
-        },
-      };
-    }
+    const rows = await indexedRows();
+    if (!rows) return { source: 'unavailable', opportunities: [] };
+    const meta = await metadata(rows);
+    return {
+      source: 'indexed',
+      opportunities: rows
+        .filter((o) => ['Open', 'Funded', 'Active'].includes(o.status))
+        .map((o) =>
+          projected(
+            o,
+            meta.find((m) => m.onchainId === o.opportunityId),
+          ),
+        ),
+    };
   } catch {
-    // A failed database read cannot turn a real business into a demo Passport.
+    return { source: 'unavailable', opportunities: [] };
   }
-
-  const demo = DEMO_OPPORTUNITIES.find((o) => o.id === id) ?? null;
-  return { source: 'demo', opportunity: demo };
 }
 
-/** An investor's funding positions, by Stellar address. Tries chain, then database, then demo. */
-export async function getInvestorPositions(
-  address: string,
-): Promise<{ source: DataSource; positions: PositionView[] }> {
-  const escrow = tryEscrowClient();
-  if (escrow) {
-    try {
-      const chainPositions = await escrow.getPositions(address);
-      if (chainPositions.length > 0) {
-        const withOpportunities = await Promise.all(
-          chainPositions.map(async (pos) => {
-            const o = await escrow.getOpportunity(pos.opportunityId);
-            return o
-              ? {
-                  opportunityId: pos.opportunityId,
-                  title: `On-chain opportunity #${pos.opportunityId}`,
-                  business: o.business,
-                  investorAmount: pos.amount,
-                  principal: o.principal,
-                  funded: o.funded,
-                  aprBps: o.aprBps,
-                  termDays: o.termDays,
-                  riskBand: bandFromCollateralRatio(o.collateralAmount, o.principal),
-                  status: o.status,
-                  createdAt: 0,
-                }
-              : null;
-          }),
-        );
-        const positions = withOpportunities.filter((p): p is PositionView => p !== null);
-        if (positions.length > 0) return { source: 'chain', positions };
-      }
-    } catch {
-      // fall through to database
-    }
-  }
-
+export async function getOpportunityDetail(id: string): Promise<{
+  source: DataSource;
+  opportunity: Opportunity | null;
+}> {
+  const config = scope();
+  if (!config || !/^\d+$/.test(id)) return { source: 'unavailable', opportunity: null };
   try {
-    const fundings = await prisma.funding.findMany({
-      where: { investor: address },
-      include: { opportunity: { include: { business: true } } },
-      orderBy: { createdAt: 'desc' },
+    const row = await prisma.chainOpportunity.findUnique({
+      where: {
+        network_contractId_opportunityId: { ...config, opportunityId: id },
+      },
     });
-    if (fundings.length > 0) {
-      return {
-        source: 'database',
-        positions: fundings.map((f) => ({
-          opportunityId: f.opportunityId,
-          title: f.opportunity.title,
-          business: f.opportunity.business.stellarAddress,
-          investorAmount: f.amount,
-          principal: f.opportunity.amount,
-          funded: f.opportunity.funded,
-          aprBps: f.opportunity.aprBps,
-          termDays: f.opportunity.termDays,
-          riskBand: f.opportunity.riskBand,
-          status: f.opportunity.status,
-          createdAt: Math.floor(f.createdAt.getTime() / 1000),
-        })),
-      };
-    }
+    if (!row) return { source: 'unavailable', opportunity: null };
+    const meta = await metadata([row]);
+    const direct = await new EscrowClient(config.contractId).getOpportunity(id);
+    if (!direct) return { source: 'unavailable', opportunity: null };
+    if (direct.business !== row.business) throw new Error('CHAIN_BUSINESS_MISMATCH');
+    return {
+      source: 'chain',
+      opportunity: {
+        id,
+        business: direct.business,
+        title: meta[0]?.title ?? `Stellar opportunity #${id}`,
+        description: meta[0]?.description ?? '',
+        amount: usdcStroopsToDecimal(direct.principal),
+        funded: usdcStroopsToDecimal(direct.funded),
+        termDays: direct.termDays,
+        aprBps: direct.aprBps,
+        riskBand: band(direct.principal, direct.collateralAmount),
+        status: direct.status,
+        createdAt: meta[0] ? Math.floor(meta[0].createdAt.getTime() / 1000) : 0,
+      },
+    };
   } catch {
-    // fall through to demo
+    return { source: 'unavailable', opportunity: null };
   }
-
-  return { source: 'demo', positions: DEMO_POSITIONS };
 }
 
-/** A business's own opportunities (every status), by Stellar address. */
-export async function getBusinessOpportunities(
-  address: string,
-): Promise<{ source: DataSource; opportunities: Opportunity[] }> {
+export async function getInvestorPositions(address: string): Promise<{
+  source: DataSource;
+  positions: PositionView[];
+}> {
+  const config = scope();
+  if (!config) return { source: 'unavailable', positions: [] };
   try {
-    const business = await prisma.business.findUnique({
-      where: { stellarAddress: address },
-      include: { opportunities: { orderBy: { createdAt: 'desc' } } },
+    const positions = await prisma.chainPosition.findMany({
+      where: { ...config, investor: address },
+      orderBy: { lastLedger: 'desc' },
     });
-    if (business && business.opportunities.length > 0) {
-      return {
-        source: 'database',
-        opportunities: business.opportunities.map((row) => ({
-          id: row.id,
-          business: address,
-          title: row.title,
-          description: row.description,
-          amount: row.amount,
-          funded: row.funded,
-          termDays: row.termDays,
-          aprBps: row.aprBps,
-          riskBand: row.riskBand,
-          status: row.status,
-          createdAt: Math.floor(row.createdAt.getTime() / 1000),
-        })),
-      };
+    const rows = await indexedRows();
+    if (!rows) return { source: 'unavailable', positions: [] };
+    const meta = await metadata(rows);
+    const client = new EscrowClient(config.contractId);
+    const views: PositionView[] = [];
+    for (const position of positions) {
+      const o = rows.find((item) => item.opportunityId === position.opportunityId);
+      if (!o) throw new Error('POSITION_OPPORTUNITY_MISSING');
+      const chain = await client.getPosition(position.opportunityId, address);
+      if (chain.amount !== position.contributedStroops) throw new Error('POSITION_MISMATCH');
+      const view = projected(
+        o,
+        meta.find((m) => m.onchainId === o.opportunityId),
+      );
+      views.push({
+        opportunityId: view.id,
+        title: view.title,
+        business: view.business,
+        investorAmount: usdcStroopsToDecimal(chain.amount),
+        principal: view.amount,
+        funded: view.funded,
+        aprBps: view.aprBps,
+        termDays: view.termDays,
+        riskBand: view.riskBand,
+        status: view.status,
+        createdAt: view.createdAt,
+      });
     }
+    return { source: 'indexed', positions: views };
   } catch {
-    // fall through to demo
+    return { source: 'unavailable', positions: [] };
   }
-
-  // Only ever show demo opportunities that actually belong to the requested
-  // demo address — never another demo business's loans on your dashboard.
-  return {
-    source: 'demo',
-    opportunities: DEMO_OPPORTUNITIES.filter((o) => o.business === address),
-  };
 }
 
-/** Sum of everything repaid so far on one opportunity (off-chain projection only). */
+export async function getBusinessOpportunities(address: string): Promise<{
+  source: DataSource;
+  opportunities: Opportunity[];
+}> {
+  try {
+    const rows = await indexedRows({ business: address });
+    if (!rows) return { source: 'unavailable', opportunities: [] };
+    const meta = await metadata(rows);
+    return {
+      source: 'indexed',
+      opportunities: rows.map((o) =>
+        projected(
+          o,
+          meta.find((m) => m.onchainId === o.opportunityId),
+        ),
+      ),
+    };
+  } catch {
+    return { source: 'unavailable', opportunities: [] };
+  }
+}
+
 export async function getRepaidSoFar(opportunityId: string): Promise<number> {
+  const config = scope();
+  if (!config) throw new Error('CHAIN_NOT_CONFIGURED');
+  const direct: EscrowOpportunity | null = await new EscrowClient(config.contractId).getOpportunity(
+    opportunityId,
+  );
+  if (!direct) throw new Error('CHAIN_OPPORTUNITY_MISSING');
+  return Number(usdcStroopsToDecimal(direct.repaid));
+}
+
+export async function getTransactionHistory(
+  opportunityId: string,
+): Promise<ChainTransactionView[]> {
+  const config = scope();
+  if (!config || !/^\d+$/.test(opportunityId)) return [];
   try {
-    const rows = await prisma.repayment.findMany({
-      where: { opportunityId },
-      select: { amount: true },
+    const rows = await prisma.chainCashFlow.findMany({
+      where: { ...config, opportunityId },
+      orderBy: [{ ledger: 'desc' }, { id: 'desc' }],
+      take: 50,
     });
-    return rows.reduce((sum, r) => sum + Number(r.amount), 0);
+    return rows.map((row) => ({
+      id: row.id,
+      kind: row.kind,
+      amount:
+        row.kind === 'created' || row.kind === 'cancelled'
+          ? null
+          : usdcStroopsToDecimal(row.amountStroops),
+      actor: row.actor,
+      ledger: row.ledger.toString(),
+      txHash: row.txHash,
+    }));
   } catch {
-    return 0;
+    return [];
   }
 }
 
-/**
- * A business's Passport, by Stellar address. Tries the deployed
- * `business_passport` contract, then the Postgres `PassportProjection`
- * mirror. A missing real record stays unavailable; it is never replaced with
- * a fictional company's score or verification state.
- */
-export async function getBorrowerPassport(address: string): Promise<PassportRead> {
-  const client = tryPassportClient();
-  if (client) {
-    try {
-      const passport = await client.get(address);
-      if (passport) return { source: 'chain', passport };
-    } catch {
-      // fall through to database
-    }
+export async function getReputationStatus(opportunityId: string): Promise<string> {
+  const config = scope();
+  if (!config || !/^\d+$/.test(opportunityId)) return 'Unknown';
+  try {
+    const row = await prisma.reputationReconciliation.findUnique({
+      where: {
+        network_escrowContract_loanId: {
+          network: config.network,
+          escrowContract: config.contractId,
+          loanId: opportunityId,
+        },
+      },
+    });
+    return row?.status ?? 'Unknown';
+  } catch {
+    return 'Unknown';
   }
+}
 
+export async function getOnChainTokenBalance(address: string): Promise<number | null> {
+  try {
+    return Number(usdcStroopsToDecimal(await new TokenClient().balance(address)));
+  } catch {
+    return null;
+  }
+}
+
+/** Trust data remains chain-first; the legacy projection is labelled as stored data. */
+export async function getBorrowerPassport(address: string): Promise<PassportRead> {
+  try {
+    const passport = await new PassportClient().get(address);
+    if (passport) return { source: 'chain', passport };
+  } catch {
+    // A failed contract read cannot turn a real business into a demo Passport.
+  }
   try {
     const projection = await prisma.passportProjection.findFirst({
       where: { business: { stellarAddress: address } },
     });
-    if (projection) {
+    if (projection)
       return {
         source: 'database',
         passport: {
@@ -446,13 +345,9 @@ export async function getBorrowerPassport(address: string): Promise<PassportRead
           dataHash: projection.dataHash,
         },
       };
-    }
   } catch {
-    // fall through to demo
+    // No trusted fallback.
   }
-
-  if (DEMO_OPPORTUNITIES.some((o) => o.business === address)) {
-    return { source: 'demo', passport: { ...DEMO_PASSPORT, business: address } };
-  }
+  if (address === DEMO_PASSPORT.business) return { source: 'demo', passport: DEMO_PASSPORT };
   return { source: 'unavailable', passport: null };
 }

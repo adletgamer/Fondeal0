@@ -134,6 +134,80 @@ fn escrow_is_wired_as_the_score_reporter() {
 }
 
 #[test]
+fn one_settled_loan_reports_reputation_only_once() {
+    let f = setup(500);
+    let investor = f.investor_with(100 * ONE_USDC);
+    f.open_and_release(1, &[(&investor, 100 * ONE_USDC)]);
+    let due = 100 * ONE_USDC + (100 * ONE_USDC * 1800 * 90) / (10_000 * 365);
+    f.escrow.repay(&1, &due);
+    let outcome = f.escrow.get_reputation(&1).unwrap();
+    assert!(outcome.reported);
+    assert!(!outcome.defaulted);
+    assert!(outcome.on_time);
+    assert!(outcome.external);
+    assert!(f.score.was_loan_reported(&f.escrow.address, &1));
+    let before = f.passport.get(&f.business).unwrap();
+    assert_eq!(
+        f.escrow.try_retry_reputation(&1),
+        Err(Ok(Error::ReputationAlreadyReported))
+    );
+    assert_eq!(
+        f.passport.get(&f.business).unwrap().loans_total,
+        before.loans_total
+    );
+}
+
+#[test]
+fn frozen_passport_does_not_reverse_settlement_and_keeper_can_retry_original_outcome() {
+    let f = setup(500);
+    let investor = f.investor_with(100 * ONE_USDC);
+    f.open_and_release(1, &[(&investor, 100 * ONE_USDC)]);
+    f.passport.freeze(&f.business);
+    let due = 100 * ONE_USDC + (100 * ONE_USDC * 1800 * 90) / (10_000 * 365);
+    f.escrow.repay(&1, &due);
+    assert_eq!(f.token.balance(&investor), due);
+    assert_eq!(
+        f.escrow.get_opportunity(&1).unwrap().status,
+        OpportunityStatus::Repaid
+    );
+    assert!(!f.escrow.get_reputation(&1).unwrap().reported);
+    assert!(!f.score.was_loan_reported(&f.escrow.address, &1));
+    assert_eq!(
+        f.escrow.try_retry_reputation(&1),
+        Err(Ok(Error::ReputationNotReady))
+    );
+    f.passport.unfreeze(&f.business);
+    f.escrow.retry_reputation(&1);
+    assert!(f.escrow.get_reputation(&1).unwrap().reported);
+    assert!(f.score.was_loan_reported(&f.escrow.address, &1));
+    assert_eq!(f.passport.get(&f.business).unwrap().loans_total, 1);
+    assert_eq!(
+        f.escrow.try_retry_reputation(&1),
+        Err(Ok(Error::ReputationAlreadyReported))
+    );
+}
+
+#[test]
+fn default_while_frozen_retries_the_original_default_once() {
+    let f = setup(500);
+    let investor = f.investor_with(100 * ONE_USDC);
+    f.open_and_release(1, &[(&investor, 100 * ONE_USDC)]);
+    f.passport.freeze(&f.business);
+    f.env
+        .ledger()
+        .set_timestamp(f.env.ledger().timestamp() + 98 * 86_400);
+    f.escrow.default(&1);
+    let outcome = f.escrow.get_reputation(&1).unwrap();
+    assert!(outcome.defaulted);
+    assert!(!outcome.reported);
+    f.passport.unfreeze(&f.business);
+    f.escrow.retry_reputation(&1);
+    assert_eq!(f.passport.get(&f.business).unwrap().score, 350);
+    assert_eq!(f.passport.get(&f.business).unwrap().loans_total, 1);
+    assert!(f.score.was_loan_reported(&f.escrow.address, &1));
+}
+
+#[test]
 fn create_locks_collateral_matching_the_business_band() {
     let f = setup(500); // band C -> 50%
     let principal = 100 * ONE_USDC;

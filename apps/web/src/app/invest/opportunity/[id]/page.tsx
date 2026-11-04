@@ -4,9 +4,14 @@ import { Badge, Card, Container } from '@fondealo/ui';
 import { buildRepaymentSchedule, maxProtectedPct, requiredCollateral } from '@fondealo/types';
 import { PassportV2 } from '@/components/passport-v2';
 import { FundPanel } from '@/components/fund-panel';
+import { ChainTransactionHistory } from '@/components/chain-transaction-history';
 import { DataSourceBadge } from '@/components/data-source-badge';
 import { RiskDisclosure } from '@/components/risk-disclosure';
-import { getBorrowerPassport, getOpportunityDetail } from '@/lib/data/opportunities';
+import {
+  getBorrowerPassport,
+  getOpportunityDetail,
+  getTransactionHistory,
+} from '@/lib/data/opportunities';
 import { Calendar, ShieldCheck } from '@/components/icons';
 import { getSession } from '@/lib/auth/session';
 import { getPassportTheme } from '@/lib/data/passport-theme';
@@ -36,6 +41,7 @@ export default async function OpportunityDetailPage({
   const { source: passportSource, passport } = await getBorrowerPassport(opportunity.business);
   const theme = passport ? await getPassportTheme(opportunity.business) : null;
   const wallet = await getWalletSummary(session.stellarAddress);
+  const transactions = await getTransactionHistory(opportunity.id);
 
   const collateral = requiredCollateral(opportunity.amount, opportunity.riskBand);
   const protectedPct = maxProtectedPct(opportunity.riskBand);
@@ -199,10 +205,12 @@ export default async function OpportunityDetailPage({
               </Card>
 
               <RiskDisclosure />
+              <ChainTransactionHistory transactions={transactions} />
             </div>
 
             <div className="grid content-start gap-6">
               <FundPanel
+                financeEnabled={process.env.ENABLE_OFFCHAIN_FINANCE_DEMO === 'true'}
                 opportunityId={opportunity.id}
                 remaining={remaining}
                 aprBps={opportunity.aprBps}
