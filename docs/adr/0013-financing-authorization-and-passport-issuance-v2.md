@@ -1,6 +1,6 @@
 # ADR-0013: Financing authorization and atomic Passport issuance v2
 
-**Status:** Proposed implementation, 2026-11-03. Local tests pass; no v2 Testnet migration has been verified yet.
+**Status:** Validation implementation, 2026-11-04. Local tests and isolated v2 Testnet deployment pass; application and database migration remain pending.
 
 ## Observed baseline
 

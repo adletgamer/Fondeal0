@@ -16,6 +16,10 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MANIFEST="${1:-$ROOT/deployments/testnet.json}"
+case "$MANIFEST" in
+  /*) ;;
+  *) MANIFEST="$PWD/$MANIFEST" ;;
+esac
 SOURCE="${VERIFY_SOURCE:-fondealo-admin}"
 [ -s "$MANIFEST" ] || { echo "error: no manifest at $MANIFEST" >&2; exit 1; }
 
