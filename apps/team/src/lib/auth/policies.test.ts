@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canAccessParticipant, canPerform } from './permissions';
+import { canAccessCrmLead, canAccessParticipant, canPerform } from './permissions';
 import { isActiveTeamMember, isInvitationUsable } from './policies';
 
 describe('team workspace authorization', () => {
@@ -16,6 +16,23 @@ describe('team workspace authorization', () => {
     expect(canAccessParticipant(['Researcher'], 'member-a', 'member-a')).toBe(true);
     expect(canAccessParticipant(['Researcher'], 'member-b', 'member-a')).toBe(false);
     expect(canAccessParticipant(['ResearchLead'], 'member-b', 'member-a')).toBe(true);
+  });
+
+  it('scopes CRM records and contact access by role', () => {
+    expect(canPerform([], 'crm.read')).toBe(false);
+    expect(canPerform(['Viewer'], 'crm.read')).toBe(true);
+    expect(canPerform(['Viewer'], 'crm.contact.read')).toBe(false);
+    expect(canPerform(['Researcher'], 'crm.create')).toBe(true);
+    expect(canPerform(['Researcher'], 'crm.assign')).toBe(false);
+    expect(canPerform(['Viewer'], 'crm.update')).toBe(false);
+    expect(canPerform(['Viewer'], 'crm.archive')).toBe(false);
+    expect(canPerform(['ResearchLead'], 'crm.archive')).toBe(true);
+    expect(canPerform(['Owner'], 'crm.restore')).toBe(true);
+    expect(canPerform(['ResearchLead'], 'crm.assign')).toBe(true);
+    expect(canAccessCrmLead(['Researcher'], 'member-a', 'member-a')).toBe(true);
+    expect(canAccessCrmLead(['Researcher'], 'member-b', 'member-a')).toBe(false);
+    expect(canAccessCrmLead(['ResearchLead'], 'member-b', 'member-a')).toBe(true);
+    expect(canAccessCrmLead(['Viewer'], 'member-b', 'member-a')).toBe(true);
   });
 
   it('rejects suspended and revoked members', () => {

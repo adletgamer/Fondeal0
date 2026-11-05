@@ -3,6 +3,11 @@ import { canAccessParticipant, canPerform } from '../auth/permissions';
 import { isActiveTeamMember, isInvitationUsable } from '../auth/policies';
 import {
   canTransitionParticipant,
+  canTransitionCrmLead,
+  canRecordExternalCrmActivity,
+  containsCrmSensitiveText,
+  crmLeadReachedStage,
+  CRM_PIPELINE_STAGES,
   canUseInterviewSession,
   csvCell,
   hasUsableConsent,
@@ -70,6 +75,37 @@ describe('participant and consent workflow', () => {
     expect(canUseInterviewSession('Completed')).toBe(true);
     expect(canUseInterviewSession('Scheduled')).toBe(false);
     expect(canUseInterviewSession(null)).toBe(false);
+  });
+});
+
+describe('relationship CRM workflow', () => {
+  it('allows the intended acquisition path and blocks invalid stage skips', () => {
+    expect(CRM_PIPELINE_STAGES).toEqual([
+      'Identified',
+      'Contacted',
+      'Discovery',
+      'Qualified',
+      'Onboarding',
+      'Registered',
+      'KybInProgress',
+      'Active',
+    ]);
+    expect(canTransitionCrmLead('Identified', 'Contacted')).toBe(true);
+    expect(canTransitionCrmLead('Contacted', 'Qualified')).toBe(false);
+    expect(canTransitionCrmLead('Registered', 'KybInProgress')).toBe(true);
+    expect(canTransitionCrmLead('Active', 'ClosedLost')).toBe(true);
+    expect(canTransitionCrmLead('Disqualified', 'Identified')).toBe(false);
+  });
+
+  it('tracks funnel reach from recorded stage history and screens sensitive notes', () => {
+    expect(crmLeadReachedStage(['Identified', 'Contacted', 'Qualified'], 'Qualified')).toBe(true);
+    expect(crmLeadReachedStage(['Identified', 'Contacted'], 'Qualified')).toBe(false);
+    expect(containsCrmSensitiveText('contacto@empresa.pe')).toBe(true);
+    expect(containsCrmSensitiveText('+51 999 123 456')).toBe(true);
+    expect(containsCrmSensitiveText('Empresa en etapa pre-seed')).toBe(false);
+    expect(canRecordExternalCrmActivity('Call', true)).toBe(false);
+    expect(canRecordExternalCrmActivity('Email', true)).toBe(false);
+    expect(canRecordExternalCrmActivity('Note', true)).toBe(true);
   });
 });
 

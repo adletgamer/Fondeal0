@@ -28,6 +28,35 @@ enum ParticipantSegment {
   Partner
 }
 
+enum CrmLeadSegment {
+  Business
+  Investor
+  Partner
+  Community
+}
+
+enum CrmLeadStage {
+  Identified
+  Contacted
+  Discovery
+  Qualified
+  Onboarding
+  Registered
+  KybInProgress
+  Active
+  ClosedLost
+  Disqualified
+}
+
+enum CrmActivityType {
+  Call
+  Email
+  Meeting
+  Note
+  FollowUp
+  StageChanged
+}
+
 enum ParticipantStatus {
   Identified
   Qualified
@@ -143,6 +172,9 @@ model TeamMember {
   createdPublications PublicationRecord[]
   ownedRisks          TeamRisk[] @relation("RiskOwner")
   createdRisks        TeamRisk[] @relation("RiskCreator")
+  createdCrmLeads     CrmLead[] @relation("CrmLeadCreator")
+  assignedCrmLeads    CrmLead[] @relation("CrmLeadOwner")
+  crmActivities       CrmLeadActivity[]
   @@index([status])
 }
 
@@ -398,4 +430,55 @@ model TeamRisk {
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
   @@index([track, status, severity])
+}
+
+/// Relationship and acquisition CRM; separate from KYB and research recruitment records.
+model CrmLead {
+  id                    String          @id @default(cuid())
+  displayName           String
+  segment               CrmLeadSegment
+  stage                 CrmLeadStage    @default(Identified)
+  countryCode           String          @default("PE")
+  businessStage         String?
+  source                String?
+  website               String?
+  notes                 String?
+  nextAction             String?
+  nextActionAt           DateTime?
+  /// Opaque reference to contact data in the isolated contacts database.
+  contactRef             String?         @unique
+  /// Optional external reference only. Team does not read or mutate the KYB Business entity.
+  linkedBusinessRef      String?         @unique
+  assignedToMemberId     String?
+  assignedTo             TeamMember?     @relation("CrmLeadOwner", fields: [assignedToMemberId], references: [id], onDelete: SetNull)
+  createdByMemberId      String
+  createdBy              TeamMember      @relation("CrmLeadCreator", fields: [createdByMemberId], references: [id], onDelete: Restrict)
+  archivedAt             DateTime?
+  createdAt              DateTime        @default(now())
+  updatedAt              DateTime        @updatedAt
+  activities             CrmLeadActivity[]
+  @@index([segment, stage, archivedAt])
+  @@index([countryCode, stage])
+  @@index([assignedToMemberId, stage, archivedAt])
+  @@index([nextActionAt, archivedAt])
+  @@index([createdAt])
+}
+
+/// Append-only interaction and stage history used for audit and funnel reporting.
+model CrmLeadActivity {
+  id            String          @id @default(cuid())
+  leadId        String
+  lead          CrmLead         @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  actorMemberId String
+  actor         TeamMember      @relation(fields: [actorMemberId], references: [id], onDelete: Restrict)
+  type          CrmActivityType
+  summary       String
+  fromStage     CrmLeadStage?
+  toStage       CrmLeadStage?
+  occurredAt    DateTime        @default(now())
+  scheduledFor  DateTime?
+  createdAt     DateTime        @default(now())
+  @@index([leadId, occurredAt])
+  @@index([type, occurredAt])
+  @@index([actorMemberId, occurredAt])
 }

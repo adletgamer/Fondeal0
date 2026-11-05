@@ -25,3 +25,21 @@ model ResearchContact {
   @@index([retentionUntil])
   @@index([doNotContact])
 }
+
+/// Identifiable relationship contacts remain in the isolated contact database.
+model CrmLeadContact {
+  id                String   @id @default(cuid())
+  /// Opaque reference stored on CrmLead; there is intentionally no cross-database FK.
+  contactRef        String   @unique
+  fullName          String?
+  email             String?
+  phone             String?
+  roleTitle         String?
+  preferredChannel  String?
+  doNotContact      Boolean  @default(false)
+  retentionUntil    DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  @@index([retentionUntil])
+  @@index([doNotContact])
+}

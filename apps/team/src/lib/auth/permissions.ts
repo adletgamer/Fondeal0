@@ -17,7 +17,16 @@ export type TeamAction =
   | 'member.manage'
   | 'export.create'
   | 'publication.create'
-  | 'risk.manage';
+  | 'risk.manage'
+  | 'crm.read'
+  | 'crm.create'
+  | 'crm.update'
+  | 'crm.assign'
+  | 'crm.archive'
+  | 'crm.restore'
+  | 'crm.contact.read'
+  | 'crm.contact.write'
+  | 'crm.activity.create';
 
 const GRANTS: Record<TeamRole, readonly TeamAction[]> = {
   Owner: [
@@ -38,6 +47,15 @@ const GRANTS: Record<TeamRole, readonly TeamAction[]> = {
     'export.create',
     'publication.create',
     'risk.manage',
+    'crm.read',
+    'crm.create',
+    'crm.update',
+    'crm.assign',
+    'crm.archive',
+    'crm.restore',
+    'crm.contact.read',
+    'crm.contact.write',
+    'crm.activity.create',
   ],
   ResearchLead: [
     'study.read',
@@ -55,6 +73,15 @@ const GRANTS: Record<TeamRole, readonly TeamAction[]> = {
     'export.create',
     'publication.create',
     'risk.manage',
+    'crm.read',
+    'crm.create',
+    'crm.update',
+    'crm.assign',
+    'crm.archive',
+    'crm.restore',
+    'crm.contact.read',
+    'crm.contact.write',
+    'crm.activity.create',
   ],
   Researcher: [
     'study.read',
@@ -67,8 +94,14 @@ const GRANTS: Record<TeamRole, readonly TeamAction[]> = {
     'session.manage',
     'evidence.create',
     'finding.create',
+    'crm.read',
+    'crm.create',
+    'crm.update',
+    'crm.contact.read',
+    'crm.contact.write',
+    'crm.activity.create',
   ],
-  Viewer: ['study.read', 'participant.read'],
+  Viewer: ['study.read', 'participant.read', 'crm.read'],
 };
 
 export function canPerform(roles: readonly TeamRole[], action: TeamAction): boolean {
@@ -76,6 +109,16 @@ export function canPerform(roles: readonly TeamRole[], action: TeamAction): bool
 }
 
 export function canAccessParticipant(
+  roles: readonly TeamRole[],
+  assignedToMemberId: string | null,
+  memberId: string,
+): boolean {
+  if (roles.includes('Owner') || roles.includes('ResearchLead')) return true;
+  if (roles.includes('Researcher')) return assignedToMemberId === memberId;
+  return roles.includes('Viewer');
+}
+
+export function canAccessCrmLead(
   roles: readonly TeamRole[],
   assignedToMemberId: string | null,
   memberId: string,

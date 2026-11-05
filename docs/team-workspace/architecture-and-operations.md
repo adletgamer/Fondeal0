@@ -1,6 +1,6 @@
 # Workspace interno Team · Arquitectura y operación
 
-**Estado:** Team-01 y Team-02 implementados en ramas de revisión apiladas; no están desplegados y no se han aplicado migraciones.
+**Estado:** Team-01, Team-02 y Team-03 (CRM de relaciones/captación) implementados en ramas de revisión apiladas; no están desplegados y no se han aplicado migraciones.
 **Objetivo:** una app privada de investigación de producto dentro del monorepo, sin usar identidades ni permisos de Admin.
 
 ## Mapa de componentes
@@ -72,6 +72,8 @@ Crear un proyecto Vercel separado desde `adletgamer/Fondeal0`, con Root Director
 No configurar `DATABASE_URL`, secretos de Admin, signer, keeper ni credenciales KYB. Mantener Vercel Deployment Protection activa cuando esté disponible, pero usar además la autorización de app. La creación del proyecto Vercel/Privy y las bases requiere acceso de operador; este cambio no crea servicios ni inventa credenciales.
 
 ## Riesgos y límites conocidos
+
+El módulo CRM de relaciones está descrito en [relationship-crm.md](./relationship-crm.md). Usa nuevos modelos y migraciones para prospectos y actividades en Research DB, y contactos identificables en la base de contactos. No sincroniza estados de negocio con `apps/web`/`apps/admin`; `Registered`, `KYB in progress` y `Active` son etiquetas de seguimiento interno. Las migraciones aún no se han ejecutado en PostgreSQL.
 
 - No se ha probado una sesión Privy real de Team, invitación real o autorización en un deployment: requiere App ID/secret y usuario Owner aprobados.
 - Las bases aisladas y migraciones se entregan, pero aún requieren creación por operador y QA allí; no se ha hecho deploy.

@@ -5,6 +5,11 @@ import { SignOutButton } from './sign-out-button';
 
 const NAV = [
   { href: '/', label: 'Resumen', ready: true },
+  { href: '/crm', label: 'CRM Overview', ready: true },
+  { href: '/crm/leads', label: 'Prospectos', ready: true },
+  { href: '/crm/pipeline', label: 'Pipeline', ready: true },
+  { href: '/crm/follow-ups', label: 'Seguimientos', ready: true },
+  { href: '/crm/reports', label: 'Reportes', ready: true },
   { href: '/research-crm', label: 'CRM de investigación', ready: true },
   { href: '/interviews', label: 'Entrevistas', ready: true },
   { href: '/research-insights', label: 'Hallazgos', ready: true },
