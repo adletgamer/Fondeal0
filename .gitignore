@@ -37,6 +37,7 @@ Thumbs.db
 
 # Prisma
 packages/database/prisma/*.db
+packages/research-db/generated/
 
 # Transfer artifacts
 *.bundle

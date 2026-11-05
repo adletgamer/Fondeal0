@@ -1,0 +1,401 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../generated/research"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("RESEARCH_DATABASE_URL")
+  directUrl = env("RESEARCH_DATABASE_URL_UNPOOLED")
+}
+
+enum TeamRole {
+  Owner
+  ResearchLead
+  Researcher
+  Viewer
+}
+
+enum MemberStatus {
+  Active
+  Suspended
+  Revoked
+}
+
+enum ParticipantSegment {
+  Startup
+  Business
+  Partner
+}
+
+enum ParticipantStatus {
+  Identified
+  Qualified
+  Contacted
+  Responded
+  Scheduled
+  Completed
+  Declined
+  Ineligible
+  NoResponse
+  Cancelled
+}
+
+enum StudyStatus {
+  Planning
+  Active
+  Paused
+  Completed
+  Archived
+}
+
+enum RegistrationStatus {
+  Incorporated
+  PreIncorporation
+  InTransition
+  Unknown
+}
+
+enum ConsentStatus {
+  Pending
+  Granted
+  Declined
+  Withdrawn
+}
+
+enum InterviewStatus {
+  Scheduled
+  Completed
+  Cancelled
+  NoShow
+}
+
+enum EvidenceType {
+  DirectQuote
+  ReportedExperience
+  ObservedBehavior
+  MarketFact
+  ResearcherInference
+  Hypothesis
+  ValidatedFinding
+  ContradictoryEvidence
+}
+
+enum FindingStatus {
+  Draft
+  Submitted
+  InReview
+  Accepted
+  NeedsMoreEvidence
+  Rejected
+}
+
+enum SprintTrack {
+  Instaward
+  Engineering
+}
+
+enum SprintTaskStatus {
+  Planned
+  InProgress
+  Blocked
+  Completed
+}
+
+enum RiskSeverity {
+  Critical
+  High
+  Medium
+  Low
+}
+
+enum RiskStatus {
+  Open
+  Mitigating
+  Resolved
+}
+
+model TeamMember {
+  id                String       @id @default(cuid())
+  privyUserId       String       @unique
+  displayName       String
+  roles             TeamRole[]
+  status            MemberStatus @default(Active)
+  invitedById       String?
+  invitedBy         TeamMember?  @relation("MemberInviter", fields: [invitedById], references: [id], onDelete: SetNull)
+  invitedMembers    TeamMember[] @relation("MemberInviter")
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  assignedParticipants ResearchParticipant[] @relation("ParticipantOwner")
+  createdParticipants  ResearchParticipant[] @relation("ParticipantCreator")
+  activities        RecruitmentActivity[]
+  consentRecords    ConsentRecord[] @relation("ConsentRecorder")
+  createdSessions   InterviewSession[] @relation("SessionCreator")
+  evidenceCreated   ResearchEvidence[] @relation("EvidenceAuthor")
+  findingsCreated  ResearchFinding[] @relation("FindingAuthor")
+  reviews           FindingReview[] @relation("ReviewAuthor")
+  auditEvents       TeamAuditEvent[] @relation("AuditActor")
+  invitations       TeamInvitation[] @relation("InvitationCreator")
+  createdSprintTasks SprintTask[] @relation("SprintTaskCreator")
+  ownedSprintTasks   SprintTask[] @relation("SprintTaskOwner")
+  approvedSprintTasks SprintTask[] @relation("SprintTaskEvidenceApprover")
+  actionWindows      TeamActionWindow[]
+  createdPublications PublicationRecord[]
+  ownedRisks          TeamRisk[] @relation("RiskOwner")
+  createdRisks        TeamRisk[] @relation("RiskCreator")
+  @@index([status])
+}
+
+model TeamInvitation {
+  id          String     @id @default(cuid())
+  email       String
+  roles       TeamRole[]
+  tokenHash   String     @unique
+  invitedById String
+  invitedBy   TeamMember @relation("InvitationCreator", fields: [invitedById], references: [id], onDelete: Restrict)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime   @default(now())
+  @@index([email, expiresAt])
+}
+
+model ResearchStudy {
+  id          String               @id @default(cuid())
+  slug        String               @unique
+  title       String
+  objective   String
+  status      StudyStatus          @default(Planning)
+  startsAt    DateTime?
+  endsAt      DateTime?
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  participants ResearchParticipant[]
+  sessions    InterviewSession[]
+  evidence    ResearchEvidence[]
+  findings    ResearchFinding[]
+  @@index([status, startsAt])
+}
+
+model ResearchParticipant {
+  id                  String             @id @default(cuid())
+  participantCode     String             @unique
+  studyId             String
+  study               ResearchStudy      @relation(fields: [studyId], references: [id], onDelete: Restrict)
+  segment             ParticipantSegment
+  companyLabel        String?
+  businessStage       String?
+  registrationStatus  RegistrationStatus @default(Unknown)
+  researchTrigger     String?
+  recruitmentSource   String?
+  status              ParticipantStatus @default(Identified)
+  assignedToMemberId  String?
+  assignedTo          TeamMember?        @relation("ParticipantOwner", fields: [assignedToMemberId], references: [id], onDelete: SetNull)
+  createdByMemberId   String
+  createdBy           TeamMember         @relation("ParticipantCreator", fields: [createdByMemberId], references: [id], onDelete: Restrict)
+  /// Opaque ID resolved only by the separately permissioned contact database.
+  contactRef          String?            @unique
+  idempotencyKey      String?            @unique
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+  activities          RecruitmentActivity[]
+  consentRecords      ConsentRecord[]
+  sessions            InterviewSession[]
+  evidence            ResearchEvidence[]
+  findings            ResearchFinding[]
+  @@index([studyId, segment, status])
+  @@index([assignedToMemberId, status])
+  @@index([studyId, createdAt])
+}
+
+model RecruitmentActivity {
+  id              String              @id @default(cuid())
+  participantId   String
+  participant     ResearchParticipant @relation(fields: [participantId], references: [id], onDelete: Restrict)
+  actorMemberId   String
+  actor           TeamMember           @relation(fields: [actorMemberId], references: [id], onDelete: Restrict)
+  fromStatus      ParticipantStatus?
+  toStatus        ParticipantStatus
+  note            String?
+  idempotencyKey String?              @unique
+  createdAt       DateTime             @default(now())
+  @@index([participantId, createdAt])
+}
+
+model ConsentRecord {
+  id                     String              @id @default(cuid())
+  participantId          String
+  participant            ResearchParticipant @relation(fields: [participantId], references: [id], onDelete: Restrict)
+  status                 ConsentStatus
+  notesConsent           Boolean             @default(false)
+  recordingConsent       Boolean             @default(false)
+  consentVersion         String
+  obtainedAt             DateTime?
+  withdrawnAt            DateTime?
+  obtainedByMemberId      String
+  obtainedBy              TeamMember          @relation("ConsentRecorder", fields: [obtainedByMemberId], references: [id], onDelete: Restrict)
+  createdAt               DateTime            @default(now())
+  @@index([participantId, createdAt])
+}
+
+model InterviewSession {
+  id            String              @id @default(cuid())
+  participantId String
+  participant   ResearchParticipant @relation(fields: [participantId], references: [id], onDelete: Restrict)
+  studyId       String
+  study         ResearchStudy       @relation(fields: [studyId], references: [id], onDelete: Restrict)
+  status        InterviewStatus     @default(Scheduled)
+  activeSessionKey String?           @unique
+  scheduledAt   DateTime?
+  completedAt   DateTime?
+  durationMin   Int?
+  summary       String?
+  createdById   String
+  createdBy     TeamMember          @relation("SessionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  evidence      ResearchEvidence[]
+  @@index([studyId, status, scheduledAt])
+  @@index([participantId, createdAt])
+}
+
+model ResearchEvidence {
+  id              String              @id @default(cuid())
+  studyId         String
+  study           ResearchStudy       @relation(fields: [studyId], references: [id], onDelete: Restrict)
+  participantId   String?
+  participant     ResearchParticipant? @relation(fields: [participantId], references: [id], onDelete: Restrict)
+  sessionId       String?
+  session         InterviewSession?   @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  type            EvidenceType
+  content         String
+  sourceReference String?
+  occurredAt      DateTime?
+  authorMemberId  String
+  author          TeamMember          @relation("EvidenceAuthor", fields: [authorMemberId], references: [id], onDelete: Restrict)
+  createdAt       DateTime            @default(now())
+  findingLinks    ResearchFindingEvidence[]
+  @@index([studyId, type, createdAt])
+  @@index([participantId, createdAt])
+}
+
+model ResearchFinding {
+  id             String               @id @default(cuid())
+  studyId        String
+  study          ResearchStudy        @relation(fields: [studyId], references: [id], onDelete: Restrict)
+  participantId  String?
+  participant    ResearchParticipant? @relation(fields: [participantId], references: [id], onDelete: Restrict)
+  title          String
+  statement      String
+  hypothesis     String?
+  status         FindingStatus         @default(Draft)
+  contradictory Boolean               @default(false)
+  createdById    String
+  createdBy      TeamMember            @relation("FindingAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  reviews        FindingReview[]
+  evidenceLinks  ResearchFindingEvidence[]
+  @@index([studyId, status, createdAt])
+}
+
+model ResearchFindingEvidence {
+  findingId  String
+  evidenceId String
+  finding    ResearchFinding @relation(fields: [findingId], references: [id], onDelete: Restrict)
+  evidence   ResearchEvidence @relation(fields: [evidenceId], references: [id], onDelete: Restrict)
+  linkedAt   DateTime        @default(now())
+  @@id([findingId, evidenceId])
+  @@index([evidenceId])
+}
+
+model FindingReview {
+  id           String          @id @default(cuid())
+  findingId    String
+  finding      ResearchFinding @relation(fields: [findingId], references: [id], onDelete: Restrict)
+  reviewerId   String
+  reviewer     TeamMember      @relation("ReviewAuthor", fields: [reviewerId], references: [id], onDelete: Restrict)
+  fromStatus   FindingStatus
+  toStatus     FindingStatus
+  comment      String?
+  createdAt    DateTime        @default(now())
+  @@index([findingId, createdAt])
+}
+
+model TeamAuditEvent {
+  id          String     @id @default(cuid())
+  actorId     String?
+  actor       TeamMember? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  action      String
+  entityType  String
+  entityId    String?
+  metadata    Json
+  createdAt   DateTime   @default(now())
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId, createdAt])
+}
+
+model TeamActionWindow {
+  memberId   String
+  member     TeamMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  action     String
+  windowStart DateTime
+  count      Int        @default(0)
+  @@id([memberId, action, windowStart])
+  @@index([windowStart])
+}
+
+model SprintTask {
+  id                    String           @id @default(cuid())
+  taskKey               String           @unique
+  track                 SprintTrack
+  week                  String
+  title                 String
+  description           String
+  status                SprintTaskStatus @default(Planned)
+  ownerId               String?
+  owner                 TeamMember?      @relation("SprintTaskOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  requiredEvidence      String
+  completionCriterion   String
+  evidenceUrl           String?
+  evidenceApprovedAt    DateTime?
+  evidenceApprovedById  String?
+  evidenceApprovedBy    TeamMember?      @relation("SprintTaskEvidenceApprover", fields: [evidenceApprovedById], references: [id], onDelete: SetNull)
+  createdById           String
+  createdBy             TeamMember       @relation("SprintTaskCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  completedAt           DateTime?
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+  @@index([week, track, status])
+  @@index([ownerId, status])
+}
+
+model PublicationRecord {
+  id             String     @id @default(cuid())
+  url            String     @unique
+  week           String     @default("Week 01")
+  platform       String
+  title          String
+  publishedAt    DateTime
+  registeredById String
+  registeredBy   TeamMember @relation(fields: [registeredById], references: [id], onDelete: Restrict)
+  createdAt      DateTime   @default(now())
+  @@index([publishedAt])
+}
+
+model TeamRisk {
+  id          String       @id @default(cuid())
+  track       SprintTrack
+  title       String
+  description String
+  severity    RiskSeverity
+  status      RiskStatus   @default(Open)
+  nextAction  String
+  ownerId     String?
+  owner       TeamMember?  @relation("RiskOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  createdById String
+  createdBy   TeamMember   @relation("RiskCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  @@index([track, status, severity])
+}
