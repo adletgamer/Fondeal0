@@ -5,11 +5,11 @@ import { SignOutButton } from './sign-out-button';
 
 const NAV = [
   { href: '/', label: 'Resumen', ready: true },
-  { href: '/research-crm', label: 'CRM de investigación', ready: false },
-  { href: '/interviews', label: 'Entrevistas', ready: false },
-  { href: '/research-insights', label: 'Hallazgos', ready: false },
+  { href: '/research-crm', label: 'CRM de investigación', ready: true },
+  { href: '/interviews', label: 'Entrevistas', ready: true },
+  { href: '/research-insights', label: 'Hallazgos', ready: true },
   { href: '/product-reviews', label: 'Revisiones de producto', ready: false },
-  { href: '/sprint-board', label: 'Sprint board', ready: false },
+  { href: '/sprint-board', label: 'Sprint board', ready: true },
   { href: '/team-settings', label: 'Equipo y acceso', ready: true },
 ] as const;
 

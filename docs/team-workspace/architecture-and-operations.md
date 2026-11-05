@@ -1,6 +1,6 @@
 # Workspace interno Team · Arquitectura y operación
 
-**Estado en este PR:** Team-01 implementa el scaffold, autenticación, RBAC, base Prisma y dashboard vacío. El CRM, entrevistas y revisión de investigación se incorporan en Team-02. No está desplegado y no se han aplicado migraciones.
+**Estado:** Team-01 y Team-02 implementados en ramas de revisión apiladas; no están desplegados y no se han aplicado migraciones.
 **Objetivo:** una app privada de investigación de producto dentro del monorepo, sin usar identidades ni permisos de Admin.
 
 ## Mapa de componentes
@@ -84,9 +84,9 @@ No configurar `DATABASE_URL`, secretos de Admin, signer, keeper ni credenciales 
 
 ## QA y pasos antes de Preview
 
-QA ejecutada sobre Team-01: lint y typecheck de Team/Research DB, 4 pruebas de autorización/invitaciones, 4 pruebas de invariantes de esquemas, `db:validate`, Prettier, `git diff --check` y build optimizado pasan. Prisma validó ambos esquemas y generó los clientes usando URLs PostgreSQL locales de marcador; no se conectó a una base. El build termina correctamente con advertencias de dependencias dentro del bundle de Privy (`@farcaster/mini-app-solana` no resuelta y dependencia dinámica en `ox`).
+QA ejecutada por incremento: Team-01 pasó lint, typechecks, 4 pruebas de autorización/invitaciones, 4 pruebas de invariantes de esquema, validación Prisma y build. El branch completo Team-01 + Team-02 pasó 13/13 pruebas del app, 4/4 pruebas de Research DB, lint de Team/Research DB, ambos typechecks, `db:validate`, Prettier, `git diff --check` y build optimizado. Prisma generó los clientes usando URLs PostgreSQL locales de marcador; no se conectó a ninguna base. El build termina correctamente con advertencias transitivas de Privy/ox (`@farcaster/mini-app-solana` no resuelta y dependencia dinámica en `ox`).
 
-No se han creado servicios de Preview, ejecutado una sesión real de Privy ni conectado PostgreSQL. No se aplicaron migraciones ni se escribieron datos. Las migraciones incluidas son iniciales y solo para bases vacías. Team-02 añade los flujos del CRM, entrevistas y revisión con pruebas adicionales.
+No se han creado servicios de Preview, ejecutado una sesión real de Privy ni conectado PostgreSQL. No se aplicaron migraciones ni se escribieron datos. Las migraciones incluidas son iniciales y solo para bases vacías. Las pruebas son unitarias: falta QA de integración con PostgreSQL, Privy y Preview.
 
 Antes de crear Preview, preparar dos bases de desarrollo aisladas y ejecutar:
 
