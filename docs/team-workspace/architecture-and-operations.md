@@ -84,9 +84,9 @@ No configurar `DATABASE_URL`, secretos de Admin, signer, keeper ni credenciales 
 
 ## QA y pasos antes de Preview
 
-Team-01 debe validarse en esta rama con lint, typecheck, prueba unitaria de autorización, build y `db:validate` / `db:generate`. La base solo se valida estructuralmente: no se aplican migraciones durante este PR.
+QA ejecutada sobre Team-01: `pnpm --filter @fondealo/team lint`, ambos typechecks, `db:validate`, Prettier, `git diff --check` y el build optimizado pasan. `pnpm --filter @fondealo/team test` pasa 4 pruebas unitarias de acceso, asignaciones, miembros suspendidos y ciclo de invitaciones. Prisma validó ambos esquemas y generó los clientes usando URLs PostgreSQL locales de marcador; no se conectó a una base. El build termina correctamente con advertencias de dependencias dentro del bundle de Privy (`@farcaster/mini-app-solana` no resuelta y dependencia dinámica en `ox`).
 
-No se han creado servicios de Preview, ejecutado una sesión real de Privy ni conectado PostgreSQL. Las migraciones incluidas son iniciales y solo para bases vacías. Team-02 añadirá los flujos del CRM, entrevistas y revisión con sus pruebas correspondientes.
+No se han creado servicios de Preview, ejecutado una sesión real de Privy ni conectado PostgreSQL. No se aplicaron migraciones ni se escribieron datos. Las migraciones incluidas son iniciales y solo para bases vacías. Team-02 añade los flujos del CRM, entrevistas y revisión con pruebas adicionales.
 
 Antes de crear Preview, preparar dos bases de desarrollo aisladas y ejecutar:
 
