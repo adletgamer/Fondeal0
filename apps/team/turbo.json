@@ -1,0 +1,31 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "env": [
+        "NEXT_PUBLIC_TEAM_PRIVY_APP_ID",
+        "TEAM_PRIVY_APP_SECRET",
+        "TEAM_BOOTSTRAP_OWNER_PRIVY_USER_ID",
+        "TEAM_APP_URL",
+        "RESEARCH_DATABASE_URL",
+        "RESEARCH_DATABASE_URL_UNPOOLED",
+        "RESEARCH_CONTACT_DATABASE_URL",
+        "RESEARCH_CONTACT_DATABASE_URL_UNPOOLED"
+      ]
+    },
+    "dev": {
+      "env": [
+        "NEXT_PUBLIC_TEAM_PRIVY_APP_ID",
+        "TEAM_PRIVY_APP_SECRET",
+        "TEAM_BOOTSTRAP_OWNER_PRIVY_USER_ID",
+        "TEAM_APP_URL",
+        "RESEARCH_DATABASE_URL",
+        "RESEARCH_DATABASE_URL_UNPOOLED",
+        "RESEARCH_CONTACT_DATABASE_URL",
+        "RESEARCH_CONTACT_DATABASE_URL_UNPOOLED"
+      ],
+      "cache": false
+    }
+  }
+}

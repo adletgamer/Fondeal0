@@ -19,7 +19,7 @@
     "contracts:build": "cargo build --manifest-path packages/soroban/Cargo.toml --target wasm32v1-none --release",
     "contracts:test": "cargo test --manifest-path packages/soroban/Cargo.toml",
     "prepare": "husky",
-    "postinstall": "pnpm --filter @fondealo/database run db:generate"
+    "postinstall": "pnpm --filter @fondealo/database run db:generate && pnpm --filter @fondealo/research-db run db:generate"
   },
   "devDependencies": {
     "@commitlint/cli": "^19.6.1",
