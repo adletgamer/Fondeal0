@@ -5,6 +5,11 @@ import type { Actor } from './types';
 const active = (id: string, roles: Actor['roles']): Actor => ({ id, roles, status: 'Active' });
 
 describe('authorization', () => {
+  it('Owner has all back-office grants', () => {
+    for (const role of ['Reviewer', 'Approver', 'Admin'] as const) {
+      for (const action of GRANTS[role]) expect(GRANTS.Owner).toContain(action);
+    }
+  });
   it('an approver can do everything a reviewer can, plus decide', () => {
     for (const a of GRANTS.Reviewer) expect(GRANTS.Approver).toContain(a);
     expect(can(active('a', ['Approver']), 'case.approve')).toBe(true);
@@ -48,6 +53,14 @@ describe('staff changes', () => {
       2,
     );
     expect(e.join(' ')).toContain('propio acceso');
+  });
+
+  it('another account of the same human cannot change Owner access', () => {
+    const first = { ...active('owner-a', ['Owner']), personId: 'person-a' };
+    const second = { ...active('owner-b', ['Owner']), personId: 'person-a' };
+    expect(
+      validateStaffChange(first, { targetId: second.id, roles: ['Reviewer'] }, second, 1).join(' '),
+    ).toContain('propio acceso');
   });
 
   it('the last active admin cannot be removed or demoted', () => {

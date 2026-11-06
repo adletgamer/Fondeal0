@@ -11,7 +11,7 @@ export default async function QueuePage({
 }: {
   searchParams: Promise<{ estado?: string }>;
 }) {
-  const staff = await requireStaff();
+  const staff = await requireStaff('case.read');
   const { estado } = await searchParams;
   const now = new Date();
   const cases = await listCases(now);

@@ -40,9 +40,10 @@ before(async () => {
   await db.exec(`
     INSERT INTO "Business"(id,"stellarAddress","legalName",country,"updatedAt") VALUES ('b1','GADDR','Kallpa Labs SAC','Peru',now());
     INSERT INTO "KybSubmission"(id,"businessId",fields) VALUES ('s1','b1','{}');
-    INSERT INTO "StaffMember"(id,"privyUserId",email,roles,"updatedAt") VALUES
-      ('approver','did:privy:a','a@example.com','{Approver,Admin}',now()),
-      ('reviewer','did:privy:r','r@example.com','{Reviewer}',now());`);
+    INSERT INTO "AdminPerson"(id,"updatedAt") VALUES ('person-a',now()),('person-r',now());
+    INSERT INTO "StaffMember"(id,"privyUserId","personId",email,roles,"updatedAt") VALUES
+      ('approver','did:privy:a','person-a','a@example.com','{Approver,Admin}',now()),
+      ('reviewer','did:privy:r','person-r','r@example.com','{Reviewer}',now());`);
 });
 
 describe('staff', () => {
@@ -107,6 +108,18 @@ describe('KYB decisions', () => {
     );
   });
 
+  it('rejects two Owner accounts belonging to the same person', async () => {
+    await db.exec(`INSERT INTO "StaffMember"(id,"personId",email,roles,"updatedAt") VALUES
+      ('owner-second','person-a','owner-second@example.com','{Owner}',now());`);
+    await rejects(decision({ id: 'same-human', prepared: 'owner-second' }), /admin_person_maker_checker/);
+    await rejects(decision({ id: 'no-preparer', prepared: null }), /admin_person_maker_checker/);
+    await db.exec(decision({ id: 'two-humans', prepared: 'reviewer' }));
+    await rejects(
+      `UPDATE "StaffMember" SET "personId"='person-r' WHERE id='owner-second';`,
+      /admin_person_immutable/,
+    );
+  });
+
   it('a single operator may in solo mode', () =>
     db.exec(decision({ id: 'solo', prepared: 'approver', mode: 'solo' })));
 
@@ -130,6 +143,11 @@ describe('staff audit events', () => {
     );
     await rejects(`UPDATE "StaffAuditEvent" SET action='x' WHERE id='e1';`, /append-only/);
     await rejects(`DELETE FROM "StaffAuditEvent" WHERE id='e1';`, /append-only/);
+  });
+  it('keeps Admin authentication audit append-only', async () => {
+    await db.exec(`INSERT INTO "AdminAuthAudit"(id,action) VALUES ('auth-e1','owner.bootstrap');`);
+    await rejects(`UPDATE "AdminAuthAudit" SET action='changed' WHERE id='auth-e1';`, /append-only/);
+    await rejects(`DELETE FROM "AdminAuthAudit" WHERE id='auth-e1';`, /append-only/);
   });
 });
 

@@ -13,13 +13,15 @@ export function adminEnv(): AdminEnv {
 }
 
 /**
- * Maker-checker is always enforced in production. On Testnet a single operator
- * may prepare and decide the same case (`solo`, the default there) until a
- * second person joins; `ADMIN_SEPARATION_OF_DUTIES=enforced` turns it on.
+ * Maker-checker is enforced everywhere. The solo exception is limited to
+ * explicit, isolated local Development with synthetic cases.
  */
 export function separationMode(): SeparationMode {
   if (adminEnv() === 'production') return 'enforced';
-  return process.env.ADMIN_SEPARATION_OF_DUTIES === 'enforced' ? 'enforced' : 'solo';
+  return process.env.ADMIN_AUTH_ENV === 'isolated-development' &&
+    process.env.ADMIN_SEPARATION_OF_DUTIES === 'solo'
+    ? 'solo'
+    : 'enforced';
 }
 
 /**
@@ -27,7 +29,7 @@ export function separationMode(): SeparationMode {
  * copy never promises more than the code does. Flip each as its increment ships.
  */
 export const CAPABILITIES = {
-  authenticatesStaff: false,
+  authenticatesStaff: true,
   persistsDecisions: false,
   queuesPassportIssuance: false,
 } as const;

@@ -54,7 +54,7 @@ export function CompanyPanel({ c, audited }: { c: CaseView; audited: boolean }) 
   );
 }
 
-export function EvidencePanel({ c }: { c: CaseView }) {
+export function EvidencePanel({ c, preview }: { c: CaseView; preview: boolean }) {
   return (
     <Panel id="evidence" title="Evidencia">
       <p className="text-sm text-ink-muted">
@@ -71,7 +71,7 @@ export function EvidencePanel({ c }: { c: CaseView }) {
             <div className="flex shrink-0 flex-wrap gap-2">
               <Badge variant={SOURCE_VARIANT[e.source]}>{SOURCE_LABEL[e.source]}</Badge>
               <Badge variant={e.state === 'Verified' ? 'brand' : 'neutral'}>
-                {STATE_LABEL[e.state]}
+                {preview && e.state === 'Verified' ? 'Verificada · ejemplo' : STATE_LABEL[e.state]}
               </Badge>
             </div>
           </li>

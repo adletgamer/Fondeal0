@@ -673,6 +673,7 @@ model WaitlistEntry {
 
 /// Back-office roles. A person may hold several (docs/adr/0011-admin-back-office-and-decision-authority.md).
 enum StaffRole {
+  Owner
   Reviewer
   Approver
   Admin
@@ -688,8 +689,12 @@ enum StaffStatus {
 /// no back-office access unless it maps to an Active row here.
 model StaffMember {
   id          String      @id @default(cuid())
-  /// The Privy user id from the verified access token (`sub`), never an email.
-  privyUserId String      @unique
+  /// Legacy staff identity. Admin authentication never accepts Privy tokens.
+  privyUserId String?     @unique
+  authUserId  String?     @unique
+  authUser    User?       @relation(fields: [authUserId], references: [id], onDelete: Restrict)
+  personId    String?
+  person      AdminPerson? @relation(fields: [personId], references: [id], onDelete: Restrict)
   /// For display and notices only. Never used to authorize.
   email       String
   roles       StaffRole[]
@@ -704,6 +709,131 @@ model StaffMember {
   decisionsPrepared KybDecision[] @relation("KybDecisionPreparer")
 
   @@index([status])
+  @@index([personId])
+}
+
+/// A human, distinct from one or more login accounts. Maker-checker compares this ID.
+model AdminPerson {
+  id        String        @id @default(cuid())
+  status    StaffStatus   @default(Active)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  accounts  StaffMember[]
+}
+
+/// Better Auth's models use exclusive AdminAuth* table names in the shared schema.
+model User {
+  id               String           @id
+  name             String
+  email            String           @unique
+  emailVerified    Boolean          @default(false)
+  image            String?
+  twoFactorEnabled Boolean          @default(false)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  sessions         Session[]
+  accounts         Account[]
+  factors          TwoFactor[]
+  staff            StaffMember?
+  invitation       AdminInvitation?
+
+  @@map("AdminAuthUser")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("AdminAuthSession")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("AdminAuthAccount")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("AdminAuthVerification")
+}
+
+model TwoFactor {
+  id                      String    @id
+  secret                  String
+  backupCodes             String
+  userId                  String
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verified                Boolean   @default(false)
+  failedVerificationCount Int       @default(0)
+  lockedUntil             DateTime?
+
+  @@index([userId])
+  @@map("AdminAuthTwoFactor")
+}
+
+model RateLimit {
+  id          String @id
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+
+  @@map("AdminAuthRateLimit")
+}
+
+model AdminInvitation {
+  id         String    @id @default(cuid())
+  authUserId String    @unique
+  authUser   User      @relation(fields: [authUserId], references: [id], onDelete: Restrict)
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+}
+
+/// Unique singleton fences concurrent first-owner bootstrap attempts.
+model AdminBootstrap {
+  id          Int      @id
+  completedAt DateTime @default(now())
+}
+
+model AdminAuthAudit {
+  id         String   @id @default(cuid())
+  authUserId String?
+  action     String
+  metadata   Json     @default("{}")
+  createdAt  DateTime @default(now())
+
+  @@index([authUserId, createdAt])
 }
 
 enum KybDecisionKind {
