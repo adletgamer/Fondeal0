@@ -197,6 +197,12 @@ describe('KYB case reader', () => {
     vi.stubEnv('ADMIN_KYB_DATA_SOURCE', 'database');
     db.findUnique.mockResolvedValue({ id: 'case-1', businessId: 'business-1' });
     db.audit.mockRejectedValue(new Error('audit unavailable'));
-    await expect(getCase(staff, 'case-1', now)).rejects.toThrow('audit unavailable');
+    await expect(getCase(staff, 'case-1', now)).rejects.toThrow('KYB_READ_UNAVAILABLE');
+  });
+
+  it('does not forward database error details to the Admin response', async () => {
+    vi.stubEnv('ADMIN_KYB_DATA_SOURCE', 'database');
+    db.query.mockRejectedValue(new Error('rejected row contains private KYB fields'));
+    await expect(listCases(staff, now)).rejects.toThrow('KYB_READ_UNAVAILABLE');
   });
 });

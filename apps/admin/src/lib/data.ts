@@ -8,6 +8,10 @@ import type { CaseStatus, EvidenceSource } from './kyb/types';
 import { previewEnabled, type StaffSession } from './auth/staff';
 
 const PAGE_SIZE = 25;
+type ReaderDb = Pick<
+  Prisma.TransactionClient,
+  '$queryRaw' | 'business' | 'kybSubmission' | 'staffAuditEvent'
+>;
 const STATUSES: CaseStatus[] = [
   'Received',
   'InReview',
@@ -109,6 +113,15 @@ type DetailRow = Prisma.KybSubmissionGetPayload<typeof detailArgs>;
 
 function assertReader(staff: StaffSession) {
   if (!can(staff, 'case.read')) throw new Error('Forbidden');
+}
+
+async function sanitizedRead<T>(operation: () => Promise<T>): Promise<T> {
+  try {
+    return await operation();
+  } catch {
+    // Never forward provider or database errors that may include business PII.
+    throw new Error('KYB_READ_UNAVAILABLE');
+  }
 }
 
 /** Explicit local Development/QA opt-in. A Vercel Preview or Production deployment cannot read KYB here. */
@@ -238,6 +251,7 @@ export async function listCases(
   staff: StaffSession,
   now: Date,
   options: { filter?: string; query?: string; page?: number } = {},
+  db: ReaderDb = prisma,
 ): Promise<CasePage> {
   assertReader(staff);
   const filter = options.filter && FILTER_STATUSES[options.filter] ? options.filter : 'todos';
@@ -277,18 +291,22 @@ export async function listCases(
         LEFT JOIN "StaffMember" assignee ON assignee.id = claim."actorStaffId"
        WHERE b."legalName" ILIKE ${`%${query}%`}
     )`;
-  const groups = await prisma.$queryRaw<Array<{ status: CaseStatus; count: number }>>(
-    Prisma.sql`${base} SELECT status, COUNT(*)::int AS count FROM case_rows GROUP BY status`,
+  const groups = await sanitizedRead(() =>
+    db.$queryRaw<Array<{ status: CaseStatus; count: number }>>(
+      Prisma.sql`${base} SELECT status, COUNT(*)::int AS count FROM case_rows GROUP BY status`,
+    ),
   );
   const counts = emptyCounts();
   for (const group of groups) if (group.status in counts) counts[group.status] = group.count;
   const total = FILTER_STATUSES[filter]!.reduce((sum, status) => sum + counts[status], 0);
-  const rows = await prisma.$queryRaw<QueueRow[]>(
-    Prisma.sql`${base} SELECT id, "legalName", country, "taxTail", sector, "foundedYear",
+  const rows = await sanitizedRead(() =>
+    db.$queryRaw<QueueRow[]>(
+      Prisma.sql`${base} SELECT id, "legalName", country, "taxTail", sector, "foundedYear",
                        "createdAt" AS "submittedAt", status, "assignedTo", "preparedBy", "consentVersion"
                   FROM case_rows WHERE status IN (${Prisma.join(FILTER_STATUSES[filter]!)})
                  ORDER BY "createdAt" ASC, id ASC
                  LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`,
+    ),
   );
   return {
     source: 'database',
@@ -324,19 +342,24 @@ export async function getCase(
   staff: StaffSession,
   id: string,
   now: Date,
+  db: ReaderDb = prisma,
 ): Promise<CaseView | null> {
   assertReader(staff);
   if (previewEnabled()) return fixtureCases(now).find((c) => c.id === id) ?? null;
   if (!databaseReaderEnabled()) return null;
-  const row = await prisma.kybSubmission.findUnique({ where: { id }, ...detailArgs });
+  const row = await sanitizedRead(() =>
+    db.kybSubmission.findUnique({ where: { id }, ...detailArgs }),
+  );
   if (!row) return null;
-  await prisma.staffAuditEvent.create({
-    data: {
-      actorStaffId: staff.id,
-      action: 'case.detail.read',
-      metadata: { submissionId: id, businessId: row.businessId },
-    },
-  });
+  await sanitizedRead(() =>
+    db.staffAuditEvent.create({
+      data: {
+        actorStaffId: staff.id,
+        action: 'case.detail.read',
+        metadata: { submissionId: id, businessId: row.businessId },
+      },
+    }),
+  );
   return detailView(row, now);
 }
 
@@ -344,6 +367,7 @@ export async function getCase(
 export async function listBusinesses(
   staff: StaffSession,
   options: { page?: number; query?: string } = {},
+  db: ReaderDb = prisma,
 ): Promise<BusinessPage> {
   assertReader(staff);
   const page = Math.min(1000, Math.max(1, Math.floor(options.page || 1)));
@@ -370,22 +394,24 @@ export async function listBusinesses(
   if (!databaseReaderEnabled())
     return { source: 'unavailable', businesses: [], page, pageSize: PAGE_SIZE, total: 0, query };
   const where: Prisma.BusinessWhereInput = { legalName: { contains: query, mode: 'insensitive' } };
-  const [total, rows] = await Promise.all([
-    prisma.business.count({ where }),
-    prisma.business.findMany({
-      where,
-      select: {
-        id: true,
-        legalName: true,
-        country: true,
-        createdAt: true,
-        _count: { select: { kybSubmissions: true } },
-      },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
-    }),
-  ]);
+  const [total, rows] = await sanitizedRead(() =>
+    Promise.all([
+      db.business.count({ where }),
+      db.business.findMany({
+        where,
+        select: {
+          id: true,
+          legalName: true,
+          country: true,
+          createdAt: true,
+          _count: { select: { kybSubmissions: true } },
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * PAGE_SIZE,
+        take: PAGE_SIZE,
+      }),
+    ]),
+  );
   return {
     source: 'database',
     businesses: rows.map((row) => ({
