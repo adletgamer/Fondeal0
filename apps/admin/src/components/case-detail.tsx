@@ -21,15 +21,29 @@ const STATE_LABEL: Record<EvidenceState, string> = {
   Unavailable: 'No disponible',
 };
 
-export function CompanyPanel({ c, audited }: { c: CaseView; audited: boolean }) {
+export function CompanyPanel({
+  c,
+  audited,
+  preview = true,
+}: {
+  c: CaseView;
+  audited: boolean;
+  preview?: boolean;
+}) {
   const rows: [string, ReactNode][] = [
     ['País', c.country],
     [
       'Número tributario',
-      <TaxIdReveal key="t" label={c.taxIdLabel} value={c.taxId} audited={audited} />,
+      <TaxIdReveal
+        key="t"
+        label={c.taxIdLabel}
+        value={c.taxId}
+        audited={audited}
+        revealable={preview}
+      />,
     ],
     ['Sector', c.sector],
-    ['Año de fundación', String(c.foundedYear)],
+    ['Año de fundación', c.foundedYear ? String(c.foundedYear) : 'No declarado'],
     ['Consentimiento', c.consentVersion],
   ];
   return (
@@ -46,7 +60,10 @@ export function CompanyPanel({ c, audited }: { c: CaseView; audited: boolean }) 
           {c.representative.name}
           <span className="font-normal text-ink-muted">
             {' '}
-            · {c.representative.role} · documento ••••{c.representative.documentTail}
+            · {c.representative.role}
+            {c.representative.documentTail
+              ? ` · documento ••••${c.representative.documentTail}`
+              : ''}
           </span>
         </dd>
       </dl>
@@ -58,9 +75,12 @@ export function EvidencePanel({ c, preview }: { c: CaseView; preview: boolean })
   return (
     <Panel id="evidence" title="Evidencia">
       <p className="text-sm text-ink-muted">
-        Por ahora todo es declarado: no se suben documentos. Una declaración no confirma ningún
-        punto de la política.
+        Cada referencia indica su procedencia. Una declaración o una comprobación de formato no
+        confirma por sí sola la identidad de la empresa.
       </p>
+      {c.evidence.length === 0 ? (
+        <p className="mt-4 text-sm text-ink-muted">No hay referencias de evidencia registradas.</p>
+      ) : null}
       <ul className="mt-4 divide-y divide-line">
         {c.evidence.map((e) => (
           <li key={e.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
@@ -69,7 +89,9 @@ export function EvidencePanel({ c, preview }: { c: CaseView; preview: boolean })
               <p className="text-[13px] text-ink-muted">{e.detail}</p>
             </div>
             <div className="flex shrink-0 flex-wrap gap-2">
-              <Badge variant={SOURCE_VARIANT[e.source]}>{SOURCE_LABEL[e.source]}</Badge>
+              <Badge variant={SOURCE_VARIANT[e.source]}>
+                Fuente registrada: {SOURCE_LABEL[e.source]}
+              </Badge>
               <Badge variant={e.state === 'Verified' ? 'brand' : 'neutral'}>
                 {preview && e.state === 'Verified' ? 'Verificada · ejemplo' : STATE_LABEL[e.state]}
               </Badge>
@@ -84,6 +106,9 @@ export function EvidencePanel({ c, preview }: { c: CaseView; preview: boolean })
 export function ChecksPanel({ c }: { c: CaseView }) {
   return (
     <Panel id="checks" title="Verificaciones del sistema">
+      {c.checks.length === 0 ? (
+        <p className="text-sm text-ink-muted">No hay comprobaciones registradas.</p>
+      ) : null}
       <ul className="divide-y divide-line">
         {c.checks.map((k) => (
           <li key={k.id} className="flex flex-wrap items-start justify-between gap-3 py-3">

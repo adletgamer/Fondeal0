@@ -24,6 +24,7 @@ export interface StaffSession {
  * switches it off anywhere. It only ever serves the fictional fixtures.
  */
 export function previewEnabled(): boolean {
+  if (process.env.ADMIN_KYB_DATA_SOURCE === 'database') return false;
   if (process.env.ADMIN_PREVIEW_FIXTURES === '0') return false;
   return adminEnv() === 'testnet';
 }

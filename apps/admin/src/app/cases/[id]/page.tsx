@@ -16,7 +16,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
   const staff = await requireStaff('case.read');
   const { id } = await params;
   const now = new Date();
-  const c = await getCase(id, now);
+  const c = await getCase(staff, id, now);
   if (!c) notFound();
   const env = adminEnv();
 
@@ -60,7 +60,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
 
       <div className="mt-7 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0 space-y-6">
-          <CompanyPanel c={c} audited={CAPABILITIES.persistsDecisions} />
+          <CompanyPanel c={c} audited={CAPABILITIES.persistsDecisions} preview={staff.preview} />
           <EvidencePanel c={c} preview={staff.preview} />
           <ChecksPanel c={c} />
           <Timeline c={c} now={now} />

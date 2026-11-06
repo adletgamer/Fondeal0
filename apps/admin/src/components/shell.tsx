@@ -22,7 +22,12 @@ export function Shell({
 }) {
   const nav = [
     { href: '/account', label: 'Mi acceso' },
-    ...(can(staff, 'case.read') ? [{ href: '/', label: 'Cola KYB' }] : []),
+    ...(can(staff, 'case.read')
+      ? [
+          { href: '/', label: 'Cola KYB' },
+          { href: '/businesses', label: 'Empresas' },
+        ]
+      : []),
     ...(can(staff, 'staff.manage')
       ? [
           { href: '/staff', label: 'Personal' },

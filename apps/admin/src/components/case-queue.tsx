@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { cn } from '@fondealo/ui';
 import type { CaseView } from '@/lib/cases';
+import type { CasePage } from '@/lib/data';
 import { ageLabel, maskTaxId } from '@/lib/format';
 import { STATUS_LABEL } from '@/lib/kyb/states';
 import type { CaseStatus } from '@/lib/kyb/types';
@@ -8,7 +9,11 @@ import { StatusChip } from './status-chip';
 
 export const FILTERS: { id: string; label: string; match: (s: CaseStatus) => boolean }[] = [
   { id: 'todos', label: 'Todos', match: () => true },
-  { id: 'por-revisar', label: 'Por revisar', match: (s) => s === 'Received' || s === 'InReview' },
+  {
+    id: 'por-revisar',
+    label: 'Por revisar',
+    match: (s) => s === 'Received' || s === 'InReview' || s === 'ReviewDue',
+  },
   { id: 'falta-informacion', label: 'Falta información', match: (s) => s === 'NeedsInformation' },
   { id: 'aprobados', label: 'Aprobados', match: (s) => s === 'Approved' },
   { id: 'rechazados', label: 'Rechazados', match: (s) => s === 'Rejected' },
@@ -19,14 +24,24 @@ export function CaseQueue({
   cases,
   filter,
   now,
+  pageData,
 }: {
   cases: CaseView[];
   filter: string;
   now: Date;
+  pageData?: CasePage;
 }) {
   const active = FILTERS.find((f) => f.id === filter) ?? FILTERS[0]!;
-  const rows = cases.filter((c) => active.match(c.status));
+  const rows = pageData ? cases : cases.filter((c) => active.match(c.status));
   const unassigned = cases.filter((c) => !c.assignedTo).length;
+  const search = pageData?.query ?? '';
+  const hrefFor = (nextFilter: string, page = 1) => {
+    const params = new URLSearchParams();
+    if (nextFilter !== 'todos') params.set('estado', nextFilter);
+    if (search) params.set('q', search);
+    if (page > 1) params.set('pagina', String(page));
+    return `/${params.size ? `?${params.toString()}` : ''}`;
+  };
 
   return (
     <div>
@@ -43,20 +58,53 @@ export function CaseQueue({
             autoriza financiamiento por sí sola.
           </p>
         </div>
-        <div className="flex items-baseline gap-3 rounded-2xl border border-line bg-surface-100 px-4 py-3">
-          <span className="font-brand text-2xl font-semibold">{unassigned}</span>
-          <span className="text-xs text-ink-muted">sin asignar</span>
-        </div>
+        {pageData?.source === 'unavailable' ? null : (
+          <div className="flex items-baseline gap-3 rounded-2xl border border-line bg-surface-100 px-4 py-3">
+            <span className="font-brand text-2xl font-semibold">{unassigned}</span>
+            <span className="text-xs text-ink-muted">
+              sin asignar{pageData ? ' en esta página' : ''}
+            </span>
+          </div>
+        )}
       </div>
+
+      {pageData ? (
+        <form method="get" action="/" className="mt-6 flex flex-wrap gap-2">
+          {active.id !== 'todos' ? <input type="hidden" name="estado" value={active.id} /> : null}
+          <label htmlFor="kyb-search" className="sr-only">
+            Buscar empresa
+          </label>
+          <input
+            id="kyb-search"
+            name="q"
+            type="search"
+            defaultValue={search}
+            maxLength={100}
+            placeholder="Buscar por razón social"
+            className="min-h-11 flex-1 rounded-xl border border-line bg-surface-100 px-4 text-sm"
+          />
+          <button
+            type="submit"
+            className="min-h-11 rounded-xl border border-brand-line px-5 text-sm font-medium text-brand-text"
+          >
+            Buscar
+          </button>
+        </form>
+      ) : null}
 
       <nav aria-label="Filtrar por estado" className="mt-8 flex flex-wrap gap-2">
         {FILTERS.map((f) => {
-          const n = cases.filter((c) => f.match(c.status)).length;
+          const n = pageData
+            ? (Object.entries(pageData.counts) as [CaseStatus, number][]).reduce(
+                (sum, [status, count]) => sum + (f.match(status) ? count : 0),
+                0,
+              )
+            : cases.filter((c) => f.match(c.status)).length;
           const on = f.id === active.id;
           return (
             <Link
               key={f.id}
-              href={f.id === 'todos' ? '/' : `/?estado=${f.id}`}
+              href={hrefFor(f.id)}
               aria-current={on ? 'page' : undefined}
               className={cn(
                 'inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors',
@@ -72,7 +120,16 @@ export function CaseQueue({
         })}
       </nav>
 
-      {rows.length === 0 ? (
+      {pageData?.source === 'unavailable' ? (
+        <p
+          role="status"
+          className="mt-6 rounded-2xl border border-line bg-surface-100 p-6 text-sm text-ink-muted"
+        >
+          La lectura de expedientes reales no está habilitada en este entorno.
+        </p>
+      ) : null}
+
+      {pageData?.source === 'unavailable' ? null : rows.length === 0 ? (
         <p className="mt-8 rounded-2xl border border-line bg-surface-100 px-6 py-12 text-center text-ink-muted">
           No hay casos en “{active.label}”.
         </p>
@@ -148,6 +205,36 @@ export function CaseQueue({
           </div>
         </>
       )}
+
+      {pageData && pageData.total > 0 ? (
+        <nav
+          aria-label="Páginas de expedientes"
+          className="mt-6 flex items-center justify-between gap-3 text-sm text-ink-muted"
+        >
+          <span>
+            {pageData.total} solicitudes · página {pageData.page} de{' '}
+            {Math.max(1, Math.ceil(pageData.total / pageData.pageSize))}
+          </span>
+          <div className="flex gap-2">
+            {pageData.page > 1 ? (
+              <Link
+                href={hrefFor(active.id, pageData.page - 1)}
+                className="rounded-lg border border-line px-3 py-2"
+              >
+                Anterior
+              </Link>
+            ) : null}
+            {pageData.page * pageData.pageSize < pageData.total ? (
+              <Link
+                href={hrefFor(active.id, pageData.page + 1)}
+                className="rounded-lg border border-line px-3 py-2"
+              >
+                Siguiente
+              </Link>
+            ) : null}
+          </div>
+        </nav>
+      ) : null}
     </div>
   );
 }

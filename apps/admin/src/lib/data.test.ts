@@ -1,42 +1,202 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getCase, listCases } from './data';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as Database from '@fondealo/database';
 
+const db = vi.hoisted(() => ({
+  query: vi.fn(),
+  findUnique: vi.fn(),
+  audit: vi.fn(),
+  businessCount: vi.fn(),
+  businessFindMany: vi.fn(),
+}));
+vi.mock('@fondealo/database', async (original) => ({
+  ...(await original<typeof Database>()),
+  prisma: {
+    $queryRaw: db.query,
+    kybSubmission: { findUnique: db.findUnique },
+    staffAuditEvent: { create: db.audit },
+    business: { count: db.businessCount, findMany: db.businessFindMany },
+  },
+}));
+
+const { getCase, listCases, listBusinesses } = await import('./data');
+const now = new Date('2026-11-06T15:00:00Z');
+const staff = {
+  id: 'staff-1',
+  personId: 'person-1',
+  name: 'Revisora',
+  roles: ['Reviewer'] as const,
+  status: 'Active' as const,
+  preview: false,
+};
+
+beforeEach(() => {
+  vi.stubEnv('NODE_ENV', 'development');
+  vi.stubEnv('ADMIN_ENV', 'testnet');
+  vi.stubEnv('ADMIN_PREVIEW_FIXTURES', '0');
+  vi.stubEnv('ADMIN_KYB_DATA_SOURCE', '');
+  vi.stubEnv('ADMIN_AUTH_ENV', 'isolated-neon-qa');
+  vi.stubEnv('VERCEL_ENV', '');
+  db.query.mockReset();
+  db.findUnique.mockReset();
+  db.audit.mockReset();
+  db.businessCount.mockReset();
+  db.businessFindMany.mockReset();
+});
 afterEach(() => vi.unstubAllEnvs());
-const now = new Date('2026-10-22T15:00:00Z');
 
-describe('case data', () => {
-  it('serves nothing when preview mode is off', async () => {
-    vi.stubEnv('NODE_ENV', 'development');
-    vi.stubEnv('ADMIN_PREVIEW_FIXTURES', '0');
-    expect(await listCases(now)).toEqual([]);
-    expect(await getCase('case-kallpa', now)).toBeNull();
+describe('KYB case reader', () => {
+  it('returns no real cases unless database access is explicitly enabled', async () => {
+    expect(await listCases(staff, now)).toMatchObject({ source: 'unavailable', cases: [] });
+    expect(await getCase(staff, 'case-1', now)).toBeNull();
+    expect(db.query).not.toHaveBeenCalled();
   });
 
-  it('serves nothing on a production deployment, even with the old flag', async () => {
-    vi.stubEnv('NODE_ENV', 'production');
-    vi.stubEnv('ADMIN_ENV', 'production');
+  it('never opens the database reader in Vercel Preview or Production', async () => {
+    vi.stubEnv('ADMIN_KYB_DATA_SOURCE', 'database');
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    expect((await listCases(staff, now)).cases).toEqual([]);
+    vi.stubEnv('VERCEL_ENV', 'production');
+    expect((await listCases(staff, now)).cases).toEqual([]);
+    expect(db.query).not.toHaveBeenCalled();
+  });
+
+  it('denies a staff manager without case.read before accessing any data', async () => {
+    await expect(listCases({ ...staff, roles: ['Admin'] }, now)).rejects.toThrow('Forbidden');
+    await expect(getCase({ ...staff, roles: ['Admin'] }, 'case-1', now)).rejects.toThrow(
+      'Forbidden',
+    );
+    await expect(listBusinesses({ ...staff, roles: ['Admin'] })).rejects.toThrow('Forbidden');
+    expect(db.query).not.toHaveBeenCalled();
+  });
+
+  it('lists businesses without tax numbers or contact fields', async () => {
+    vi.stubEnv('ADMIN_KYB_DATA_SOURCE', 'database');
+    db.businessCount.mockResolvedValue(1);
+    db.businessFindMany.mockResolvedValue([
+      {
+        id: 'business-1',
+        legalName: 'Empresa Uno',
+        country: 'PE',
+        createdAt: now,
+        _count: { kybSubmissions: 1 },
+      },
+    ]);
+    const result = await listBusinesses(staff, { query: 'Empresa' });
+    expect(result).toMatchObject({
+      total: 1,
+      businesses: [{ legalName: 'Empresa Uno', submissionCount: 1 }],
+    });
+    expect(db.businessFindMany.mock.calls[0]?.[0]?.select).not.toHaveProperty('taxId');
+  });
+
+  it('serves only labelled example cases in fixture mode', async () => {
     vi.stubEnv('ADMIN_PREVIEW_FIXTURES', '1');
-    expect(await listCases(now)).toEqual([]);
+    const result = await listCases(staff, now, { filter: 'aprobados' });
+    expect(result.cases.length).toBeGreaterThan(0);
+    expect(result.source).toBe('examples');
+    expect(result.cases.every((c) => c.status === 'Approved')).toBe(true);
+    expect(await getCase(staff, 'case-qori', now)).toMatchObject({ status: 'Approved' });
+    expect(db.query).not.toHaveBeenCalled();
   });
 
-  it('lists the oldest case first in preview', async () => {
-    vi.stubEnv('NODE_ENV', 'development');
-    const cases = await listCases(now);
-    expect(cases.length).toBeGreaterThan(4);
-    const times = cases.map((c) => c.submittedAt);
-    expect(times).toEqual([...times].sort());
-    expect(await getCase('case-qori', now)).toMatchObject({ status: 'Approved' });
-    expect(await getCase('nope', now)).toBeNull();
+  it('pages and filters database rows with masked tax IDs', async () => {
+    vi.stubEnv('ADMIN_KYB_DATA_SOURCE', 'database');
+    db.query.mockResolvedValueOnce([{ status: 'Received', count: 26 }]).mockResolvedValueOnce([
+      {
+        id: 'case-1',
+        legalName: 'Empresa Uno',
+        country: 'PE',
+        taxTail: '5678',
+        sector: null,
+        foundedYear: null,
+        submittedAt: now,
+        status: 'Received',
+        assignedTo: null,
+        preparedBy: null,
+        consentVersion: null,
+      },
+    ]);
+    const result = await listCases(staff, now, {
+      filter: 'por-revisar',
+      query: ' Empresa ',
+      page: 2,
+    });
+    expect(result).toMatchObject({
+      source: 'database',
+      page: 2,
+      pageSize: 25,
+      total: 26,
+      query: 'Empresa',
+    });
+    expect(result.cases[0]).toMatchObject({ id: 'case-1', taxId: '••••5678', status: 'Received' });
+    expect(db.query).toHaveBeenCalledTimes(2);
   });
 
-  it('example cases never carry a verified source that no human could have given', async () => {
-    vi.stubEnv('NODE_ENV', 'development');
-    for (const c of await listCases(now)) {
-      for (const e of c.evidence) {
-        if (e.state === 'Verified')
-          expect(['reviewer-attested', 'official-registry', 'third-party']).toContain(e.source);
-        if (e.source === 'declared-only') expect(e.state).toBe('Declared');
-      }
-    }
+  it('does not treat intake Accepted or synthetic checks as independently verified', async () => {
+    vi.stubEnv('ADMIN_KYB_DATA_SOURCE', 'database');
+    db.findUnique.mockResolvedValue({
+      id: 'case-1',
+      businessId: 'business-1',
+      status: 'Accepted',
+      createdAt: now,
+      reviewedAt: now,
+      consentVersion: 'v1',
+      fields: {
+        representativeName: 'Persona de prueba',
+        representativeRelationship: 'Titular',
+        commitmentSalt: 'must-not-leak',
+      },
+      business: {
+        legalName: 'Empresa Uno',
+        country: 'PE',
+        taxId: '20612345678',
+        sector: null,
+        foundedYear: null,
+      },
+      evidenceReferences: [
+        { id: 'e-1', kind: 'tax-id', sourceType: 'self-declared', status: 'Verified' },
+        { id: 'e-2', kind: 'registry', sourceType: 'official-registry', status: 'Verified' },
+      ],
+      providerChecks: [
+        {
+          id: 'p-1',
+          providerId: 'sandbox',
+          checkType: 'Formato',
+          result: 'SyntheticPass',
+          evidenceReferenceId: 'e-1',
+        },
+        {
+          id: 'p-2',
+          providerId: 'unknown',
+          checkType: 'Registry',
+          result: 'Verified',
+          evidenceReferenceId: 'e-2',
+        },
+      ],
+      kybDecisions: [],
+      auditEvents: [],
+    });
+    db.audit.mockResolvedValue({ id: 'audit-1' });
+    const detail = await getCase(staff, 'case-1', now);
+    expect(detail).toMatchObject({ status: 'Received', taxId: '206••••5678' });
+    expect(detail?.evidence[0]).toMatchObject({ source: 'declared-only', state: 'Declared' });
+    expect(detail?.evidence[1]).toMatchObject({ source: 'official-registry', state: 'Declared' });
+    expect(detail?.checks[0]?.result).toBe('Prueba sintética');
+    expect(JSON.stringify(detail)).not.toContain('20612345678');
+    expect(JSON.stringify(detail)).not.toContain('must-not-leak');
+    expect(db.audit).toHaveBeenCalledWith({
+      data: {
+        actorStaffId: 'staff-1',
+        action: 'case.detail.read',
+        metadata: { submissionId: 'case-1', businessId: 'business-1' },
+      },
+    });
+  });
+
+  it('fails closed when the sensitive-read audit cannot be written', async () => {
+    vi.stubEnv('ADMIN_KYB_DATA_SOURCE', 'database');
+    db.findUnique.mockResolvedValue({ id: 'case-1', businessId: 'business-1' });
+    db.audit.mockRejectedValue(new Error('audit unavailable'));
+    await expect(getCase(staff, 'case-1', now)).rejects.toThrow('audit unavailable');
   });
 });
