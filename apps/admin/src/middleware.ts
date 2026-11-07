@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { STAFF_COOKIE_NAMES } from '@/lib/auth/session-cookie';
 import { buildCsp, securityHeaders } from '@/lib/csp';
+import { isCrossOriginMutation } from '@/lib/csrf';
 
 /**
  * Two jobs: put the security headers (with a fresh CSP nonce) on every
@@ -20,7 +21,18 @@ export function middleware(request: NextRequest) {
     pathname === '/api/admin-activation' ||
     pathname.startsWith('/api/internal/');
   let response: NextResponse;
-  if (!open && !STAFF_COOKIE_NAMES.some((name) => request.cookies.has(name))) {
+  if (
+    isCrossOriginMutation({
+      method: request.method,
+      pathname,
+      origin: request.headers.get('origin'),
+      host: request.headers.get('host'),
+      forwardedHost: request.headers.get('x-forwarded-host'),
+    })
+  ) {
+    // Explicit 403 instead of the 500 Next raises for a foreign-origin Server Action.
+    response = new NextResponse('Forbidden', { status: 403 });
+  } else if (!open && !STAFF_COOKIE_NAMES.some((name) => request.cookies.has(name))) {
     if (pathname.startsWith('/api/')) {
       response = NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     } else {

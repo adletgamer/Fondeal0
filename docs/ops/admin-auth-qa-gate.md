@@ -28,7 +28,7 @@ La selección de `X-Forwarded-For` en Vercel depende de que su borde sobrescriba
 | Cambio de acceso, revocación de sesiones y evento atómico | PASS | `staff-actions.test.ts` validó la transacción; en navegador se suspendió una cuenta sintética y se verificaron el estado persistido y `staff.access.changed` en `/audit`. |
 | Maker-checker con dos Owner de una persona | PASS | Test de migraciones de Database rechaza la segunda cuenta como aprobador independiente. |
 | Fuerza bruta | PASS local, pendiente en despliegue | `qa-auth.ts` activó el límite de login. Better Auth no recibió IP en localhost y usó un bucket compartido. En Vercel se configura la cabecera `X-Forwarded-For` que la plataforma reemplaza; falta prueba allí. |
-| CSRF | PASS local | Login con `Origin` ajeno devolvió 403; `/api/admin-activation` exige origen exacto. Una Server Action de personal con sesión válida y `Origin` ajeno fue abortada por Next antes de modificar datos; respondió 500, por lo que aún conviene normalizar esa respuesta. |
+| CSRF | PASS local | Login con `Origin` ajeno devolvió 403; `/api/admin-activation` exige origen exacto. Una Server Action de personal con sesión válida y `Origin` ajeno fue abortada por Next antes de modificar datos; respondió 500. `src/lib/csrf.ts` (middleware) ahora responde 403 explícito a toda mutación de página con `Origin` ajeno, nulo o malformado, antes de que Next la procese; falta confirmarlo en el despliegue. |
 | Auditoría de reset, MFA y logout | PASS | `qa-auth-audit.ts` produjo y comprobó `auth.mfa.enrollment.started`, `auth.mfa.totp.verified`, `auth.logout.completed`, `auth.password.reset.requested` y `auth.password.reset.completed` con identidad sintética. No se guardan códigos ni tokens. |
 | Límites distribuidos para activación y Server Actions | PASS local, pendiente en despliegue | `security-rate-limit.ts` usa un contador atómico en `AdminAuthRateLimit`; cinco solicitudes concurrentes permitieron exactamente dos. Seis POST HTTP de activación inválida devolvieron `400,400,400,400,400,429`. Las acciones de personal tienen límite por actor. La activación usa IP seudonimizada cuando Vercel reemplaza `X-Forwarded-For`, con límite global adicional. |
 | Entrega real de invitaciones y recuperación | BLOCKED | No hay `ADMIN_RESEND_API_KEY` ni remitente validado en esta rama; se usó correo interceptado. |
@@ -45,7 +45,7 @@ La selección de `X-Forwarded-For` en Vercel depende de que su borde sobrescriba
 - `node --env-file=.env --import tsx scripts/qa-security-controls.ts`: PASS; concurrencia y reinicio de ventana en Neon QA.
 - `Invoke-WebRequest` a `/api/admin-activation` en localhost: PASS; el sexto intento de un minuto devolvió 429.
 - `pnpm exec prisma migrate status --schema prisma/schema.prisma`: PASS en la rama QA, 13 migraciones.
-- `pnpm --filter @fondealo/admin test`: 156 PASS, 1 prueba live omitida.
+- `pnpm --filter @fondealo/admin test`: 161 PASS, 1 prueba live omitida (30 archivos; CI de `main` en `a41b71c`). La cifra anterior de 156 era previa a las últimas pruebas del lector KYB. El hardening posterior añade 8 pruebas en `csrf.test.ts`.
 - `pnpm --filter @fondealo/database test`: 21 PASS.
 - `pnpm --filter @fondealo/admin typecheck`, ESLint y Prettier: PASS.
 - `pnpm --filter @fondealo/admin build`: PASS. `outputFileTracingRoot` se fijó al worktree para evitar que Next tomara un lockfile externo como raíz. La descarga de fuentes exigió red durante el build.
@@ -53,4 +53,13 @@ La selección de `X-Forwarded-For` en Vercel depende de que su borde sobrescriba
 
 ## Dictamen y siguientes acciones
 
-**PASS para QA local con datos sintéticos; BLOCKED para datos empresariales reales y despliegue operativo.** Se cerraron las brechas observadas de auditoría y límites distribuidos en la rama QA. Falta configurar y probar entrega real de correo, comprobar la IP confiable y los límites en el despliegue, normalizar el 500 de rechazo CSRF de Server Actions y completar recuperación manual de MFA con custodio independiente. No se crearon las cuentas Owner reales. Mantener `CAPABILITIES.persistsDecisions=false`; los expedientes mostrados siguen siendo ejemplos. La primera cuenta visual sintética fue suspendida y sus sesiones revocadas. Una segunda cuenta visual sintética permanece activa mientras el usuario prueba la interfaz local; debe suspenderse al concluir esa revisión.
+**PASS para QA local con datos sintéticos; BLOCKED para datos empresariales reales y despliegue operativo.** Se cerraron las brechas observadas de auditoría y límites distribuidos en la rama QA. Falta configurar y probar entrega real de correo, comprobar la IP confiable y los límites en el despliegue, confirmar en el despliegue el 403 de rechazo CSRF (ya normalizado en código) y completar recuperación manual de MFA con custodio independiente. No se crearon las cuentas Owner reales. Mantener `CAPABILITIES.persistsDecisions=false`; los expedientes mostrados siguen siendo ejemplos. La primera cuenta visual sintética fue suspendida y sus sesiones revocadas. Una segunda cuenta visual sintética permanece activa mientras el usuario prueba la interfaz local; debe suspenderse al concluir esa revisión.
+
+## Verificación de IP confiable en Vercel (pendiente de ejecutar)
+
+El código usa `X-Forwarded-For` sólo si `VERCEL === '1'` (`server.ts`, `activation-rate-key.ts`) y exige que el valor sea una única IP válida; cualquier otra cosa cae en un bucket compartido (falla cerrado). Antes de habilitar datos reales, en el despliegue Preview con la configuración de auth completa:
+
+1. Enviar seis intentos de login inválidos con una cabecera `X-Forwarded-For` falsificada distinta en cada uno; el sexto debe recibir 429 (el borde de Vercel reemplaza el valor, así que la cabecera falsa no debe reiniciar el contador).
+2. Repetir desde otra red; el contador debe ser independiente.
+3. Confirmar que una mutación de página con `Origin` ajeno responde 403 (no 500).
+4. Registrar fecha, despliegue y resultado en este documento.
