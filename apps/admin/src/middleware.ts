@@ -32,7 +32,7 @@ export function middleware(request: NextRequest) {
   ) {
     // Explicit 403 instead of the 500 Next raises for a foreign-origin Server Action.
     response = new NextResponse('Forbidden', { status: 403 });
-  } else if (!open &&!STAFF_COOKIE_NAMES.some((name) => request.cookies.has(name))) {
+  } else if (!open && !STAFF_COOKIE_NAMES.some((name) => request.cookies.has(name))) {
     if (pathname.startsWith('/api/')) {
       response = NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     } else {
