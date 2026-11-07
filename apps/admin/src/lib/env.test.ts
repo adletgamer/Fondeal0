@@ -4,7 +4,13 @@ import { adminEnv, separationMode } from './env';
 afterEach(() => vi.unstubAllEnvs());
 
 const env = (vars: Record<string, string>) => {
-  for (const k of ['NODE_ENV', 'ADMIN_ENV', 'VERCEL_ENV', 'ADMIN_SEPARATION_OF_DUTIES']) {
+  for (const k of [
+    'NODE_ENV',
+    'ADMIN_ENV',
+    'VERCEL_ENV',
+    'ADMIN_SEPARATION_OF_DUTIES',
+    'ADMIN_AUTH_ENV',
+  ]) {
     vi.stubEnv(k, vars[k] ?? '');
   }
 };
@@ -39,10 +45,16 @@ describe('separationMode', () => {
     expect(separationMode()).toBe('enforced');
   });
 
-  it('defaults to solo on Testnet and can be enforced there', () => {
+  it('defaults to enforced on Testnet; solo requires an explicit isolated local setting', () => {
     env({ NODE_ENV: 'development' });
-    expect(separationMode()).toBe('solo');
-    env({ NODE_ENV: 'development', ADMIN_SEPARATION_OF_DUTIES: 'enforced' });
     expect(separationMode()).toBe('enforced');
+    env({ NODE_ENV: 'development', ADMIN_SEPARATION_OF_DUTIES: 'solo' });
+    expect(separationMode()).toBe('enforced');
+    env({
+      NODE_ENV: 'development',
+      ADMIN_SEPARATION_OF_DUTIES: 'solo',
+      ADMIN_AUTH_ENV: 'isolated-development',
+    });
+    expect(separationMode()).toBe('solo');
   });
 });

@@ -17,7 +17,8 @@ const cases = fixtureCases(now);
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const staff = {
   id: 'p',
-  name: 'Vista previa',
+  personId: 'human-p',
+  name: 'Revisor de prueba',
   roles: ['Approver'] as const,
   status: 'Active' as const,
   preview: true,
@@ -46,7 +47,7 @@ describe('review queue', () => {
 
   it('states that approving is not a financing decision', () => {
     const html = renderToStaticMarkup(createElement(CaseQueue, { cases, filter: 'todos', now }));
-    expect(text(html)).toContain('no aprueba financiamiento');
+    expect(text(html)).toContain('no autoriza financiamiento');
   });
 });
 

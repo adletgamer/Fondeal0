@@ -1,46 +1,57 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getStaffSession, previewEnabled } from './staff';
+import { authenticatedAdmin } from './session';
+import { getStaffSession, previewEnabled, requireStaff } from './staff';
 
-afterEach(() => vi.unstubAllEnvs());
+vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
+vi.mock('next/navigation', () => ({
+  redirect: () => {
+    throw new Error('REDIRECT');
+  },
+  notFound: () => {
+    throw new Error('NOT_FOUND');
+  },
+}));
+vi.mock('./server', () => ({ adminAuthConfigured: () => true }));
+vi.mock('./session', () => ({ authenticatedAdmin: vi.fn() }));
 
-const env = (vars: Record<string, string>) => {
-  for (const k of ['NODE_ENV', 'ADMIN_ENV', 'ADMIN_PREVIEW_FIXTURES', 'VERCEL_ENV']) {
-    vi.stubEnv(k, vars[k] ?? '');
-  }
-};
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.resetAllMocks();
+});
 
-describe('staff session', () => {
-  it('opens the preview in development without any setup', async () => {
-    env({ NODE_ENV: 'development' });
+const active = (roles: string[]) => ({
+  staff: {
+    id: 'staff-1',
+    personId: 'human-1',
+    email: 'owner@example.invalid',
+    roles,
+    status: 'Active',
+    authUser: { name: 'Owner' },
+  },
+  session: { id: 'session-1' },
+});
+
+describe('staff access', () => {
+  it('never creates a fixture identity from Preview or Testnet', async () => {
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.mocked(authenticatedAdmin).mockResolvedValue(null);
     expect(previewEnabled()).toBe(true);
-    expect(await getStaffSession()).toMatchObject({
+    expect(await getStaffSession()).toBeNull();
+    await expect(requireStaff()).rejects.toThrow('REDIRECT');
+  });
+
+  it('uses the verified database identity and current roles', async () => {
+    vi.mocked(authenticatedAdmin).mockResolvedValue(active(['Owner']) as never);
+    expect(await requireStaff('case.read')).toMatchObject({
+      id: 'staff-1',
+      personId: 'human-1',
+      roles: ['Owner'],
       preview: true,
-      roles: ['Approver'],
-      status: 'Active',
     });
   });
 
-  it('opens the preview on Vercel preview deployments', async () => {
-    env({ NODE_ENV: 'production', VERCEL_ENV: 'preview' });
-    expect(previewEnabled()).toBe(true);
-  });
-
-  it('opens the preview where the environment is explicitly Testnet', async () => {
-    env({ NODE_ENV: 'production', ADMIN_ENV: 'testnet' });
-    expect(previewEnabled()).toBe(true);
-  });
-
-  it('stays closed in production, and the old flag does not override that', async () => {
-    env({ NODE_ENV: 'production', VERCEL_ENV: 'production', ADMIN_PREVIEW_FIXTURES: '1' });
-    expect(previewEnabled()).toBe(false);
-    expect(await getStaffSession()).toBeNull();
-    env({ NODE_ENV: 'production', ADMIN_ENV: 'production', ADMIN_PREVIEW_FIXTURES: '1' });
-    expect(await getStaffSession()).toBeNull();
-  });
-
-  it('can be switched off anywhere with ADMIN_PREVIEW_FIXTURES=0', async () => {
-    env({ NODE_ENV: 'development', ADMIN_PREVIEW_FIXTURES: '0' });
-    expect(previewEnabled()).toBe(false);
-    expect(await getStaffSession()).toBeNull();
+  it('denies a valid Reviewer session access to staff management', async () => {
+    vi.mocked(authenticatedAdmin).mockResolvedValue(active(['Reviewer']) as never);
+    await expect(requireStaff('staff.manage')).rejects.toThrow('NOT_FOUND');
   });
 });

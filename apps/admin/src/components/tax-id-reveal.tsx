@@ -11,10 +11,12 @@ export function TaxIdReveal({
   label,
   value,
   audited,
+  revealable = true,
 }: {
   label: string;
   value: string;
   audited: boolean;
+  revealable?: boolean;
 }) {
   const [shown, setShown] = useState(false);
   return (
@@ -22,13 +24,15 @@ export function TaxIdReveal({
       <span>
         {label} {shown ? value : maskTaxId(value)}
       </span>
-      <button
-        type="button"
-        onClick={() => setShown((s) => !s)}
-        className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium underline underline-offset-4"
-      >
-        {shown ? 'Ocultar' : 'Mostrar completo'}
-      </button>
+      {revealable ? (
+        <button
+          type="button"
+          onClick={() => setShown((s) => !s)}
+          className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium underline underline-offset-4"
+        >
+          {shown ? 'Ocultar' : 'Mostrar completo'}
+        </button>
+      ) : null}
       {shown ? (
         <span role="status" className="text-[13px] text-ink-muted">
           {audited ? 'Este acceso queda registrado.' : 'Vista previa: este acceso no se registra.'}
