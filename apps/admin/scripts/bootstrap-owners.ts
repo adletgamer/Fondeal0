@@ -15,3 +15,9 @@ else await reissuePendingOwnerInvites(emails);
 
 // Never print addresses or activation links to the terminal.
 process.stdout.write('Owner invitations submitted to the configured mail service.\n');
+if (process.env.ADMIN_AUTH_ENV === 'owner-ceremony') {
+  // Non-secret evidence for the operator's record; the audit trail holds the same pins.
+  process.stdout.write(
+    `Ceremony target: branch ${process.env.ADMIN_CEREMONY_NEON_BRANCH_ID}, origin ${new URL(process.env.ADMIN_AUTH_URL!).hostname}.\n`,
+  );
+}

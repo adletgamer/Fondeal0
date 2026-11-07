@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { prisma } from '@fondealo/database';
 import { hashPassword } from './password';
 import { sendAdminMail } from './mail';
+import { ownerCeremonyTarget, type OwnerCeremonyTarget } from './owner-ceremony';
 
 const INVITE_MS = 60 * 60 * 1000;
 
@@ -67,12 +68,35 @@ export function assertIsolatedDevelopment(): void {
   }
 }
 
+/**
+ * Owner bootstrap and reissue run either in isolated development or in the
+ * explicit, fully pinned hosted ceremony. The target is re-validated here, so a
+ * caller cannot reach the hosted database by skipping the guard.
+ */
+function ownerOperationTarget(): OwnerCeremonyTarget | null {
+  if (process.env.ADMIN_AUTH_ENV === 'owner-ceremony') return ownerCeremonyTarget();
+  assertIsolatedDevelopment();
+  return null;
+}
+
+function ceremonyMetadata(target: OwnerCeremonyTarget | null) {
+  return target
+    ? {
+        mode: 'owner-ceremony',
+        projectId: target.projectId,
+        branchId: target.branchId,
+        host: target.host,
+        originHost: target.originHost,
+      }
+    : {};
+}
+
 /** Concurrent attempts race on AdminBootstrap.id=1; only one can create Owners. */
 export async function bootstrapOwners(
   emails: [string, string],
   deliver: typeof sendAdminMail = sendAdminMail,
 ): Promise<void> {
-  assertIsolatedDevelopment();
+  const target = ownerOperationTarget();
   const invitations = emails.map(() => newInvitation());
   await prisma.$transaction(async (tx) => {
     if (await tx.adminBootstrap.findUnique({ where: { id: 1 } })) {
@@ -107,7 +131,9 @@ export async function bootstrapOwners(
         },
       });
     }
-    await tx.adminAuthAudit.create({ data: { action: 'owner.bootstrap' } });
+    await tx.adminAuthAudit.create({
+      data: { action: 'owner.bootstrap', metadata: ceremonyMetadata(target) },
+    });
   });
 
   const baseURL = process.env.ADMIN_AUTH_URL!;
@@ -125,7 +151,7 @@ export async function reissuePendingOwnerInvites(
   emails: [string, string],
   deliver: typeof sendAdminMail = sendAdminMail,
 ): Promise<void> {
-  assertIsolatedDevelopment();
+  const target = ownerOperationTarget();
   const owners = await prisma.staffMember.findMany({
     where: { roles: { has: 'Owner' } },
     include: { authUser: true },
@@ -150,7 +176,11 @@ export async function reissuePendingOwnerInvites(
     url.searchParams.set('token', invitation.token);
     await deliver(owner.email, 'Activar acceso Owner de Fondealo Admin', url.toString());
     await prisma.adminAuthAudit.create({
-      data: { authUserId: owner.authUserId, action: 'owner.invitation.reissued' },
+      data: {
+        authUserId: owner.authUserId,
+        action: 'owner.invitation.reissued',
+        metadata: ceremonyMetadata(target),
+      },
     });
   }
 }
