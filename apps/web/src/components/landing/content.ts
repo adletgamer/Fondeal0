@@ -17,14 +17,13 @@
 export type Locale = 'es' | 'en';
 export type LayerId = 'identity' | 'activity' | 'evidence' | 'finance';
 export type SignalState = 'verified' | 'declared' | 'pending';
+export type WhyArtId = 'record' | 'states' | 'round' | 'access';
+export type TrustId = 'permission' | 'revocable' | 'offchain' | 'states';
 
 export interface PreviewRow {
   layer: LayerId;
   name: string;
-  /** State shown when the entrance finishes. */
   state: SignalState;
-  /** State shown first, which then resolves to `state` (entrance only). */
-  from?: SignalState;
 }
 
 export interface JourneyPath {
@@ -58,11 +57,27 @@ export interface LandingContent {
   layerNames: Record<LayerId, string>;
   states: Record<SignalState, { label: string; text: string }>;
   hero: {
+    eyebrow: string;
     lines: [string, string];
     lead: string;
     cta: string;
     secondary: string;
     note: string;
+    globe: string;
+    globeMarker: string;
+    globeNote: string;
+  };
+  why: {
+    heading: string;
+    lead: string;
+    items: { id: WhyArtId; title: string; text: string }[];
+  };
+  platform: {
+    heading: string;
+    lead: string;
+    statesTitle: string;
+    tabsAria: string;
+    layers: { id: LayerId; text: string; examples: string }[];
     preview: {
       aria: string;
       caption: string;
@@ -73,16 +88,10 @@ export interface LandingContent {
       footer: string;
     };
   };
-  platform: {
-    heading: string;
-    lead: string;
-    statesTitle: string;
-    layers: { id: LayerId; text: string; examples: string }[];
-  };
   journeys: {
     heading: string;
     lead: string;
-    shared: string;
+    switchAria: string;
     paths: [JourneyPath, JourneyPath];
   };
   steps: {
@@ -100,7 +109,7 @@ export interface LandingContent {
     sees: string;
     hidden: string;
     recipients: { kind: string; layers: LayerId[] }[];
-    principles: { title: string; text: string }[];
+    principles: { id: TrustId; title: string; text: string }[];
     stellar: string;
   };
   capital: {
@@ -166,41 +175,76 @@ const es: LandingContent = {
     },
   },
   hero: {
+    eyebrow: 'Para startups y empresas de Latinoamérica',
     lines: ['Tu empresa tiene potencial.', 'Hazlo visible.'],
-    lead: 'Fondealo reúne la identidad, la actividad y la evidencia de tu empresa en un Business Passport: un registro claro que genera confianza y te prepara para buscar financiamiento, una ronda de inversión o, cuando corresponda, la tokenización de capital.',
+    lead: 'Fondealo reúne la identidad, la tracción y la evidencia de tu startup en un Business Passport: un registro claro que genera confianza y te prepara para tu próxima ronda, para buscar financiamiento o, cuando corresponda, para la tokenización de capital.',
     cta: 'Solicitar acceso anticipado',
     secondary: 'Descubre Fondealo',
     note: 'Unirte es gratis y no es una solicitud de financiamiento.',
+    globe:
+      'Globo terráqueo de puntos con Latinoamérica resaltada y Perú marcado. Puedes arrastrarlo para girarlo.',
+    globeMarker: 'Perú',
+    globeNote: 'Empezamos en Perú.',
+  },
+  why: {
+    heading: '¿Por qué Fondealo?',
+    lead: 'Lo que un fondo, una aceleradora o un financiador quiere ver de tu startup, ordenado y con respaldo.',
+    items: [
+      {
+        id: 'record',
+        title: 'Un solo registro',
+        text: 'La identidad, la tracción y la evidencia de tu startup en un Business Passport, en lugar de archivos sueltos.',
+      },
+      {
+        id: 'states',
+        title: 'Cada dato con su estado',
+        text: 'Declarado, pendiente o verificado. Quien lo lee sabe qué está respaldado y de dónde viene.',
+      },
+      {
+        id: 'round',
+        title: 'Preparado para tu ronda',
+        text: 'Ordena lo que suelen pedir fondos y aceleradoras antes de salir a buscar capital.',
+      },
+      {
+        id: 'access',
+        title: 'Tú decides quién lo ve',
+        text: 'Lo compartirás por partes y con tu permiso, y podrás retirar el acceso cuando quieras.',
+      },
+    ],
+  },
+  platform: {
+    heading: 'Un registro de tu empresa que se lee de un vistazo.',
+    lead: 'El Business Passport ordena lo que tu empresa es y lo que ha hecho en cuatro partes. Elige una para ver qué datos reúne.',
+    statesTitle: 'Tres estados, sin zonas grises',
+    tabsAria: 'Partes del Business Passport',
     preview: {
-      aria: 'Vista ilustrativa del Business Passport de una empresa: cinco datos agrupados en identidad, actividad, evidencia y reputación financiera, cada uno con su estado (verificado, declarado o pendiente).',
+      aria: 'Vista ilustrativa del Business Passport de una empresa: ocho datos agrupados en identidad, actividad, evidencia y reputación financiera, cada uno con su estado (verificado, declarado o pendiente).',
       caption: 'Vista ilustrativa del producto',
       title: 'Business Passport',
       company: 'Tu empresa S.A.C.',
       companyId: 'RUC 20•• ••• •••',
       rows: [
-        { layer: 'identity', name: 'Razón social y RUC', state: 'verified', from: 'pending' },
-        { layer: 'identity', name: 'Representante legal', state: 'declared' },
-        { layer: 'activity', name: 'Ventas de los últimos 12 meses', state: 'declared' },
-        { layer: 'evidence', name: 'Facturas emitidas', state: 'verified', from: 'declared' },
+        { layer: 'identity', name: 'Razón social y RUC', state: 'verified' },
+        { layer: 'identity', name: 'Equipo fundador', state: 'declared' },
+        { layer: 'activity', name: 'Ingresos mensuales recurrentes', state: 'declared' },
+        { layer: 'activity', name: 'Clientes activos', state: 'pending' },
+        { layer: 'evidence', name: 'Facturas emitidas', state: 'verified' },
+        { layer: 'evidence', name: 'Contratos con clientes', state: 'pending' },
         { layer: 'finance', name: 'Pagos a proveedores', state: 'pending' },
+        { layer: 'finance', name: 'Situación tributaria', state: 'declared' },
       ],
       footer: 'Cada dato muestra su estado y su fuente.',
     },
-  },
-  platform: {
-    heading: 'Un registro de tu empresa que se puede leer de un vistazo.',
-    lead: 'El Business Passport ordena lo que tu empresa es y lo que ha hecho en cuatro partes. Quien lo lea sabrá qué está respaldado y qué no.',
-    statesTitle: 'Tres estados, sin zonas grises',
     layers: [
       {
         id: 'identity',
         text: 'Quién es tu empresa.',
-        examples: 'Razón social, RUC, representantes y estructura.',
+        examples: 'Razón social, RUC, equipo fundador y estructura.',
       },
       {
         id: 'activity',
         text: 'Qué hace y cómo avanza.',
-        examples: 'Ventas, clientes, equipo y métricas del negocio.',
+        examples: 'Ingresos, clientes, equipo y métricas del negocio.',
       },
       {
         id: 'evidence',
@@ -216,8 +260,8 @@ const es: LandingContent = {
   },
   journeys: {
     heading: 'Un mismo pasaporte, dos caminos.',
-    lead: 'Startups y empresas usan el mismo Business Passport. Cambia lo que cada una necesita demostrar.',
-    shared: 'Business Passport',
+    lead: 'Fondealo empieza por las startups. Las empresas y MYPE usan el mismo Business Passport; cambia lo que cada una necesita demostrar.',
+    switchAria: 'Elige tu tipo de empresa',
     paths: [
       {
         id: 'startups',
@@ -288,16 +332,24 @@ const es: LandingContent = {
     ],
     principles: [
       {
+        id: 'permission',
         title: 'Acceso con permiso',
         text: 'Nada se comparte sin que tú lo autorices, parte por parte.',
       },
       {
+        id: 'revocable',
         title: 'Revocable',
         text: 'Podrás retirar el acceso de cualquier destinatario cuando quieras.',
       },
       {
+        id: 'offchain',
         title: 'Datos fuera de blockchain',
         text: 'Tus datos personales y tributarios se guardan fuera de blockchain.',
+      },
+      {
+        id: 'states',
+        title: 'Nada verificado sin fuente',
+        text: 'Un dato solo figura como verificado si se contrastó con una fuente, y el pasaporte dice cuál.',
       },
     ],
     stellar: 'Construido sobre Stellar · piloto',
@@ -447,41 +499,76 @@ const en: LandingContent = {
     },
   },
   hero: {
+    eyebrow: 'For startups and companies in Latin America',
     lines: ['Your company has potential.', 'Make it visible.'],
-    lead: 'Fondealo brings your company’s identity, activity and evidence together in a Business Passport: a clear record that builds trust and gets you ready to seek financing, an investment round or, where it applies, capital tokenization.',
+    lead: 'Fondealo brings your startup’s identity, traction and evidence together in a Business Passport: a clear record that builds trust and gets you ready for your next round, for financing or, where it applies, for capital tokenization.',
     cta: 'Request early access',
     secondary: 'Discover Fondealo',
     note: 'Joining is free and is not a financing application.',
+    globe:
+      'Dotted globe with Latin America highlighted and Peru marked. You can drag it to turn it.',
+    globeMarker: 'Peru',
+    globeNote: 'We are starting in Peru.',
+  },
+  why: {
+    heading: 'Why Fondealo?',
+    lead: 'What a fund, an accelerator or a lender wants to see from your startup, organised and backed up.',
+    items: [
+      {
+        id: 'record',
+        title: 'One record',
+        text: 'Your startup’s identity, traction and evidence in one Business Passport, instead of scattered files.',
+      },
+      {
+        id: 'states',
+        title: 'Every data point has a state',
+        text: 'Declared, pending or verified. Whoever reads it knows what is backed up and where it comes from.',
+      },
+      {
+        id: 'round',
+        title: 'Ready for your round',
+        text: 'Organise what funds and accelerators usually ask for before you go out to raise capital.',
+      },
+      {
+        id: 'access',
+        title: 'You decide who sees it',
+        text: 'You will share it in parts and with your permission, and you will be able to withdraw access at any time.',
+      },
+    ],
+  },
+  platform: {
+    heading: 'A record of your company you can read at a glance.',
+    lead: 'The Business Passport organises what your company is and what it has done into four parts. Pick one to see the data it holds.',
+    statesTitle: 'Three states, no grey areas',
+    tabsAria: 'Parts of the Business Passport',
     preview: {
-      aria: 'Illustrative view of a company’s Business Passport: five data points grouped into identity, activity, evidence and financial reputation, each with its state (verified, declared or pending).',
+      aria: 'Illustrative view of a company’s Business Passport: eight data points grouped into identity, activity, evidence and financial reputation, each with its state (verified, declared or pending).',
       caption: 'Illustrative product view',
       title: 'Business Passport',
       company: 'Your Company Ltd.',
       companyId: 'Tax ID 20•• ••• •••',
       rows: [
-        { layer: 'identity', name: 'Legal name and tax ID', state: 'verified', from: 'pending' },
-        { layer: 'identity', name: 'Legal representative', state: 'declared' },
-        { layer: 'activity', name: 'Sales, last 12 months', state: 'declared' },
-        { layer: 'evidence', name: 'Invoices issued', state: 'verified', from: 'declared' },
+        { layer: 'identity', name: 'Legal name and tax ID', state: 'verified' },
+        { layer: 'identity', name: 'Founding team', state: 'declared' },
+        { layer: 'activity', name: 'Monthly recurring revenue', state: 'declared' },
+        { layer: 'activity', name: 'Active customers', state: 'pending' },
+        { layer: 'evidence', name: 'Invoices issued', state: 'verified' },
+        { layer: 'evidence', name: 'Customer contracts', state: 'pending' },
         { layer: 'finance', name: 'Supplier payments', state: 'pending' },
+        { layer: 'finance', name: 'Tax standing', state: 'declared' },
       ],
       footer: 'Every data point shows its state and its source.',
     },
-  },
-  platform: {
-    heading: 'A record of your company that reads at a glance.',
-    lead: 'The Business Passport organises what your company is and what it has done into four parts. Whoever reads it will know what is backed up and what is not.',
-    statesTitle: 'Three states, no grey areas',
     layers: [
       {
         id: 'identity',
         text: 'Who your company is.',
-        examples: 'Legal name, tax ID, representatives and structure.',
+        examples: 'Legal name, tax ID, founding team and structure.',
       },
       {
         id: 'activity',
-        text: 'What it does and how it is going.',
-        examples: 'Sales, customers, team and business metrics.',
+        text: 'What it does and how it is growing.',
+        examples: 'Revenue, customers, team and business metrics.',
       },
       {
         id: 'evidence',
@@ -497,8 +584,8 @@ const en: LandingContent = {
   },
   journeys: {
     heading: 'One passport, two paths.',
-    lead: 'Startups and businesses use the same Business Passport. What changes is what each needs to show.',
-    shared: 'Business Passport',
+    lead: 'Fondealo starts with startups. Businesses and SMEs use the same Business Passport; what changes is what each needs to show.',
+    switchAria: 'Choose your type of company',
     paths: [
       {
         id: 'startups',
@@ -569,16 +656,24 @@ const en: LandingContent = {
     ],
     principles: [
       {
+        id: 'permission',
         title: 'Permissioned access',
         text: 'Nothing is shared unless you authorise it, part by part.',
       },
       {
+        id: 'revocable',
         title: 'Revocable',
         text: 'You will be able to withdraw any recipient’s access whenever you want.',
       },
       {
+        id: 'offchain',
         title: 'Data off the blockchain',
         text: 'Your personal and tax data is stored off the blockchain.',
+      },
+      {
+        id: 'states',
+        title: 'Nothing verified without a source',
+        text: 'A data point only shows as verified if it was checked against a source, and the passport names it.',
       },
     ],
     stellar: 'Built on Stellar · pilot',

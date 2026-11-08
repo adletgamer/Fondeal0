@@ -1,4 +1,4 @@
-import type { LayerId, SignalState } from './content';
+import type { LayerId, SignalState, TrustId } from './content';
 
 type IconProps = { className?: string; size?: number };
 
@@ -156,6 +156,48 @@ export function PlusIcon({ className, size = 18 }: IconProps) {
       className={className}
     >
       <path d="M8 3v10M3 8h10" {...stroke} strokeWidth={1.8} />
+    </svg>
+  );
+}
+
+/** Trust principles, same 24 grid and stroke as the layer icons. */
+export function TrustIcon({ id, className, size = 24 }: IconProps & { id: TrustId }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="none"
+      className={className}
+    >
+      {id === 'permission' ? (
+        <>
+          <circle cx="8.5" cy="12" r="4" {...stroke} />
+          <path d="M12.5 12h8M17.5 12v3M20.5 12v2" {...stroke} />
+        </>
+      ) : id === 'revocable' ? (
+        <>
+          <path d="M5 9h10a4.5 4.5 0 0 1 0 9H9" {...stroke} />
+          <path d="m8.5 5.5-3.5 3.5 3.5 3.5" {...stroke} />
+        </>
+      ) : id === 'offchain' ? (
+        <>
+          <ellipse cx="12" cy="6.5" rx="7" ry="2.5" {...stroke} />
+          <path
+            d="M5 6.5v11c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-11M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"
+            {...stroke}
+          />
+        </>
+      ) : (
+        <>
+          <path
+            d="M12 3.5 14.2 5l2.7-.2.9 2.5 2.2 1.6-.8 2.6.8 2.6-2.2 1.6-.9 2.5-2.7-.2L12 20.5 9.8 19l-2.7.2-.9-2.5L4 15.1l.8-2.6L4 9.9l2.2-1.6.9-2.5 2.7.2L12 3.5Z"
+            {...stroke}
+          />
+          <path d="m8.8 12.2 2.2 2.2 4.2-4.6" {...stroke} />
+        </>
+      )}
     </svg>
   );
 }

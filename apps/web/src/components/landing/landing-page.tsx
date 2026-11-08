@@ -15,6 +15,7 @@ import {
   Platform,
   Steps,
   Trust,
+  Why,
 } from './sections';
 
 const SITE = 'https://www.fondealo.xyz';
@@ -112,6 +113,7 @@ export function LandingPage({ locale }: { locale: Locale }) {
       <LandingHeader locale={locale} />
       <main id="main" tabIndex={-1} className="focus:outline-none">
         <Hero locale={locale} />
+        <Why locale={locale} />
         <Platform locale={locale} />
         <Journeys locale={locale} />
         <Steps locale={locale} />

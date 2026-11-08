@@ -91,6 +91,15 @@ describe.each([
     expect(page.html).not.toContain('aria-pressed=');
   });
 
+  it('shows the globe, the four "why" cards and the interactive views', () => {
+    expect(page.html).toMatch(/role="img" aria-label="[^"]*(Latinoamérica|Latin America)/);
+    expect(page.html).toContain('id="por-que"');
+    expect(page.html.match(/class="why-card/g)).toHaveLength(4);
+    // Passport layers and audience switch are tabs; startups come first.
+    expect(page.html.match(/role="tab"/g)?.length).toBe(6);
+    expect(page.html).toMatch(/aria-selected="true"[^>]*>Startups</);
+  });
+
   it('asks the eight FAQ questions as native disclosures', () => {
     expect(page.html.match(/<details/g)).toHaveLength(8);
     expect(page.html.match(/<summary/g)).toHaveLength(8);

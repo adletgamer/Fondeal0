@@ -1,14 +1,19 @@
 import type { CSSProperties } from 'react';
 import Link from 'next/link';
-import { buttonVariants, cn } from '@fondealo/ui';
-import { FondealoLogo, FondealoMark } from '@/components/brand/mark';
-import { content, type LandingContent, type LayerId, type Locale } from './content';
+import { cn } from '@fondealo/ui';
+import { FondealoLogo } from '@/components/brand/mark';
+import { AudienceSwitch } from './audience-switch';
+import { content, type LayerId, type Locale } from './content';
+import { DotGlobe } from './dot-globe';
 import { ArrowIcon, CheckIcon, CrossIcon, LayerIcon, LockIcon, PlusIcon } from './icons';
 import { MobileNav } from './mobile-nav';
-import { PassportPreview } from './passport-preview';
+import { NavShell } from './nav-shell';
+import { PassportExplorer } from './passport-explorer';
 import { StatusChip } from './status-chip';
+import { TrustPanels } from './trust-panels';
 import { band, frame, type } from './type';
 import { WaitlistForm } from './waitlist-form';
+import { WhyArt } from './why-art';
 
 /** Stagger index for entrances (see globals.css). */
 const stagger = (i: number) => ({ '--i': i }) as CSSProperties;
@@ -21,114 +26,161 @@ const at = (base: string, href: string) => (href.startsWith('#') ? `${base}${hre
 
 const LAYERS: LayerId[] = ['identity', 'activity', 'evidence', 'finance'];
 
+/** Primary action: a light button on the dark page. */
+const primary =
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-l-ink font-semibold text-l-midnight transition-colors duration-150 hover:bg-white';
+const secondary =
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-semibold text-l-ink ring-1 ring-inset ring-l-teal/70 transition-colors duration-150 hover:bg-l-ocean hover:ring-l-blue';
+
 export function LandingHeader({ locale, base = '' }: { locale: Locale; base?: string }) {
   const t = content[locale];
   const home = locale === 'en' ? '/en' : '/';
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-l-midnight/95 backdrop-blur-sm">
-      <div className={cn(frame, 'flex h-16 items-center justify-between gap-3 sm:h-[72px]')}>
-        <Link href={home} aria-label={t.header.home} className="landing-logo rounded-lg text-l-ink">
-          <FondealoLogo size={30} />
+    <NavShell>
+      <Link
+        href={home}
+        aria-label={t.header.home}
+        className="landing-logo shrink-0 rounded-lg text-l-ink"
+      >
+        <FondealoLogo size={28} />
+      </Link>
+      <nav aria-label={t.header.navAria} className="hidden items-center gap-1 xl:flex">
+        {t.nav.map((n) => (
+          <a
+            key={n.href}
+            href={at(base, n.href)}
+            className="whitespace-nowrap rounded-lg px-3 py-2 text-[15px] font-medium text-l-ink/80 transition-colors duration-150 hover:text-l-ink"
+          >
+            {n.label}
+          </a>
+        ))}
+      </nav>
+      <div className="flex items-center gap-1 sm:gap-2">
+        <a
+          href={t.header.switchHref}
+          hrefLang={t.header.switchLang}
+          lang={t.header.switchLang}
+          aria-label={t.header.switchAria}
+          className="hidden h-10 min-w-10 items-center justify-center rounded-lg px-2 text-sm font-semibold text-l-mist transition-colors hover:text-l-ink sm:inline-flex"
+        >
+          {t.header.switchLabel}
+        </a>
+        <Link
+          href="/onboarding"
+          className="hidden h-10 items-center whitespace-nowrap rounded-lg px-3 text-[15px] font-medium text-l-ink/80 transition-colors hover:text-l-ink md:inline-flex"
+        >
+          {t.header.signIn}
         </Link>
-        <nav aria-label={t.header.navAria} className="hidden items-center gap-0.5 xl:flex">
-          {t.nav.map((n) => (
-            <a
-              key={n.href}
-              href={at(base, n.href)}
-              className="whitespace-nowrap rounded-lg px-3 py-2 text-[15px] font-medium text-l-mist transition-colors duration-150 hover:bg-l-ocean hover:text-l-ink"
-            >
-              {n.label}
-            </a>
-          ))}
-        </nav>
-        <div className="flex items-center gap-1 sm:gap-2">
-          <a
-            href={t.header.switchHref}
-            hrefLang={t.header.switchLang}
-            lang={t.header.switchLang}
-            aria-label={t.header.switchAria}
-            className="hidden h-11 min-w-11 items-center justify-center rounded-lg px-2 text-sm font-semibold text-l-mist transition-colors hover:bg-l-ocean hover:text-l-ink sm:inline-flex"
-          >
-            {t.header.switchLabel}
-          </a>
-          <Link
-            href="/onboarding"
-            className="hidden h-11 items-center whitespace-nowrap rounded-lg px-3 text-[15px] font-medium text-l-ink transition-colors hover:bg-l-ocean md:inline-flex"
-          >
-            {t.header.signIn}
-          </Link>
-          <a
-            href={at(base, '#lista')}
-            className={cn(buttonVariants({ size: 'md' }), 'px-4 sm:px-5')}
-          >
-            {t.header.request}
-          </a>
-          <MobileNav
-            nav={t.nav.map((n) => ({ ...n, href: at(base, n.href) }))}
-            navAria={t.header.navAria}
-            open={t.header.menu}
-            close={t.header.menuClose}
-            signIn={t.header.signIn}
-            lang={{
-              href: t.header.switchHref,
-              label: t.header.switchLabel,
-              code: t.header.switchLang,
-              aria: t.header.switchAria,
-            }}
-          />
-        </div>
+        <a href={at(base, '#lista')} className={cn(primary, 'h-10 px-4 text-[15px]')}>
+          {t.header.request}
+        </a>
+        <MobileNav
+          nav={t.nav.map((n) => ({ ...n, href: at(base, n.href) }))}
+          navAria={t.header.navAria}
+          open={t.header.menu}
+          close={t.header.menuClose}
+          signIn={t.header.signIn}
+          lang={{
+            href: t.header.switchHref,
+            label: t.header.switchLabel,
+            code: t.header.switchLang,
+            aria: t.header.switchAria,
+          }}
+        />
       </div>
-    </header>
+    </NavShell>
   );
 }
 
 export function Hero({ locale }: { locale: Locale }) {
   const t = content[locale].hero;
   return (
-    <section aria-labelledby="hero-title" className="landing-hero-glow relative overflow-hidden">
-      <div
-        className={cn(
-          frame,
-          'grid items-center gap-14 pb-20 pt-12 sm:pt-16 lg:min-h-[calc(100svh-72px)] lg:grid-cols-[1.08fr_0.92fr] lg:gap-10 lg:pb-24 lg:pt-12',
-        )}
-      >
-        <div className="min-w-0">
-          <h1 id="hero-title" className={cn(type.display, 'text-balance text-l-ink')}>
-            {t.lines.map((line, i) => (
-              <span key={line} className="block overflow-hidden pb-[0.08em]">
-                <span className="l-line" style={stagger(i)}>
-                  {line}
-                </span>
-              </span>
-            ))}
-          </h1>
-          <p
-            className={cn(type.lead, 'l-rise mt-6 max-w-[36rem] text-pretty text-l-mist')}
-            style={stagger(0)}
+    <section aria-labelledby="hero-title" className="relative overflow-hidden">
+      <div className={cn(frame, 'pb-20 pt-6 sm:pb-24 lg:pt-2')}>
+        <p className="l-rise mx-auto flex w-fit items-center gap-2 rounded-full bg-l-ocean/70 px-4 py-1.5 text-sm font-medium text-l-ink ring-1 ring-inset ring-l-teal/50">
+          <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-l-aqua" />
+          {t.eyebrow}
+        </p>
+
+        <div className="relative mt-8 lg:mt-0">
+          <h1
+            id="hero-title"
+            className="relative z-10 text-balance text-center font-sora text-[clamp(2.4rem,7.5vw,3.5rem)] font-semibold leading-[1.04] tracking-[-0.035em] text-l-ink lg:pointer-events-none lg:absolute lg:inset-x-0 lg:top-1/2 lg:flex lg:-translate-y-1/2 lg:items-center lg:justify-between lg:text-left lg:text-[clamp(2.4rem,3.7vw,3.6rem)]"
           >
+            <span className="block overflow-hidden pb-[0.08em] lg:max-w-[5.6em]">
+              <span className="l-line" style={stagger(0)}>
+                {t.lines[0]}
+              </span>
+            </span>{' '}
+            <span className="block overflow-hidden pb-[0.08em] text-l-aqua lg:max-w-[4.6em] lg:text-right">
+              <span className="l-line" style={stagger(1)}>
+                {t.lines[1]}
+              </span>
+            </span>
+          </h1>
+          <DotGlobe
+            label={t.globe}
+            marker={t.globeMarker}
+            className="l-globe mx-auto mt-6 w-full max-w-[min(86vw,420px)] lg:mt-0 lg:max-w-[min(40vw,500px)]"
+          />
+        </div>
+        <p className="l-rise -mt-2 text-center text-sm font-medium text-l-mist" style={stagger(0)}>
+          {t.globeNote}
+        </p>
+
+        <p
+          className={cn(
+            type.lead,
+            'l-rise mx-auto mt-8 max-w-[44rem] text-pretty text-center text-l-mist',
+          )}
+          style={stagger(1)}
+        >
+          {t.lead}
+        </p>
+        <div
+          className="l-rise mt-9 flex flex-wrap items-center justify-center gap-3"
+          style={stagger(2)}
+        >
+          <a href="#lista" className={cn(primary, 'group h-14 px-7 text-base')}>
+            {t.cta}
+            <ArrowIcon className="transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none" />
+          </a>
+          <a href="#por-que" className={cn(secondary, 'h-14 px-7 text-base')}>
+            {t.secondary}
+          </a>
+        </div>
+        <p className={cn(type.meta, 'l-rise mt-5 text-center text-l-mist')} style={stagger(3)}>
+          {t.note}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+export function Why({ locale }: { locale: Locale }) {
+  const t = content[locale].why;
+  return (
+    <section id="por-que" aria-labelledby="why-title" className="border-t border-line">
+      <div className={cn(frame, band)}>
+        <div className="grid gap-6 lg:grid-cols-[5fr_7fr] lg:items-end lg:gap-16">
+          <h2 id="why-title" data-reveal className={cn(type.h2, 'text-balance text-l-ink')}>
+            {t.heading}
+          </h2>
+          <p data-reveal className={cn(type.lead, 'max-w-2xl text-l-mist')}>
             {t.lead}
           </p>
-          <div className="l-rise mt-9 flex flex-wrap items-center gap-3" style={stagger(1)}>
-            <a href="#lista" className={cn(buttonVariants({ size: 'xl' }), 'group px-7')}>
-              {t.cta}
-              <ArrowIcon className="transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none" />
-            </a>
-            <a
-              href="#plataforma"
-              className={cn(
-                buttonVariants({ variant: 'outline', size: 'xl' }),
-                'border-l-teal px-7 text-l-ink hover:border-l-blue hover:bg-l-ocean',
-              )}
-            >
-              {t.secondary}
-            </a>
-          </div>
-          <p className={cn(type.meta, 'l-rise mt-5 text-l-mist')} style={stagger(2)}>
-            {t.note}
-          </p>
         </div>
-
-        <PassportPreview locale={locale} className="l-rise min-w-0" />
+        <ul className="mt-14 grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
+          {t.items.map((item, i) => (
+            <li key={item.id} data-reveal style={stagger(i)} className="why-card">
+              <div className="why-panel aspect-[4/3] overflow-hidden rounded-[22px] p-1">
+                <WhyArt id={item.id} />
+              </div>
+              <h3 className={cn(type.h3, 'mt-6 text-l-ink')}>{item.title}</h3>
+              <p className={cn(type.body, 'mt-2 text-l-mist')}>{item.text}</p>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );
@@ -141,86 +193,42 @@ export function Platform({ locale }: { locale: Locale }) {
     <section
       id="plataforma"
       aria-labelledby="platform-title"
-      className="border-t border-line bg-l-midnight"
+      className="l-band-alt border-t border-line"
     >
-      <div className={cn(frame, band, 'grid gap-14 lg:grid-cols-[5fr_7fr] lg:gap-20')}>
-        <div className="min-w-0">
+      <div className={cn(frame, band)}>
+        <div className="max-w-3xl">
           <h2 id="platform-title" data-reveal className={cn(type.h2, 'text-balance text-l-ink')}>
             {p.heading}
           </h2>
           <p data-reveal className={cn(type.lead, 'mt-5 text-l-mist')}>
             {p.lead}
           </p>
-          <div data-reveal className="mt-10">
-            <h3 className="text-sm font-semibold text-l-ink">{p.statesTitle}</h3>
-            <dl className="mt-4 space-y-4">
-              {(['declared', 'pending', 'verified'] as const).map((s) => (
-                <div key={s} className="grid gap-2 sm:grid-cols-[8.5rem_1fr] sm:items-baseline">
-                  <dt>
-                    <StatusChip state={s} label={t.states[s].label} />
-                  </dt>
-                  <dd className={cn(type.body, 'text-l-mist')}>{t.states[s].text}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
         </div>
-
-        <div
-          data-reveal
-          className="grid self-start overflow-hidden rounded-[20px] bg-l-ocean/60 ring-1 ring-inset ring-l-teal/45 sm:grid-cols-2"
-        >
-          {p.layers.map((layer, i) => (
-            <div
-              key={layer.id}
-              className={cn(
-                'p-6 sm:p-8',
-                i > 0 && 'border-t border-l-teal/35',
-                i === 1 && 'sm:border-l sm:border-t-0',
-                i === 3 && 'sm:border-l',
-              )}
-            >
-              <span
-                aria-hidden
-                className="grid h-11 w-11 place-items-center rounded-xl bg-l-midnight/70 text-l-aqua ring-1 ring-inset ring-l-teal/60"
-              >
-                <LayerIcon id={layer.id} />
-              </span>
-              <h3 className={cn(type.h3, 'mt-5 text-l-ink')}>{t.layerNames[layer.id]}</h3>
-              <p className={cn(type.body, 'mt-2 font-medium text-l-ink')}>{layer.text}</p>
-              <p className={cn(type.body, 'mt-1 text-l-mist')}>{layer.examples}</p>
-            </div>
-          ))}
+        <div data-reveal className="mt-14">
+          <PassportExplorer platform={p} layerNames={t.layerNames} states={t.states} />
+        </div>
+        <div data-reveal className="mt-16 border-t border-line pt-10">
+          <h3 className="text-sm font-semibold text-l-ink">{p.statesTitle}</h3>
+          <dl className="mt-6 grid gap-8 md:grid-cols-3">
+            {(['declared', 'pending', 'verified'] as const).map((s) => (
+              <div key={s}>
+                <dt>
+                  <StatusChip state={s} label={t.states[s].label} />
+                </dt>
+                <dd className={cn(type.body, 'mt-3 text-l-mist')}>{t.states[s].text}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </div>
     </section>
   );
 }
 
-type Path = LandingContent['journeys']['paths'][number];
-
-function JourneyPath({ path }: { path: Path }) {
-  return (
-    <div className="h-full rounded-[20px] bg-l-midnight p-6 ring-1 ring-inset ring-line sm:p-8">
-      <h3 className={cn(type.h3, 'text-l-ink')}>{path.title}</h3>
-      <p className={cn(type.body, 'mt-1 text-l-mist')}>{path.who}</p>
-      <ul className="mt-6 space-y-3">
-        {path.items.map((item) => (
-          <li key={item} className={cn(type.body, 'flex items-start gap-3 text-l-ink')}>
-            <CheckIcon className="mt-1 shrink-0 text-l-aqua" />
-            <span>{item}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 export function Journeys({ locale }: { locale: Locale }) {
   const t = content[locale].journeys;
-  const [left, right] = t.paths;
   return (
-    <section id="soluciones" aria-labelledby="journeys-title" className="bg-surface-100">
+    <section id="soluciones" aria-labelledby="journeys-title" className="border-t border-line">
       <div className={cn(frame, band)}>
         <div className="max-w-2xl">
           <h2 id="journeys-title" data-reveal className={cn(type.h2, 'text-balance text-l-ink')}>
@@ -230,44 +238,8 @@ export function Journeys({ locale }: { locale: Locale }) {
             {t.lead}
           </p>
         </div>
-        <div
-          data-reveal
-          className="relative mt-14 grid gap-5 lg:grid-cols-[1fr_13rem_1fr] lg:items-center lg:gap-0"
-        >
-          {/* The shared spine: both paths run through one passport. */}
-          <svg
-            aria-hidden
-            className="pointer-events-none absolute inset-0 hidden h-full w-full text-l-teal lg:block"
-            preserveAspectRatio="none"
-            viewBox="0 0 100 10"
-            fill="none"
-          >
-            <line
-              x1="0"
-              y1="5"
-              x2="100"
-              y2="5"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              vectorEffect="non-scaling-stroke"
-              pathLength={400}
-              className="l-spine"
-            />
-          </svg>
-          <div className="relative lg:order-1">
-            <JourneyPath path={left} />
-          </div>
-          <div className="relative order-first flex justify-start lg:order-2 lg:justify-center">
-            <span className="inline-flex items-center gap-2.5 rounded-2xl bg-l-ocean px-4 py-3 ring-1 ring-inset ring-l-electric/60">
-              <span className="landing-logo" aria-hidden>
-                <FondealoMark size={22} />
-              </span>
-              <span className="text-sm font-semibold text-l-ink">{t.shared}</span>
-            </span>
-          </div>
-          <div className="relative lg:order-3">
-            <JourneyPath path={right} />
-          </div>
+        <div data-reveal className="mt-10">
+          <AudienceSwitch label={t.switchAria} paths={t.paths} />
         </div>
       </div>
     </section>
@@ -277,7 +249,11 @@ export function Journeys({ locale }: { locale: Locale }) {
 export function Steps({ locale }: { locale: Locale }) {
   const t = content[locale].steps;
   return (
-    <section id="como-funciona" aria-labelledby="steps-title" className="bg-l-midnight">
+    <section
+      id="como-funciona"
+      aria-labelledby="steps-title"
+      className="l-band-alt border-t border-line"
+    >
       <div className={cn(frame, band)}>
         <div className="max-w-2xl">
           <h2 id="steps-title" data-reveal className={cn(type.h2, 'text-l-ink')}>
@@ -287,38 +263,37 @@ export function Steps({ locale }: { locale: Locale }) {
             {t.lead}
           </p>
         </div>
-        <ol className="mt-14 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+        <ol className="relative mt-14 grid gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
+          {/* The rail joining the steps, lit up to the last one available. */}
+          <span
+            aria-hidden
+            className="absolute left-0 right-0 top-6 hidden h-px bg-l-slate lg:block"
+          />
+          <span
+            aria-hidden
+            className="absolute left-0 top-6 hidden h-px w-[37.5%] bg-l-electric lg:block"
+          />
           {t.items.map((step, i) => (
-            <li
-              key={step.title}
-              data-reveal
-              style={stagger(i)}
-              className={cn('border-t-2 pt-6', step.live ? 'border-l-electric' : 'border-l-slate')}
-            >
+            <li key={step.title} data-reveal style={stagger(i)} className="relative">
               <span
                 aria-hidden
                 className={cn(
-                  'font-sora text-3xl font-semibold',
-                  step.live ? 'text-l-aqua' : 'text-l-mist',
+                  'relative grid h-12 w-12 place-items-center rounded-full font-sora text-lg font-semibold ring-1 ring-inset',
+                  step.live
+                    ? 'bg-l-electric text-l-midnight ring-l-electric'
+                    : 'bg-l-midnight text-l-mist ring-l-slate',
                 )}
               >
                 {i + 1}
               </span>
-              <h3 className={cn(type.h3, 'mt-3 text-l-ink')}>{step.title}</h3>
+              <h3 className={cn(type.h3, 'mt-6 text-l-ink')}>{step.title}</h3>
               <p className={cn(type.body, 'mt-2 text-l-mist')}>{step.text}</p>
               <p
                 className={cn(
-                  'mt-4 inline-flex items-center gap-2 text-[13px] font-semibold',
-                  step.live ? 'text-l-aqua' : 'text-l-mist',
+                  'mt-4 inline-flex items-center gap-2 rounded-full px-3 py-1 text-[13px] font-semibold ring-1 ring-inset',
+                  step.live ? 'text-l-aqua ring-l-electric/50' : 'text-l-mist ring-l-slate',
                 )}
               >
-                <span
-                  aria-hidden
-                  className={cn(
-                    'h-2 w-2 rounded-full',
-                    step.live ? 'bg-l-electric' : 'border border-l-mist',
-                  )}
-                />
                 {step.status}
               </p>
             </li>
@@ -333,71 +308,67 @@ export function Trust({ locale }: { locale: Locale }) {
   const t = content[locale];
   const tr = t.trust;
   return (
-    <section id="confianza" aria-labelledby="trust-title" className="bg-surface-100">
-      <div className={cn(frame, band, 'grid gap-14 lg:grid-cols-[5fr_7fr] lg:gap-20')}>
-        <div className="min-w-0">
+    <section id="confianza" aria-labelledby="trust-title" className="border-t border-line">
+      <div className={cn(frame, band)}>
+        <div className="grid gap-6 lg:grid-cols-[5fr_7fr] lg:items-end lg:gap-16">
           <h2 id="trust-title" data-reveal className={cn(type.h2, 'text-balance text-l-ink')}>
             {tr.heading}
           </h2>
-          <p data-reveal className={cn(type.lead, 'mt-5 text-l-mist')}>
+          <p data-reveal className={cn(type.lead, 'max-w-2xl text-l-mist')}>
             {tr.lead}
           </p>
-          <dl data-reveal className="mt-10 space-y-6">
-            {tr.principles.map((pr) => (
-              <div key={pr.title} className="border-l-2 border-l-teal pl-4">
-                <dt className={cn(type.body, 'font-semibold text-l-ink')}>{pr.title}</dt>
-                <dd className={cn(type.body, 'mt-1 text-l-mist')}>{pr.text}</dd>
-              </div>
-            ))}
-          </dl>
-          <p
-            data-reveal
-            className="mt-8 inline-flex items-center gap-2 rounded-full bg-l-ocean px-3.5 py-1.5 text-sm font-medium text-l-ink ring-1 ring-inset ring-l-teal/50"
-          >
-            <span aria-hidden className="h-2 w-2 rounded-full bg-l-blue" />
-            {tr.stellar}
-          </p>
+        </div>
+        <div data-reveal className="mt-14">
+          <TrustPanels items={tr.principles} />
         </div>
 
-        <div data-reveal className="min-w-0 self-start">
-          <div className="rounded-[20px] bg-l-midnight p-5 ring-1 ring-inset ring-l-teal/45 sm:p-7">
+        <div
+          data-reveal
+          className="mt-8 rounded-[24px] bg-l-ocean/50 p-5 ring-1 ring-inset ring-l-teal/40 sm:p-8"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="inline-flex items-center gap-2 rounded-full border border-dashed border-l-blue/60 px-3 py-1 text-[13px] font-semibold text-l-blue">
               {tr.conceptLabel}
             </p>
-            <p className="sr-only">{tr.tableCaption}</p>
-            <ul className="mt-5 divide-y divide-l-teal/30">
-              {tr.recipients.map((r) => (
-                <li key={r.kind} className="py-5 first:pt-1 last:pb-1">
-                  <p className={cn(type.body, 'font-semibold text-l-ink')}>{r.kind}</p>
-                  <ul className="mt-3 flex flex-wrap gap-2">
-                    {LAYERS.map((id) => {
-                      const sees = r.layers.includes(id);
-                      return (
-                        <li
-                          key={id}
-                          className={cn(
-                            'inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium',
-                            sees
-                              ? 'bg-l-ocean text-l-ink ring-1 ring-inset ring-l-teal/60'
-                              : 'text-l-mist line-through decoration-l-mist/60',
-                          )}
-                        >
-                          {sees ? (
-                            <LayerIcon id={id} size={15} className="text-l-aqua" />
-                          ) : (
-                            <LockIcon />
-                          )}
-                          <span className="sr-only">{sees ? tr.sees : tr.hidden}: </span>
-                          {t.layerNames[id]}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </li>
-              ))}
-            </ul>
+            <p className="inline-flex items-center gap-2 text-sm font-medium text-l-mist">
+              <span aria-hidden className="h-2 w-2 rounded-full bg-l-blue" />
+              {tr.stellar}
+            </p>
           </div>
-          <p className={cn(type.meta, 'mt-4 text-l-mist')}>{tr.conceptNote}</p>
+          <p className="sr-only">{tr.tableCaption}</p>
+          <ul className="mt-5 grid gap-4 md:grid-cols-3">
+            {tr.recipients.map((r) => (
+              <li
+                key={r.kind}
+                className="rounded-2xl bg-l-midnight/70 p-5 ring-1 ring-inset ring-line"
+              >
+                <p className={cn(type.body, 'font-semibold text-l-ink')}>{r.kind}</p>
+                <ul className="mt-3 grid gap-1.5">
+                  {LAYERS.map((id) => {
+                    const sees = r.layers.includes(id);
+                    return (
+                      <li
+                        key={id}
+                        className={cn(
+                          'flex items-center gap-2 text-sm',
+                          sees ? 'text-l-ink' : 'text-l-mist line-through decoration-l-mist/60',
+                        )}
+                      >
+                        {sees ? (
+                          <LayerIcon id={id} size={16} className="text-l-aqua" />
+                        ) : (
+                          <LockIcon className="ml-px" />
+                        )}
+                        <span className="sr-only">{sees ? tr.sees : tr.hidden}: </span>
+                        {t.layerNames[id]}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </li>
+            ))}
+          </ul>
+          <p className={cn(type.meta, 'mt-5 text-l-mist')}>{tr.conceptNote}</p>
         </div>
       </div>
     </section>
@@ -407,48 +378,45 @@ export function Trust({ locale }: { locale: Locale }) {
 export function Capital({ locale }: { locale: Locale }) {
   const t = content[locale].capital;
   return (
-    <section id="capital" aria-labelledby="capital-title" className="bg-l-midnight">
+    <section
+      id="capital"
+      aria-labelledby="capital-title"
+      className="l-band-alt border-t border-line"
+    >
       <div className={cn(frame, band)}>
-        <div className="overflow-hidden rounded-[28px] bg-l-ocean ring-1 ring-inset ring-l-teal/50">
-          <div className="p-6 sm:p-10 lg:p-14">
-            <h2
-              id="capital-title"
-              data-reveal
-              className={cn(type.h2, 'max-w-3xl text-balance text-l-ink')}
-            >
-              {t.heading}
-            </h2>
-            <p data-reveal className={cn(type.lead, 'mt-5 max-w-3xl text-l-mist')}>
-              {t.lead}
-            </p>
+        <div className="max-w-3xl">
+          <h2 id="capital-title" data-reveal className={cn(type.h2, 'text-balance text-l-ink')}>
+            {t.heading}
+          </h2>
+          <p data-reveal className={cn(type.lead, 'mt-5 text-l-mist')}>
+            {t.lead}
+          </p>
+        </div>
+        <div
+          data-reveal
+          className="mt-12 grid overflow-hidden rounded-[24px] ring-1 ring-inset ring-l-teal/50 lg:grid-cols-2"
+        >
+          <div className="bg-l-ocean/70 p-6 sm:p-10">
+            <h3 className={cn(type.h3, 'text-l-ink')}>{t.doTitle}</h3>
+            <ul className="mt-6 divide-y divide-l-teal/30">
+              {t.doItems.map((item) => (
+                <li key={item} className={cn(type.body, 'flex items-start gap-3 py-4 text-l-ink')}>
+                  <CheckIcon className="mt-1 shrink-0 text-l-aqua" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
           </div>
-          <div className="grid border-t border-l-teal/45 lg:grid-cols-2">
-            <div data-reveal className="p-6 sm:p-10 lg:p-14">
-              <h3 className={cn(type.h3, 'text-l-ink')}>{t.doTitle}</h3>
-              <ul className="mt-6 space-y-4">
-                {t.doItems.map((item) => (
-                  <li key={item} className={cn(type.body, 'flex items-start gap-3 text-l-ink')}>
-                    <CheckIcon className="mt-1 shrink-0 text-l-aqua" />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div
-              data-reveal
-              style={stagger(1)}
-              className="border-t border-l-teal/45 bg-l-midnight/55 p-6 sm:p-10 lg:border-l lg:border-t-0 lg:p-14"
-            >
-              <h3 className={cn(type.h3, 'text-l-ink')}>{t.notTitle}</h3>
-              <ul className="mt-6 space-y-4">
-                {t.notItems.map((item) => (
-                  <li key={item} className={cn(type.body, 'flex items-start gap-3 text-l-ink')}>
-                    <CrossIcon className="mt-1 shrink-0 text-l-mist" />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+          <div className="border-t border-l-teal/45 bg-l-midnight/60 p-6 sm:p-10 lg:border-l lg:border-t-0">
+            <h3 className={cn(type.h3, 'text-l-ink')}>{t.notTitle}</h3>
+            <ul className="mt-6 divide-y divide-line">
+              {t.notItems.map((item) => (
+                <li key={item} className={cn(type.body, 'flex items-start gap-3 py-4 text-l-ink')}>
+                  <CrossIcon className="mt-1 shrink-0 text-l-mist" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
         <p className={cn(type.meta, 'mt-5 max-w-3xl text-l-mist')}>{t.note}</p>
@@ -460,7 +428,7 @@ export function Capital({ locale }: { locale: Locale }) {
 export function Faq({ locale }: { locale: Locale }) {
   const t = content[locale].faq;
   return (
-    <section id="faq" aria-labelledby="faq-title" className="border-t border-line bg-l-midnight">
+    <section id="faq" aria-labelledby="faq-title" className="border-t border-line">
       <div className={cn(frame, band, 'grid gap-10 lg:grid-cols-[4fr_8fr] lg:gap-16')}>
         <div className="lg:sticky lg:top-28 lg:self-start">
           <h2 id="faq-title" className={cn(type.h2, 'text-balance text-l-ink')}>
@@ -502,7 +470,7 @@ export function Faq({ locale }: { locale: Locale }) {
 export function EarlyAccess({ locale }: { locale: Locale }) {
   const t = content[locale].access;
   return (
-    <section id="lista" aria-labelledby="access-title" className="landing-hero-glow bg-surface-100">
+    <section id="lista" aria-labelledby="access-title" className="l-band-alt border-t border-line">
       <div
         className={cn(frame, band, 'grid items-start gap-12 lg:grid-cols-[1fr_520px] lg:gap-16')}
       >
@@ -528,7 +496,7 @@ export function EarlyAccess({ locale }: { locale: Locale }) {
         </div>
         <div
           data-ui
-          className="w-full rounded-[20px] bg-l-midnight p-5 text-l-ink ring-1 ring-inset ring-l-teal/50 sm:p-8"
+          className="w-full rounded-[24px] bg-l-midnight p-5 text-l-ink ring-1 ring-inset ring-l-teal/50 sm:p-8"
         >
           <WaitlistForm locale={locale} />
         </div>

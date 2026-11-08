@@ -88,3 +88,26 @@ returns focus. Empty form submit returns the linked error summary with focus.
   (paper base, Ocean as a stage only, Newsreader + Inter, one signature
   motion) is in a private Artifact shared with the owner. Waiting for the
   owner's approval before rebuilding.
+
+## Third round: dark, startup-first, interactive (2026-11-08)
+
+Owner direction: keep the dark ground, focus on startups, more interaction,
+take Ondo Finance (floating nav, dotted globe) and Centrifuge (cards that
+change colour on hover) as references, and make our own graphics.
+
+- Header: flat over the hero, gathers into a floating pill on scroll.
+- Hero: headline split around a dot-matrix globe (canvas, own data generated
+  from world-atlas@2.0.2 / Natural Earth) with Latin America highlighted and
+  Peru marked. Drag to turn it; it sways around the region, pauses off-screen
+  and holds still with reduced motion.
+- New "¿Por qué Fondealo?" with four own line illustrations; the panel takes
+  the brand colour and a dither texture on hover.
+- Platform: the four passport layers are tabs that light up their rows in the
+  illustrative passport.
+- Soluciones: Startups / Empresas segmented control, startups first.
+- Confianza: four principles as panels that widen on hover or focus, with
+  new icons on the same 24px grid as the layer icons.
+- Copy leads with startups. Claims tests unchanged and passing.
+
+Measured (local build, mobile profile): LCP 1.87 s, CLS 0.011, INP 160 ms,
+transfer 0.99 MB. Interaction captures: `after/interaction-*.jpg`.

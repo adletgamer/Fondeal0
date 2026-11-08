@@ -46,7 +46,7 @@ export function MobileNav({
         aria-controls={id}
         aria-label={open ? closeLabel : openLabel}
         onClick={() => setOpen((o) => !o)}
-        className="grid h-11 w-11 place-items-center rounded-lg text-l-ink transition-colors hover:bg-l-ocean"
+        className="grid h-10 w-10 place-items-center rounded-lg text-l-ink transition-colors hover:bg-l-ocean"
       >
         <svg aria-hidden viewBox="0 0 24 24" width="22" height="22" fill="none">
           {open ? (
@@ -70,7 +70,7 @@ export function MobileNav({
         id={id}
         aria-label={navAria}
         hidden={!open}
-        className="absolute inset-x-0 top-full max-h-[calc(100svh-4rem)] overflow-y-auto border-b border-line bg-l-midnight px-2 pb-5 pt-2 sm:px-6"
+        className="absolute inset-x-0 top-[calc(100%+8px)] max-h-[calc(100svh-6rem)] overflow-y-auto rounded-2xl bg-l-midnight/95 px-2 pb-4 pt-2 shadow-2xl ring-1 ring-inset ring-white/10 backdrop-blur-md"
       >
         <ul>
           {nav.map((n) => (
