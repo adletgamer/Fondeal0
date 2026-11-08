@@ -13,6 +13,7 @@
     "auth:bootstrap:owners": "tsx scripts/bootstrap-owners.ts bootstrap",
     "auth:reissue:owners": "tsx scripts/bootstrap-owners.ts reissue",
     "qa:auth": "tsx scripts/qa-auth.ts",
+    "qa:maker-checker": "tsx scripts/qa-maker-checker.ts",
     "qa:kyb-read": "node --env-file=.env --import tsx scripts/qa-kyb-read.ts"
   },
   "dependencies": {

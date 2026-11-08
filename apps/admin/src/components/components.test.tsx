@@ -60,6 +60,7 @@ describe('decision panel', () => {
           status,
           actor: { id: 'p', roles: ['Approver'], status: 'Active' },
           preparedBy: 'p',
+          preparedByPersonId: 'person-p',
           separation: 'solo',
           env: 'testnet',
           capabilities: caps,
@@ -82,6 +83,26 @@ describe('decision panel', () => {
 
   it('says so when one person prepares and decides', () => {
     expect(render('InReview')).toContain('Modo de un solo operador');
+  });
+
+  it('explains up front why a second Owner account of the same person cannot decide', () => {
+    const html = text(
+      renderToStaticMarkup(
+        createElement(DecisionPanel, {
+          legalName: 'X SAC',
+          status: 'InReview',
+          actor: { id: 'owner-b', personId: 'person-owner', roles: ['Owner'], status: 'Active' },
+          preparedBy: 'owner-a',
+          preparedByPersonId: 'person-owner',
+          separation: 'enforced',
+          env: 'testnet',
+          capabilities: caps,
+        }),
+      ),
+    );
+    expect(html).toContain('No puedes aprobar ni rechazar este caso');
+    expect(html).toContain('segundo aprobador humano');
+    expect(html).not.toContain('Modo de un solo operador');
   });
 });
 

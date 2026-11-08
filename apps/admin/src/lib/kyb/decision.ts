@@ -21,8 +21,10 @@ export interface DecisionInput {
   kind: DecisionKind;
   from: CaseStatus;
   actor: Actor;
-  /** Who claimed and prepared the case, if anyone. */
+  /** Which account claimed and prepared the case, if any. */
   preparedBy: string | null;
+  /** The human (`AdminPerson`) behind `preparedBy`, resolved on the server. */
+  preparedByPersonId: string | null;
   separation: SeparationMode;
   checklist: ChecklistAnswer[];
   reasonCodes: string[];
@@ -32,6 +34,37 @@ export interface DecisionInput {
 
 export type DecisionCheck =
   { ok: true; to: CaseStatus; reasonCodes: string[] } | { ok: false; errors: string[] };
+
+export const MAKER_CHECKER_MESSAGES = {
+  sameAccount:
+    'Quien preparó el caso no puede decidirlo. Debe aprobarlo o rechazarlo otra persona.',
+  samePerson:
+    'Preparaste este caso con otra de tus cuentas. Varias cuentas de una misma persona cuentan como una sola: debe decidirlo un segundo aprobador humano.',
+  noPreparer:
+    'Este caso no tiene un preparador registrado. Alguien debe reclamarlo y prepararlo antes de que otra persona lo decida.',
+  noIdentity:
+    'Tu cuenta no está vinculada a una persona del equipo, así que no se puede comprobar que seas otra persona. Pide a un Owner que revise tu acceso.',
+} as const;
+
+/**
+ * Maker-checker for approvals and rejections, mirroring PostgreSQL exactly
+ * (`KybDecision_maker_checker` and `fdo_admin_person_maker_checker`): under
+ * `enforced` separation the decider must be a different human (`AdminPerson`),
+ * not merely a different account, and both people must be known.
+ */
+export function makerCheckerError(
+  input: Pick<DecisionInput, 'kind' | 'actor' | 'preparedBy' | 'preparedByPersonId' | 'separation'>,
+): string | null {
+  if (input.separation !== 'enforced') return null;
+  if (input.kind !== 'Approve' && input.kind !== 'Reject') return null;
+  if (input.preparedBy !== null && input.preparedBy === input.actor.id) {
+    return MAKER_CHECKER_MESSAGES.sameAccount;
+  }
+  if (!input.preparedBy || !input.preparedByPersonId) return MAKER_CHECKER_MESSAGES.noPreparer;
+  if (!input.actor.personId) return MAKER_CHECKER_MESSAGES.noIdentity;
+  if (input.actor.personId === input.preparedByPersonId) return MAKER_CHECKER_MESSAGES.samePerson;
+  return null;
+}
 
 const itemLabel = (id: string) => POLICY_ITEMS.find((i) => i.id === id)?.label ?? id;
 
@@ -59,16 +92,8 @@ export function validateDecision(input: DecisionInput): DecisionCheck {
     );
   }
 
-  // Maker-checker: whoever prepared the case does not also decide it.
-  if (
-    (kind === 'Approve' || kind === 'Reject') &&
-    input.separation === 'enforced' &&
-    input.preparedBy === actor.id
-  ) {
-    errors.push(
-      'Quien preparó el caso no puede decidirlo. Debe aprobarlo o rechazarlo otra persona.',
-    );
-  }
+  const separationError = makerCheckerError(input);
+  if (separationError) errors.push(separationError);
 
   let reasonCodes = input.reasonCodes;
 

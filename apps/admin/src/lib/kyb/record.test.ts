@@ -14,8 +14,9 @@ const now = new Date('2026-10-22T15:00:00Z');
 const input: DecisionInput = {
   kind: 'Approve',
   from: 'InReview',
-  actor: { id: 'approver', roles: ['Approver'], status: 'Active' },
+  actor: { id: 'approver', personId: 'person-approver', roles: ['Approver'], status: 'Active' },
   preparedBy: 'reviewer',
+  preparedByPersonId: 'person-reviewer',
   separation: 'enforced',
   checklist: REQUIRED_ITEM_IDS.map((itemId) => ({
     itemId,
