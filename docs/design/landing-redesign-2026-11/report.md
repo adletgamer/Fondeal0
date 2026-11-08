@@ -78,3 +78,13 @@ returns focus. Empty form submit returns the linked error summary with focus.
 - Remove the now-unused `three` / `@types/three` packages: `pnpm remove`
   re-resolved unrelated peers across the workspace, so it needs its own PR.
 - Load Privy only on auth routes to cut ~0.8 MB of JS from public pages.
+
+## Second round (owner feedback, 2026-11-08)
+
+- Owner: the source-code link must never appear on the public site. Removed
+  (landing footer and the unused old footer), with a test.
+- Owner: the result still looks generic and the palette is not high-level.
+  Research of 15 reference sites and a proposed light-first direction
+  (paper base, Ocean as a stage only, Newsreader + Inter, one signature
+  motion) is in a private Artifact shared with the owner. Waiting for the
+  owner's approval before rebuilding.
