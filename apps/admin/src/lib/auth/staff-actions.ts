@@ -5,11 +5,8 @@ import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { prisma, Prisma, StaffRole, StaffStatus } from '@fondealo/database';
 import { can, validateStaffChange } from '@/lib/kyb/authz';
-import {
-  assertIsolatedAdminDatabase,
-  assertIsolatedDevelopment,
-  invitationHash,
-} from './invitations';
+import { invitationHash } from './invitations';
+import { staffInvitationMode, staffManagementMode } from './staff-management';
 import { sendAdminMail } from './mail';
 import { requireStaff } from './staff';
 import { authenticatedAdmin } from './session';
@@ -19,7 +16,7 @@ const FRESH_MS = 10 * 60 * 1000;
 const MANAGEABLE_ROLES = [StaffRole.Reviewer, StaffRole.Approver, StaffRole.Admin] as const;
 
 async function freshManager(operation: 'invite' | 'access' | 'reissue') {
-  assertIsolatedAdminDatabase();
+  const mode = operation === 'access' ? staffManagementMode() : staffInvitationMode();
   const staff = await requireStaff('staff.manage');
   const result = await authenticatedAdmin(await headers());
   if (
@@ -30,12 +27,11 @@ async function freshManager(operation: 'invite' | 'access' | 'reissue') {
     throw new Error('Vuelve a iniciar sesión antes de gestionar accesos.');
   }
   await consumeAdminRateLimit(`fdo:staff:${operation}:${staff.id}`, 10, 5 * 60_000);
-  return staff;
+  return { ...staff, mode };
 }
 
 export async function inviteStaff(formData: FormData): Promise<void> {
   const actor = await freshManager('invite');
-  assertIsolatedDevelopment();
   const email = String(formData.get('email') ?? '')
     .trim()
     .toLowerCase();
@@ -82,7 +78,7 @@ export async function inviteStaff(formData: FormData): Promise<void> {
         data: {
           authUserId,
           action: 'staff.invitation.created',
-          metadata: { actorStaffId: actor.id },
+          metadata: { actorStaffId: actor.id, mode: actor.mode },
         },
       });
     },
@@ -169,7 +165,13 @@ export async function updateStaffAccess(formData: FormData): Promise<void> {
         data: {
           authUserId: target.authUserId,
           action: 'staff.access.changed',
-          metadata: { actorStaffId: actor.id, targetStaffId: targetId, roles, status },
+          metadata: {
+            actorStaffId: actor.id,
+            targetStaffId: targetId,
+            roles,
+            status,
+            mode: actor.mode,
+          },
         },
       });
     },
@@ -181,7 +183,6 @@ export async function updateStaffAccess(formData: FormData): Promise<void> {
 
 export async function reissueStaffInvitation(formData: FormData): Promise<void> {
   const actor = await freshManager('reissue');
-  assertIsolatedDevelopment();
   const targetId = String(formData.get('targetId') ?? '');
   const token = randomBytes(48).toString('base64url');
   const pending = await prisma.$transaction(
@@ -218,7 +219,7 @@ export async function reissueStaffInvitation(formData: FormData): Promise<void> 
         data: {
           authUserId: target.authUserId,
           action: 'staff.invitation.reissued',
-          metadata: { actorStaffId: actor.id },
+          metadata: { actorStaffId: actor.id, mode: actor.mode },
         },
       });
       return { email: target.email, authUserId: target.authUserId };

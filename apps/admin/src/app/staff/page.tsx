@@ -7,7 +7,7 @@ import {
   StaffAccessForm,
 } from '@/components/staff-manager';
 import { requireStaff } from '@/lib/auth/staff';
-import { assertIsolatedAdminDatabase } from '@/lib/auth/invitations';
+import { staffManagementAvailable } from '@/lib/auth/staff-management';
 import { adminEnv } from '@/lib/env';
 import { ROLE_LABEL } from '@/lib/kyb/authz';
 
@@ -29,15 +29,8 @@ export default async function StaffPage() {
     orderBy: { createdAt: 'desc' },
     take: 100,
   });
-  let canManage = false;
-  try {
-    assertIsolatedAdminDatabase();
-    canManage = true;
-  } catch {
-    // Read-only outside isolated local Development.
-  }
-  const canInvite =
-    canManage && !!process.env.ADMIN_RESEND_API_KEY && !!process.env.ADMIN_AUTH_FROM_EMAIL;
+  // Read-only unless isolated Development or explicitly enabled hosted management.
+  const { manage: canManage, invite: canInvite } = staffManagementAvailable();
   const controls = (member: (typeof members)[number]) =>
     canManage && !member.roles.includes('Owner') && member.status !== 'Revoked' ? (
       <>
@@ -77,7 +70,7 @@ export default async function StaffPage() {
         <InviteStaffForm />
       ) : (
         <p className="mt-6 rounded-xl border border-line bg-surface-100 px-4 py-3 text-sm text-ink-muted">
-          Las invitaciones requieren un entorno aislado y correo configurado.
+          La gestión de personal no está habilitada en este entorno.
         </p>
       )}
       <div className="mt-6 grid gap-3 lg:hidden">

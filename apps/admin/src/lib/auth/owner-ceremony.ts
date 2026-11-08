@@ -15,6 +15,37 @@ export type OwnerCeremonyTarget = {
 
 const CONFIRMATION_PREFIX = 'crear-owners';
 
+/**
+ * The host of a public https origin with no path, query, port or credentials,
+ * or null. Rejects localhost, IP addresses and dotless hosts.
+ */
+export function publicHttpsOriginHost(raw: string | undefined): string | null {
+  if (!raw) return null;
+  let origin: URL;
+  try {
+    origin = new URL(raw);
+  } catch {
+    return null;
+  }
+  const host = origin.hostname;
+  if (
+    origin.protocol !== 'https:' ||
+    origin.pathname !== '/' ||
+    origin.search ||
+    origin.hash ||
+    origin.username ||
+    origin.password ||
+    origin.port ||
+    host === 'localhost' ||
+    /^[\d.]+$/.test(host) ||
+    host.includes(':') ||
+    !host.includes('.')
+  ) {
+    return null;
+  }
+  return host;
+}
+
 /** The exact phrase the operator must type to run the ceremony. */
 export function ceremonyConfirmationPhrase(branchId: string, originHost: string): string {
   return `${CONFIRMATION_PREFIX} ${branchId} ${originHost}`;
@@ -53,23 +84,8 @@ export function ownerCeremonyTarget(env: NodeJS.ProcessEnv = process.env): Owner
     throw new Error('Owner ceremony database does not match the pinned Neon endpoint');
   }
 
-  const rawOrigin = env.ADMIN_AUTH_URL;
-  if (!rawOrigin) throw new Error('Owner ceremony requires ADMIN_AUTH_URL');
-  const origin = new URL(rawOrigin);
-  const bareHost = origin.hostname;
-  if (
-    origin.protocol !== 'https:' ||
-    origin.pathname !== '/' ||
-    origin.search ||
-    origin.hash ||
-    origin.username ||
-    origin.password ||
-    origin.port ||
-    bareHost === 'localhost' ||
-    /^[\d.]+$/.test(bareHost) ||
-    bareHost.includes(':') ||
-    !bareHost.includes('.')
-  ) {
+  const bareHost = publicHttpsOriginHost(env.ADMIN_AUTH_URL);
+  if (!bareHost) {
     throw new Error('Owner ceremony requires a public https origin without path or credentials');
   }
 

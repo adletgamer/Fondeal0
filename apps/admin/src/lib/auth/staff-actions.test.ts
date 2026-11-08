@@ -16,6 +16,10 @@ vi.mock('./invitations', () => ({
   assertIsolatedDevelopment: vi.fn(),
   invitationHash: vi.fn(),
 }));
+vi.mock('./staff-management', () => ({
+  staffManagementMode: vi.fn(),
+  staffInvitationMode: vi.fn(),
+}));
 vi.mock('./staff', () => ({ requireStaff: vi.fn() }));
 vi.mock('./session', () => ({ authenticatedAdmin: vi.fn() }));
 vi.mock('./security-rate-limit', () => ({ consumeAdminRateLimit: vi.fn() }));
