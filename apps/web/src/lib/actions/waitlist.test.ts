@@ -6,7 +6,12 @@ const state = vi.hoisted(() => ({
   count: vi.fn(),
   findUnique: vi.fn(),
   create: vi.fn(),
+  after: vi.fn(),
+  deliver: vi.fn(),
 }));
+
+vi.mock('next/server', () => ({ after: state.after }));
+vi.mock('@/lib/waitlist-email/deliver', () => ({ deliverWelcomeEmail: state.deliver }));
 
 vi.mock('next/headers', () => ({
   headers: async () => ({ get: (name: string) => state.headers.get(name) ?? null }),
@@ -29,6 +34,7 @@ function form(fields: Record<string, string>): FormData {
 }
 
 const valid = {
+  fullName: '  Ana   María ',
   email: '  Ana@Startup.PE ',
   profile: 'StartupPreSeed',
   country: 'Peru',
@@ -42,22 +48,25 @@ beforeEach(() => {
   state.headers = new Map([['x-forwarded-for', '203.0.113.7, 10.0.0.1']]);
   state.count.mockResolvedValue(0);
   state.findUnique.mockResolvedValue(null);
-  state.create.mockResolvedValue({ id: 'w1' });
+  state.create.mockResolvedValue({ welcomeEmail: { id: 'mail-1' } });
 });
 
 describe('joinWaitlist', () => {
   it('stores one minimal entry with a normalized email and the consent version', async () => {
-    expect(await joinWaitlist(null, form(valid))).toEqual({ ok: true, email: 'ana@startup.pe' });
+    expect(await joinWaitlist(null, form(valid))).toEqual({ ok: true, name: 'Ana' });
     expect(state.create).toHaveBeenCalledTimes(1);
     const { data } = state.create.mock.calls[0]![0];
     expect(data).toMatchObject({
       email: 'ana@startup.pe',
+      fullName: 'Ana María',
+      locale: 'es',
       profile: 'StartupPreSeed',
       country: 'Peru',
       companyName: 'Kallpa Labs',
       interviewOptIn: false,
-      consentVersion: 'waitlist-v1',
+      consentVersion: 'waitlist-v2',
       ipHash: null,
+      welcomeEmail: { create: {} },
     });
     expect(data.consentAt).toBeInstanceOf(Date);
     expect(Object.keys(data).sort()).toEqual(
@@ -67,9 +76,12 @@ describe('joinWaitlist', () => {
         'consentVersion',
         'country',
         'email',
+        'fullName',
         'interviewOptIn',
         'ipHash',
+        'locale',
         'profile',
+        'welcomeEmail',
       ].sort(),
     );
   });
@@ -83,7 +95,15 @@ describe('joinWaitlist', () => {
   });
 
   it.each([
+    [{ ...valid, fullName: '' }, 'fullName'],
+    [{ ...valid, fullName: '   ' }, 'fullName'],
+    [{ ...valid, fullName: 'A' }, 'fullName'],
+    [{ ...valid, fullName: 'Ana'.repeat(40) }, 'fullName'],
+    [{ ...valid, fullName: 'R2D2' }, 'fullName'],
+    [{ ...valid, fullName: 'https://spam.example' }, 'fullName'],
+    [{ ...valid, fullName: '<script>' }, 'fullName'],
     [{ ...valid, email: 'ana.startup.pe' }, 'email'],
+    [{ ...valid, email: `${'a'.repeat(250)}@x.pe` }, 'email'],
     [{ ...valid, email: '' }, 'email'],
     [{ ...valid, profile: 'Investor' }, 'profile'],
     [{ ...valid, country: 'Atlantis' }, 'country'],
@@ -104,9 +124,11 @@ describe('joinWaitlist', () => {
     state.findUnique.mockResolvedValue({ id: 'existing' });
     expect(await joinWaitlist(null, form({ ...valid, profile: 'Funder' }))).toEqual({
       ok: true,
-      email: 'ana@startup.pe',
+      name: 'Ana',
     });
     expect(state.create).not.toHaveBeenCalled();
+    // No unsolicited resend to an address someone else may have typed.
+    expect(state.after).not.toHaveBeenCalled();
   });
 
   it('treats a concurrent duplicate (unique violation) as success', async () => {
@@ -148,7 +170,12 @@ describe('joinWaitlist', () => {
     expect(bad).toMatchObject({ ok: false, error: 'Check the highlighted fields.' });
     expect(bad.ok === false && bad.fieldErrors?.email).toMatch(/Check your email/);
     await joinWaitlist(null, form({ ...valid, locale: 'en' }));
-    expect(state.create.mock.calls[0]![0].data.consentVersion).toBe('waitlist-v1-en');
+    expect(state.create.mock.calls[0]![0].data).toMatchObject({
+      consentVersion: 'waitlist-v2-en',
+      locale: 'en',
+    });
+    const noName = await joinWaitlist(null, form({ ...valid, fullName: '', locale: 'en' }));
+    expect(noName.ok === false && noName.fieldErrors?.fullName).toBe('Enter your name.');
   });
 
   it('fails visibly, without leaking details, when the database is down', async () => {
@@ -156,5 +183,68 @@ describe('joinWaitlist', () => {
     const result = await joinWaitlist(null, form(valid));
     expect(result).toMatchObject({ ok: false });
     expect(JSON.stringify(result)).not.toContain('ECONNREFUSED');
+  });
+
+  it.each([
+    ['José Ñúñez', 'José'],
+    ['Zoë O’Brien-Smith', 'Zoë'],
+    ['María Fernanda de la Cruz', 'María'],
+    ['Jean-Luc Picard Jr.', 'Jean-Luc'],
+    ['Đặng Thị Hồng', 'Đặng'],
+    ['山田 太郎', '山田'],
+  ])('keeps accents, apostrophes and non-Latin scripts: %s', async (fullName, first) => {
+    expect(await joinWaitlist(null, form({ ...valid, fullName }))).toEqual({
+      ok: true,
+      name: first,
+    });
+    expect(state.create.mock.calls[0]![0].data.fullName).toBe(fullName.normalize('NFC'));
+  });
+
+  it('normalizes a decomposed name to NFC', async () => {
+    await joinWaitlist(null, form({ ...valid, fullName: 'José' }));
+    expect(state.create.mock.calls[0]![0].data.fullName).toBe('José');
+  });
+
+  it('queues exactly one welcome email for a new entry, sent after the response', async () => {
+    await joinWaitlist(null, form(valid));
+    expect(state.after).toHaveBeenCalledTimes(1);
+    expect(state.deliver).not.toHaveBeenCalled();
+    await state.after.mock.calls[0]![0]();
+    expect(state.deliver).toHaveBeenCalledWith('mail-1');
+  });
+
+  it('keeps the registration when the email worker throws', async () => {
+    state.deliver.mockRejectedValue(new Error('provider down'));
+    expect(await joinWaitlist(null, form(valid))).toMatchObject({ ok: true });
+    await expect(state.after.mock.calls[0]![0]()).resolves.toBeUndefined();
+  });
+
+  it('does not queue an email for a honeypot, invalid input or a concurrent duplicate', async () => {
+    await joinWaitlist(null, form({ ...valid, website: 'x' }));
+    await joinWaitlist(null, form({ ...valid, consent: '' }));
+    state.create.mockRejectedValueOnce(Object.assign(new Error('unique'), { code: 'P2002' }));
+    await joinWaitlist(null, form(valid));
+    expect(state.after).not.toHaveBeenCalled();
+  });
+
+  it('handles concurrent submissions of the same address as one entry', async () => {
+    state.create
+      .mockResolvedValueOnce({ welcomeEmail: { id: 'mail-1' } })
+      .mockRejectedValueOnce(Object.assign(new Error('unique'), { code: 'P2002' }));
+    const results = await Promise.all([
+      joinWaitlist(null, form(valid)),
+      joinWaitlist(null, form(valid)),
+    ]);
+    expect(results).toEqual([
+      { ok: true, name: 'Ana' },
+      { ok: true, name: 'Ana' },
+    ]);
+    expect(state.after).toHaveBeenCalledTimes(1);
+  });
+
+  it('never creates anything but a waitlist entry', async () => {
+    await joinWaitlist(null, form(valid));
+    const { data } = state.create.mock.calls[0]![0];
+    expect(JSON.stringify(data)).not.toMatch(/business|kyb|passport|wallet/i);
   });
 });

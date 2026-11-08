@@ -13,7 +13,9 @@ export type Action =
   | 'case.reject'
   | 'case.reopen'
   | 'taxId.reveal'
-  | 'staff.manage';
+  | 'staff.manage'
+  /** Early-access contacts (growth/research intake, not businesses or KYB). */
+  | 'waitlist.read';
 
 const REVIEWER: readonly Action[] = [
   'case.read',
@@ -23,7 +25,15 @@ const REVIEWER: readonly Action[] = [
 ];
 
 export const GRANTS: Record<StaffRole, readonly Action[]> = {
-  Owner: [...REVIEWER, 'case.approve', 'case.reject', 'case.reopen', 'staff.manage'],
+  // Contact data is not implied by case access: only Owners read the waitlist.
+  Owner: [
+    ...REVIEWER,
+    'case.approve',
+    'case.reject',
+    'case.reopen',
+    'staff.manage',
+    'waitlist.read',
+  ],
   Reviewer: REVIEWER,
   Approver: [...REVIEWER, 'case.approve', 'case.reject', 'case.reopen'],
   // Least privilege: managing people does not open anyone's case data. A

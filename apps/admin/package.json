@@ -14,6 +14,7 @@
     "auth:reissue:owners": "tsx scripts/bootstrap-owners.ts reissue",
     "qa:auth": "tsx scripts/qa-auth.ts",
     "qa:maker-checker": "tsx scripts/qa-maker-checker.ts",
+    "qa:waitlist-reader": "node --import ./scripts/server-only-stub.mjs --import tsx scripts/qa-waitlist-reader.ts",
     "qa:kyb-read": "node --env-file=.env --import tsx scripts/qa-kyb-read.ts"
   },
   "dependencies": {

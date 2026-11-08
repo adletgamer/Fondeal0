@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { Button, Field, SelectField } from '@fondealo/ui';
 import { joinWaitlist, type WaitlistResult } from '@/lib/actions/waitlist';
@@ -12,6 +13,7 @@ import {
   WAITLIST_DISCLAIMER,
   WAITLIST_DISCLAIMER_EN,
   WAITLIST_HONEYPOT_FIELD,
+  FULL_NAME_MAX,
   WAITLIST_PROFILES,
   WAITLIST_PROFILE_LABELS,
   WAITLIST_PROFILE_LABELS_EN,
@@ -20,6 +22,7 @@ import {
 } from '@/lib/waitlist';
 
 const FIELD_ID: Record<WaitlistField, string> = {
+  fullName: 'waitlist-name',
   email: 'waitlist-email',
   profile: 'waitlist-profile',
   country: 'waitlist-country',
@@ -30,6 +33,7 @@ const FIELD_ID: Record<WaitlistField, string> = {
 const COPY = {
   es: {
     labels: {
+      fullName: '¿Cómo te llamas?',
       email: 'Correo',
       profile: '¿Qué te describe mejor?',
       country: '¿Dónde está constituida tu empresa?',
@@ -38,19 +42,24 @@ const COPY = {
     },
     required: 'obligatorio',
     optional: 'opcional',
-    emailHint: 'Solo te escribiremos sobre el acceso anticipado.',
+    nameHint: 'Tu nombre, no el de tu empresa.',
+    emailHint: 'Te enviaremos un correo de bienvenida y novedades del acceso anticipado.',
+    next: 'Al unirte recibirás un correo de bienvenida del equipo fundador. Unirte no da acceso inmediato ni es una solicitud de financiamiento.',
     choose: 'Elige una opción…',
     honeypot: 'No completes este campo',
     interview:
       'Acepto que me inviten a una entrevista de 30 minutos para mejorar Fondealo (opcional).',
     submit: 'Unirme a la lista de espera',
     sending: 'Enviando…',
-    successTitle: '¡Listo, ya estás en la lista!',
-    success: (email: string) => [
-      'Te escribiremos a ',
-      email,
-      ' cuando abramos el acceso. No necesitas hacer nada más.',
-    ],
+    successTitle: (name: string) =>
+      name ? `¡Gracias por sumarte, ${name}!` : '¡Gracias por sumarte!',
+    successBody:
+      'Ya recibimos tu registro. Estamos construyendo Fondealo con una comunidad de personas que creen que crear confianza entre empresas debería ser más sencillo.',
+    successEmail:
+      'Si tu registro es nuevo, te enviaremos un mensaje de bienvenida. Revisa también la carpeta de promociones o spam.',
+    successThanks: 'Gracias por acompañarnos desde el comienzo.',
+    successSignature: '— Equipo fundador de Fondealo',
+    successBack: 'Volver al inicio',
     profiles: WAITLIST_PROFILE_LABELS,
     countries: WAITLIST_COUNTRY_LABELS,
     consentText: WAITLIST_CONSENT_TEXT,
@@ -58,6 +67,7 @@ const COPY = {
   },
   en: {
     labels: {
+      fullName: 'What is your name?',
       email: 'Email',
       profile: 'What describes you best?',
       country: 'Where is your company incorporated?',
@@ -66,18 +76,23 @@ const COPY = {
     },
     required: 'required',
     optional: 'optional',
-    emailHint: 'We will only write to you about early access.',
+    nameHint: 'Your own name, not your company’s.',
+    emailHint: 'We will send you a welcome email and early-access updates.',
+    next: 'After joining you will get a welcome email from the founding team. Joining does not grant immediate access and is not a financing application.',
     choose: 'Choose an option…',
     honeypot: 'Leave this field empty',
     interview: 'I agree to be invited to a 30-minute interview to improve Fondealo (optional).',
     submit: 'Join the waitlist',
     sending: 'Sending…',
-    successTitle: 'Done, you are on the list!',
-    success: (email: string) => [
-      'We will write to ',
-      email,
-      ' when access opens. You do not need to do anything else.',
-    ],
+    successTitle: (name: string) =>
+      name ? `Thank you for joining, ${name}!` : 'Thank you for joining!',
+    successBody:
+      'We have received your registration. We are building Fondealo with a community of people who believe building trust between businesses should be simpler.',
+    successEmail:
+      'If your registration is new, we will send you a welcome message. Please also check your promotions or spam folder.',
+    successThanks: 'Thank you for being with us from the start.',
+    successSignature: '— The Fondealo founding team',
+    successBack: 'Back to top',
     profiles: WAITLIST_PROFILE_LABELS_EN,
     countries: WAITLIST_COUNTRY_LABELS_EN,
     consentText: WAITLIST_CONSENT_TEXT_EN,
@@ -86,6 +101,7 @@ const COPY = {
 } as const;
 
 export interface WaitlistValues {
+  fullName: string;
   email: string;
   profile: string;
   country: string;
@@ -95,6 +111,7 @@ export interface WaitlistValues {
 }
 
 const EMPTY: WaitlistValues = {
+  fullName: '',
   email: '',
   profile: '',
   country: '',
@@ -137,34 +154,41 @@ export function WaitlistFormView({
   }, [result]);
 
   if (result?.ok) {
-    const [before, email, after] = t.success(result.email);
     return (
-      <div role="status" className="space-y-3 py-6">
+      <div role="status" aria-live="polite" className="py-6 text-center sm:py-8">
         <span
           aria-hidden
-          className="grid h-12 w-12 place-items-center rounded-full bg-brand-soft text-brand-text"
+          className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-brand-soft text-brand-text motion-safe:animate-[pulse_1.2s_ease-out_1]"
         >
-          <svg viewBox="0 0 16 16" width="22" height="22" fill="none">
+          <svg viewBox="0 0 16 16" width="26" height="26" fill="none">
             <path
               d="m3.5 8.5 3 3 6-7"
               stroke="currentColor"
               strokeWidth="1.8"
               strokeLinecap="round"
+              strokeLinejoin="round"
             />
           </svg>
         </span>
         <h3
           ref={successRef}
           tabIndex={-1}
-          className="text-xl font-semibold text-ink focus:outline-none"
+          className="mt-5 text-balance text-2xl font-semibold tracking-tight text-ink focus:outline-none"
         >
-          {t.successTitle}
+          {t.successTitle(result.name)}
         </h3>
-        <p className="text-base text-ink-muted">
-          {before}
-          <span className="font-medium text-ink">{email}</span>
-          {after}
-        </p>
+        <div className="mx-auto mt-4 max-w-md space-y-3 text-base leading-relaxed text-ink-muted">
+          <p>{t.successBody}</p>
+          <p>{t.successEmail}</p>
+          <p className="text-ink">{t.successThanks}</p>
+        </div>
+        <p className="mt-5 text-sm font-medium text-ink">{t.successSignature}</p>
+        <Link
+          href="/"
+          className="mt-6 inline-flex min-h-11 items-center text-sm font-medium text-brand-text underline underline-offset-4"
+        >
+          {t.successBack}
+        </Link>
       </div>
     );
   }
@@ -198,12 +222,30 @@ export function WaitlistFormView({
       ) : null}
 
       <Field
+        id={FIELD_ID.fullName}
+        name="fullName"
+        label={req(t.labels.fullName)}
+        autoComplete="name"
+        autoCapitalize="words"
+        spellCheck={false}
+        required
+        aria-required
+        maxLength={FULL_NAME_MAX}
+        value={values.fullName}
+        onChange={(e) => onChange({ fullName: e.target.value })}
+        error={fieldErrors.fullName}
+        hint={t.nameHint}
+        className={control}
+      />
+
+      <Field
         id={FIELD_ID.email}
         name="email"
         type="email"
         label={req(t.labels.email)}
         autoComplete="email"
         inputMode="email"
+        maxLength={254}
         required
         aria-required
         value={values.email}
@@ -258,6 +300,7 @@ export function WaitlistFormView({
         name="companyName"
         label={`${t.labels.companyName} (${t.optional})`}
         autoComplete="organization"
+        maxLength={120}
         value={values.companyName}
         onChange={(e) => onChange({ companyName: e.target.value })}
         error={fieldErrors.companyName}
@@ -311,7 +354,14 @@ export function WaitlistFormView({
         </label>
       </div>
 
-      <Button type="submit" size="lg" loading={pending} className="h-[52px] w-full">
+      <p className="text-sm text-ink-muted">{t.next}</p>
+      <Button
+        type="submit"
+        size="lg"
+        loading={pending}
+        disabled={pending}
+        className="h-[52px] w-full"
+      >
         {pending ? t.sending : t.submit}
       </Button>
       <p id="waitlist-note" className="text-sm text-ink-muted">

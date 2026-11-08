@@ -28,6 +28,7 @@ export function Shell({
           { href: '/businesses', label: 'Empresas' },
         ]
       : []),
+    ...(can(staff, 'waitlist.read') ? [{ href: '/waitlist', label: 'Lista de espera' }] : []),
     ...(can(staff, 'staff.manage')
       ? [
           { href: '/staff', label: 'Personal' },
