@@ -192,6 +192,11 @@ describe('landing claims', () => {
     expect(en.text).toContain('does not promise profits');
   });
 
+  it('does not offer to coordinate with advisers or entities (no such service)', () => {
+    expect(es.text).not.toMatch(/coordin/);
+    expect(en.text).not.toMatch(/coordinat/);
+  });
+
   it('never names a real company, fund or registry as a partner', () => {
     for (const phrase of ['sunat', 'sunarp', 'sbs', 'smv', 'cavali', 'interbank', 'bcp']) {
       expect(es.text).not.toMatch(new RegExp(`\\b${phrase}\\b`));

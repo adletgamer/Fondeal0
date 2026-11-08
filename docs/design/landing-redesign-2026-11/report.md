@@ -64,8 +64,9 @@ returns focus. Empty form submit returns the linked error summary with focus.
 
 1. **Inter vs Onest** for body text (brand book says Inter; Onest kept for
    app continuity). One-line swap.
-2. **Capital copy** says Fondealo "coordinates with advisers and authorised
-   entities". Confirm this service exists before launch, or soften it.
+2. ~~Capital copy~~ resolved: the owner confirmed Fondealo does not coordinate
+   with advisers or entities; the copy now says Fondealo helps prepare and the
+   company shares its information with whoever it chooses.
 3. **Legal pages** describe current practice only and need counsel review
    ("No vendemos tus datos", deletion by replying to email).
 4. **FAQ lead** tells people to reply to the welcome email; that relies on

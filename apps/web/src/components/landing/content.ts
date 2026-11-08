@@ -8,7 +8,8 @@
  *   or marked "Próxima etapa".
  * - "Verificado" only means a named source checked it. The hero passport is an
  *   illustrative view of the product, labelled as such, about "Tu empresa".
- * - Fondealo prepares and coordinates. It never lends, invests, intermediates,
+ * - Fondealo helps prepare. It does not coordinate with advisers or
+ *   entities (no such service today). It never lends, invests, intermediates,
  *   issues or places securities or tokens, and never promises investors,
  *   financing, a closed round or profits.
  */
@@ -305,12 +306,12 @@ const es: LandingContent = {
   },
   capital: {
     heading: 'Rondas y tokenización: preparación, no promesas.',
-    lead: 'Cuando tu empresa busque una ronda de inversión o evalúe tokenizar parte de su capital, el pasaporte será su punto de partida. Fondealo ayuda a preparar y coordinar; las operaciones reguladas las realizan entidades autorizadas.',
+    lead: 'Cuando tu empresa busque una ronda de inversión o evalúe tokenizar parte de su capital, el pasaporte será su punto de partida. Fondealo te ayuda a prepararte; las operaciones reguladas solo pueden realizarlas entidades autorizadas.',
     doTitle: 'Lo que hace Fondealo',
     doItems: [
       'Ordenar la información que suelen pedir inversionistas y financiadores.',
       'Explicar qué implica una ronda o una tokenización y qué suele requerir.',
-      'Coordinar con asesores y entidades autorizadas cuando tu caso lo necesite.',
+      'Dejar tu información lista para que tú la compartas con los asesores o entidades que elijas.',
     ],
     notTitle: 'Lo que Fondealo no hace',
     notItems: [
@@ -592,12 +593,12 @@ const en: LandingContent = {
   },
   capital: {
     heading: 'Rounds and tokenization: preparation, not promises.',
-    lead: 'When your company looks for an investment round or considers tokenizing part of its capital, the passport will be its starting point. Fondealo helps prepare and coordinate; regulated operations are carried out by authorised entities.',
+    lead: 'When your company looks for an investment round or considers tokenizing part of its capital, the passport will be its starting point. Fondealo helps you prepare; regulated operations can only be carried out by authorised entities.',
     doTitle: 'What Fondealo does',
     doItems: [
       'Organise the information investors and lenders usually ask for.',
       'Explain what a round or a tokenization involves and what it usually requires.',
-      'Coordinate with advisers and authorised entities when your case needs it.',
+      'Get your information ready for you to share with the advisers or entities you choose.',
     ],
     notTitle: 'What Fondealo does not do',
     notItems: [
