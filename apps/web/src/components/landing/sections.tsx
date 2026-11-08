@@ -565,17 +565,7 @@ export function LandingFooter({ locale, base = '' }: { locale: Locale; base?: st
                 <ul className="mt-3 space-y-1">
                   {col.links.map((l) => (
                     <li key={l.href}>
-                      {l.external ? (
-                        <a
-                          href={l.href}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex min-h-10 items-center text-sm text-l-mist transition-colors hover:text-l-ink"
-                        >
-                          {l.label}
-                          <span className="sr-only">{f.newTab}</span>
-                        </a>
-                      ) : l.href.startsWith('#') ? (
+                      {l.href.startsWith('#') ? (
                         <a
                           href={at(base, l.href)}
                           className="inline-flex min-h-10 items-center text-sm text-l-mist transition-colors hover:text-l-ink"

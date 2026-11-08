@@ -192,6 +192,13 @@ describe('landing claims', () => {
     expect(en.text).toContain('does not promise profits');
   });
 
+  it('never links to the source code repository', () => {
+    for (const p of [es, en]) {
+      expect(p.html).not.toMatch(/github\.com/i);
+      expect(p.text).not.toMatch(/código fuente|source code/);
+    }
+  });
+
   it('does not offer to coordinate with advisers or entities (no such service)', () => {
     expect(es.text).not.toMatch(/coordin/);
     expect(en.text).not.toMatch(/coordinat/);

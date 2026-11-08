@@ -37,7 +37,6 @@ export interface JourneyPath {
 export interface LinkItem {
   href: string;
   label: string;
-  external?: boolean;
 }
 
 export interface LandingContent {
@@ -119,7 +118,6 @@ export interface LandingContent {
     tagline: string;
     aria: string;
     columns: { title: string; links: LinkItem[] }[];
-    newTab: string;
     disclaimer: string;
     rights: string;
   };
@@ -390,11 +388,6 @@ const es: LandingContent = {
         links: [
           { href: '#lista', label: 'Solicitar acceso' },
           { href: '/onboarding', label: 'Iniciar sesión' },
-          {
-            href: 'https://github.com/adletgamer/Fondeal0',
-            label: 'Código fuente',
-            external: true,
-          },
         ],
       },
       {
@@ -405,7 +398,6 @@ const es: LandingContent = {
         ],
       },
     ],
-    newTab: ' (GitHub, en inglés, abre en una pestaña nueva)',
     disclaimer:
       'Fondealo no es una entidad financiera. No presta, no invierte ni intermedia inversiones, y no ofrece valores ni tokens.',
     rights: '© 2026 Fondealo',
@@ -677,11 +669,6 @@ const en: LandingContent = {
         links: [
           { href: '#lista', label: 'Request access' },
           { href: '/onboarding', label: 'Sign in' },
-          {
-            href: 'https://github.com/adletgamer/Fondeal0',
-            label: 'Source code',
-            external: true,
-          },
         ],
       },
       {
@@ -692,7 +679,6 @@ const en: LandingContent = {
         ],
       },
     ],
-    newTab: ' (GitHub, opens in a new tab)',
     disclaimer:
       'Fondealo is not a financial institution. It does not lend, invest or intermediate investments, and does not offer securities or tokens.',
     rights: '© 2026 Fondealo',
