@@ -1,7 +1,7 @@
 'use client';
 
 import { cn } from '@fondealo/ui';
-import { useId, useState } from 'react';
+import { useId, useState, type CSSProperties } from 'react';
 import type { LandingContent } from './content';
 import { TrustIcon } from './icons';
 
@@ -9,35 +9,44 @@ type Principle = LandingContent['trust']['principles'][number];
 
 /**
  * Principles as panels that widen when pointed at or focused (from `lg`); one
- * is always open. On smaller screens every panel shows its text.
+ * is always open. Each carries its own halftone render (public/landing, made
+ * by docs/design/landing-redesign-2026-11/art/trust_art.py). On smaller
+ * screens every panel shows its text.
  */
 export function TrustPanels({ items }: { items: Principle[] }) {
   const [active, setActive] = useState(0);
   const base = useId();
 
   return (
-    <ul className="grid gap-3 lg:flex lg:h-[360px] lg:gap-3">
+    <ul className="grid gap-3 lg:flex lg:h-[420px] lg:gap-3">
       {items.map((p, i) => {
         const on = active === i;
         return (
           <li
             key={p.id}
             onMouseEnter={() => setActive(i)}
+            data-on={on || undefined}
             className={cn(
-              'l-trust relative flex min-w-0 flex-col overflow-hidden rounded-[24px] p-6 ring-1 ring-inset sm:p-7',
+              'l-trust relative flex min-h-[280px] min-w-0 flex-col overflow-hidden rounded-[24px] p-6 ring-1 ring-inset sm:p-7',
               'lg:transition-[flex-grow,background-color] lg:duration-500 lg:ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none',
               on
                 ? 'bg-l-ink text-l-midnight ring-l-ink lg:flex-[3]'
                 : 'bg-l-ocean/70 text-l-ink ring-l-teal/45 lg:flex-1',
             )}
           >
+            {/* Halftone render of the principle, coloured by CSS (globals.css). */}
             <span
               aria-hidden
-              className="grid h-12 w-12 place-items-center rounded-2xl bg-l-midnight text-l-aqua"
+              className="l-trust-art"
+              style={{ '--art': `url(/landing/trust-${p.id}.webp)` } as CSSProperties}
+            />
+            <span
+              aria-hidden
+              className="relative grid h-12 w-12 place-items-center rounded-2xl bg-l-midnight text-l-aqua"
             >
               <TrustIcon id={p.id} />
             </span>
-            <div className="mt-8 lg:mt-auto">
+            <div className="relative mt-auto pt-8">
               <h3>
                 <button
                   type="button"

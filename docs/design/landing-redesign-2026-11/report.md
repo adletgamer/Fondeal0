@@ -111,3 +111,12 @@ change colour on hover) as references, and make our own graphics.
 
 Measured (local build, mobile profile): LCP 1.87 s, CLS 0.011, INP 160 ms,
 transfer 0.99 MB. Interaction captures: `after/interaction-*.jpg`.
+
+### Trust panels with generated art
+
+Each principle carries its own halftone render (padlock, revoke arrow,
+database, verified seal): ray-marched 3D shapes turned into dot masks by
+`art/trust_art.py`, saved as 1200px WebP alpha masks in
+`apps/web/public/landing/` (22–29 KB each) and coloured by CSS, so the same
+asset reads on the dark panels and on the light open panel. The globe data
+script is in `art/globe_data.py`.

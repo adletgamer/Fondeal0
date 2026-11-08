@@ -581,6 +581,55 @@ html {
   }
 }
 
+/* ---- Trust panels: a halftone render behind each principle. ---- */
+.l-trust-art {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgb(var(--l-aqua-text)), rgb(var(--l-teal)));
+  -webkit-mask: var(--art) no-repeat;
+  mask: var(--art) no-repeat;
+  -webkit-mask-size: auto 190px;
+  mask-size: auto 190px;
+  -webkit-mask-position: calc(100% + 28px) 0;
+  mask-position: calc(100% + 28px) 0;
+  opacity: 0.8;
+  transition:
+    opacity 0.45s var(--l-ease),
+    -webkit-mask-size 0.6s var(--l-ease),
+    mask-size 0.6s var(--l-ease),
+    -webkit-mask-position 0.6s var(--l-ease),
+    mask-position 0.6s var(--l-ease);
+}
+/* Keep titles legible over the art on the dark panels. */
+.l-trust:not([data-on])::before {
+  content: '';
+  position: absolute;
+  inset: 62% 0 0;
+  background: linear-gradient(to bottom, transparent, rgb(var(--l-ocean) / 0.9) 75%);
+  pointer-events: none;
+}
+.l-trust[data-on] .l-trust-art {
+  background: linear-gradient(160deg, rgb(var(--l-electric)), rgb(var(--l-ocean)));
+  opacity: 0.9;
+}
+@media (min-width: 1024px) {
+  .l-trust-art {
+    -webkit-mask-size: auto 56%;
+    mask-size: auto 56%;
+    -webkit-mask-position: 50% 38%;
+    mask-position: 50% 38%;
+    opacity: 1;
+  }
+  .l-trust[data-on] .l-trust-art {
+    -webkit-mask-size: auto 72%;
+    mask-size: auto 72%;
+    -webkit-mask-position: 104% 12%;
+    mask-position: 104% 12%;
+    opacity: 1;
+  }
+}
+
 /* ---- Hero entrance: one orchestrated sequence, plays once. ---- */
 @keyframes l-rise {
   from {
@@ -660,6 +709,7 @@ html {
     animation: none !important;
   }
   .l-nav-bar,
+  .l-trust-art,
   .why-panel,
   .why-panel::after,
   .why-panel svg *,
