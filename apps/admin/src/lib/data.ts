@@ -65,6 +65,7 @@ interface QueueRow {
   status: CaseStatus;
   assignedTo: string | null;
   preparedBy: string | null;
+  preparedByPersonId: string | null;
   consentVersion: string | null;
 }
 
@@ -95,9 +96,10 @@ const detailArgs = Prisma.validator<Prisma.KybSubmissionDefaultArgs>()({
         toStatus: true,
         expiresAt: true,
         preparedByStaffId: true,
+        preparedBy: { select: { personId: true } },
         actorStaffId: true,
         decidedAt: true,
-        actor: { select: { email: true } },
+        actor: { select: { email: true, personId: true } },
       },
       orderBy: [{ decidedAt: 'desc' }, { id: 'desc' }],
       take: 200,
@@ -190,6 +192,9 @@ function detailView(row: DetailRow, now: Date): CaseView {
     status: statusOf(row, now),
     assignedTo: claim?.actor.email ?? null,
     preparedBy: latest?.preparedByStaffId ?? claim?.actorStaffId ?? null,
+    preparedByPersonId: latest?.preparedByStaffId
+      ? (latest.preparedBy?.personId ?? null)
+      : (claim?.actor.personId ?? null),
     representative: {
       name: safeField(row.fields, 'representativeName') || 'No declarado',
       role: safeField(row.fields, 'representativeRelationship') || 'No declarado',
@@ -275,6 +280,7 @@ export async function listCases(
       SELECT s.id, s."createdAt", s."consentVersion", b."legalName", b.country,
              RIGHT(b."taxId", 4) AS "taxTail", b.sector, b."foundedYear",
              assignee.email AS "assignedTo", claim."actorStaffId" AS "preparedBy",
+             assignee."personId" AS "preparedByPersonId",
              COALESCE(CASE WHEN d."toStatus" = 'Approved' AND d."expiresAt" <= ${now}
                            THEN 'ReviewDue' ELSE d."toStatus"::text END, 'Received') AS status
         FROM "KybSubmission" s
@@ -302,7 +308,7 @@ export async function listCases(
   const rows = await sanitizedRead(() =>
     db.$queryRaw<QueueRow[]>(
       Prisma.sql`${base} SELECT id, "legalName", country, "taxTail", sector, "foundedYear",
-                       "createdAt" AS "submittedAt", status, "assignedTo", "preparedBy", "consentVersion"
+                       "createdAt" AS "submittedAt", status, "assignedTo", "preparedBy", "preparedByPersonId", "consentVersion"
                   FROM case_rows WHERE status IN (${Prisma.join(FILTER_STATUSES[filter]!)})
                  ORDER BY "createdAt" ASC, id ASC
                  LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`,
@@ -322,6 +328,7 @@ export async function listCases(
       status: row.status,
       assignedTo: row.assignedTo,
       preparedBy: row.preparedBy,
+      preparedByPersonId: row.preparedByPersonId,
       representative: { name: '', role: '', documentTail: '' },
       consentVersion: row.consentVersion ?? 'No registrado',
       evidence: [],

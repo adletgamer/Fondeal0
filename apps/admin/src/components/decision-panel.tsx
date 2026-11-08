@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useRef, useState } from 'react';
 import { Button, cn } from '@fondealo/ui';
-import { validateDecision } from '@/lib/kyb/decision';
+import { makerCheckerError, validateDecision } from '@/lib/kyb/decision';
 import { actionFor, can } from '@/lib/kyb/authz';
 import { POLICY_ITEMS, POLICY_VERSION, SOURCE_LABEL, acceptedSources } from '@/lib/kyb/policy';
 import { reasonCode, reasonsFor } from '@/lib/kyb/reason-codes';
@@ -48,6 +48,7 @@ export function DecisionPanel({
   status,
   actor,
   preparedBy,
+  preparedByPersonId,
   separation,
   env,
   capabilities,
@@ -56,6 +57,7 @@ export function DecisionPanel({
   status: CaseStatus;
   actor: Actor;
   preparedBy: string | null;
+  preparedByPersonId: string | null;
   separation: SeparationMode;
   env: AdminEnv;
   capabilities: { persistsDecisions: boolean; queuesPassportIssuance: boolean };
@@ -70,6 +72,14 @@ export function DecisionPanel({
   const uid = useId();
 
   const kinds = allowedKinds(status).filter((kind) => can(actor, actionFor(kind)));
+  // Explain a maker-checker block before the reviewer fills in the checklist.
+  const decides = kinds.includes('Approve') || kinds.includes('Reject');
+  const blockedReason = decides
+    ? makerCheckerError({ kind: 'Approve', actor, preparedBy, preparedByPersonId, separation })
+    : null;
+  const samePreparer =
+    preparedBy !== null &&
+    (preparedBy === actor.id || (actor.personId != null && actor.personId === preparedByPersonId));
   const sources = acceptedSources(env);
 
   const check = useMemo(
@@ -80,6 +90,7 @@ export function DecisionPanel({
             from: status,
             actor,
             preparedBy,
+            preparedByPersonId,
             separation,
             checklist: Object.values(answers),
             reasonCodes: reasons,
@@ -87,7 +98,7 @@ export function DecisionPanel({
             env,
           })
         : null,
-    [kind, status, actor, preparedBy, separation, answers, reasons, note, env],
+    [kind, status, actor, preparedBy, preparedByPersonId, separation, answers, reasons, note, env],
   );
 
   function go(next: Stage) {
@@ -141,7 +152,12 @@ export function DecisionPanel({
           Modo de práctica · las decisiones de esta vista no se guardan.
         </p>
       ) : null}
-      {separation === 'solo' && preparedBy === actor.id ? (
+      {blockedReason ? (
+        <p role="note" className="mt-3 rounded-xl bg-gold-soft p-3 text-[13px] text-gold-text">
+          No puedes aprobar ni rechazar este caso. {blockedReason}
+        </p>
+      ) : null}
+      {separation === 'solo' && samePreparer ? (
         <p className="mt-3 rounded-xl bg-gold-soft p-3 text-[13px] text-gold-text">
           Modo de un solo operador (Testnet): preparaste este caso y también puedes decidirlo. En
           producción debe decidirlo otra persona.

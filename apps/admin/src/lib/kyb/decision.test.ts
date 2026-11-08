@@ -1,10 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { validateDecision, type DecisionInput } from './decision';
+import {
+  MAKER_CHECKER_MESSAGES,
+  makerCheckerError,
+  validateDecision,
+  type DecisionInput,
+} from './decision';
 import { REQUIRED_ITEM_IDS } from './policy';
 import type { ChecklistAnswer, EvidenceSource } from './types';
 
-const approver = { id: 'a1', roles: ['Approver'] as const, status: 'Active' as const };
-const reviewer = { id: 'r1', roles: ['Reviewer'] as const, status: 'Active' as const };
+const approver = {
+  id: 'a1',
+  personId: 'person-a',
+  roles: ['Approver'] as const,
+  status: 'Active' as const,
+};
+const reviewer = {
+  id: 'r1',
+  personId: 'person-r',
+  roles: ['Reviewer'] as const,
+  status: 'Active' as const,
+};
 const NOTE = 'Consulté la ficha RUC en el portal tributario el 22/10.';
 
 const confirmed = (source: EvidenceSource, note = NOTE): ChecklistAnswer[] =>
@@ -15,6 +30,7 @@ const base = (over: Partial<DecisionInput>): DecisionInput => ({
   from: 'InReview',
   actor: approver,
   preparedBy: 'r1',
+  preparedByPersonId: 'person-r',
   separation: 'enforced',
   checklist: confirmed('official-registry'),
   reasonCodes: [],
@@ -192,12 +208,17 @@ describe('roles and separation of duties', () => {
   });
 
   it('whoever prepared the case cannot approve or reject it when enforced', () => {
-    const r = validateDecision(base({ preparedBy: approver.id }));
+    const r = validateDecision(base({ preparedBy: approver.id, preparedByPersonId: 'person-a' }));
     expect(r.ok).toBe(false);
     expect(errors(r).join(' ')).toContain('otra persona');
     expect(
       validateDecision(
-        base({ kind: 'Reject', preparedBy: approver.id, reasonCodes: ['TAX_ID_INACTIVE'] }),
+        base({
+          kind: 'Reject',
+          preparedBy: approver.id,
+          preparedByPersonId: 'person-a',
+          reasonCodes: ['TAX_ID_INACTIVE'],
+        }),
       ).ok,
     ).toBe(false);
   });
@@ -216,5 +237,90 @@ describe('roles and separation of duties', () => {
         }),
       ).ok,
     ).toBe(true);
+  });
+
+  // One human, two Owner accounts (PR #38): accounts are not people.
+  const ownerA = {
+    id: 'owner-a',
+    personId: 'person-owner',
+    roles: ['Owner'] as const,
+    status: 'Active' as const,
+  };
+  const ownerB = {
+    id: 'owner-b',
+    personId: 'person-owner',
+    roles: ['Owner'] as const,
+    status: 'Active' as const,
+  };
+
+  it('two accounts of the same person cannot prepare and approve the same case', () => {
+    const r = validateDecision(
+      base({ actor: ownerB, preparedBy: ownerA.id, preparedByPersonId: ownerA.personId }),
+    );
+    expect(r.ok).toBe(false);
+    expect(errors(r)).toContain(MAKER_CHECKER_MESSAGES.samePerson);
+    expect(errors(r).join(' ')).toContain('segundo aprobador humano');
+  });
+
+  it('two accounts of the same person cannot prepare and reject the same case', () => {
+    const r = validateDecision(
+      base({
+        kind: 'Reject',
+        actor: ownerA,
+        preparedBy: ownerB.id,
+        preparedByPersonId: ownerB.personId,
+        reasonCodes: ['TAX_ID_INACTIVE'],
+      }),
+    );
+    expect(errors(r)).toContain(MAKER_CHECKER_MESSAGES.samePerson);
+  });
+
+  it('two different people with the right permissions can complete the case', () => {
+    expect(
+      validateDecision(
+        base({ actor: approver, preparedBy: ownerA.id, preparedByPersonId: ownerA.personId }),
+      ).ok,
+    ).toBe(true);
+    expect(
+      validateDecision(base({ actor: ownerA, preparedBy: 'r1', preparedByPersonId: 'person-r' }))
+        .ok,
+    ).toBe(true);
+  });
+
+  it('mirrors PostgreSQL: no recorded preparer blocks an enforced decision', () => {
+    const r = validateDecision(base({ preparedBy: null, preparedByPersonId: null }));
+    expect(errors(r)).toContain(MAKER_CHECKER_MESSAGES.noPreparer);
+    expect(validateDecision(base({ preparedBy: 'r1', preparedByPersonId: null })).ok).toBe(false);
+  });
+
+  it('mirrors PostgreSQL: a decider without a person cannot prove separation', () => {
+    const r = validateDecision(base({ actor: { ...approver, personId: null } }));
+    expect(errors(r)).toContain(MAKER_CHECKER_MESSAGES.noIdentity);
+  });
+
+  it('solo mode still lets one person decide, and only solo', () => {
+    expect(
+      makerCheckerError({
+        kind: 'Approve',
+        actor: ownerB,
+        preparedBy: ownerA.id,
+        preparedByPersonId: ownerA.personId,
+        separation: 'solo',
+      }),
+    ).toBeNull();
+  });
+
+  it('same-person separation does not block claiming or asking for information', () => {
+    for (const kind of ['Claim', 'RequestInformation'] as const) {
+      expect(
+        makerCheckerError({
+          kind,
+          actor: ownerB,
+          preparedBy: ownerA.id,
+          preparedByPersonId: ownerA.personId,
+          separation: 'enforced',
+        }),
+      ).toBeNull();
+    }
   });
 });

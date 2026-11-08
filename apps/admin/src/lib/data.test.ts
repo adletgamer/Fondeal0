@@ -113,6 +113,7 @@ describe('KYB case reader', () => {
         status: 'Received',
         assignedTo: null,
         preparedBy: null,
+        preparedByPersonId: null,
         consentVersion: null,
       },
     ]);

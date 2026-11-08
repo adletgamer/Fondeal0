@@ -37,6 +37,8 @@ export interface CaseView {
   assignedTo: string | null;
   /** Staff id of whoever claimed and prepared the case. */
   preparedBy: string | null;
+  /** The human (`AdminPerson`) behind `preparedBy`; maker-checker compares people. */
+  preparedByPersonId: string | null;
   representative: { name: string; role: string; documentTail: string };
   consentVersion: string;
   evidence: EvidenceView[];

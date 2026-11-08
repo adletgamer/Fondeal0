@@ -91,13 +91,60 @@ function ceremonyMetadata(target: OwnerCeremonyTarget | null) {
     : {};
 }
 
-/** Concurrent attempts race on AdminBootstrap.id=1; only one can create Owners. */
+const OWNER_INVITE_SUBJECT = 'Activar acceso Owner de Fondealo Admin';
+
+/** Delivery outcome per Owner account. Never carries addresses or links. */
+export type OwnerDelivery = { account: number; delivered: boolean };
+
+/**
+ * Sends one Owner link and audits the outcome. A failure is recorded and
+ * reported, never thrown, so one bad delivery cannot strand the other account;
+ * the operator recovers with `auth:reissue:owners`.
+ */
+async function deliverOwnerInvite(args: {
+  account: number;
+  authUserId: string;
+  email: string;
+  token: string;
+  sentAction: 'owner.invitation.sent' | 'owner.invitation.reissued';
+  target: OwnerCeremonyTarget | null;
+  deliver: typeof sendAdminMail;
+}): Promise<OwnerDelivery> {
+  const url = new URL('/activate', process.env.ADMIN_AUTH_URL!);
+  url.searchParams.set('token', args.token);
+  let failure: string | null = null;
+  try {
+    await args.deliver(args.email, OWNER_INVITE_SUBJECT, url.toString());
+  } catch (error) {
+    failure = error instanceof Error ? error.message : 'unknown';
+  }
+  await prisma.adminAuthAudit.create({
+    data: {
+      authUserId: args.authUserId,
+      action: failure ? 'owner.invitation.delivery_failed' : args.sentAction,
+      metadata: {
+        ...ceremonyMetadata(args.target),
+        account: args.account,
+        ...(failure ? { reason: failure.slice(0, 120) } : {}),
+      },
+    },
+  });
+  return { account: args.account, delivered: failure === null };
+}
+
+/**
+ * Concurrent attempts race on AdminBootstrap.id=1; only one can create Owners.
+ * Mail goes out only after the transaction commits, so a delivery failure
+ * leaves both Owners pending (Suspended, unverified, invitation unconsumed)
+ * and recoverable through `reissuePendingOwnerInvites`, never duplicated.
+ */
 export async function bootstrapOwners(
   emails: [string, string],
   deliver: typeof sendAdminMail = sendAdminMail,
-): Promise<void> {
+): Promise<OwnerDelivery[]> {
   const target = ownerOperationTarget();
   const invitations = emails.map(() => newInvitation());
+  const authUserIds = emails.map(() => randomUUID());
   await prisma.$transaction(async (tx) => {
     if (await tx.adminBootstrap.findUnique({ where: { id: 1 } })) {
       throw new Error('Owners have already been bootstrapped');
@@ -106,11 +153,12 @@ export async function bootstrapOwners(
       throw new Error('Owner records already exist');
     }
     await tx.adminBootstrap.create({ data: { id: 1 } });
+    // One human, two accounts: both Owners share this AdminPerson.
     const person = await tx.adminPerson.create({ data: {} });
     for (let i = 0; i < emails.length; i++) {
       const email = emails[i]!;
       const invitation = invitations[i]!;
-      const authUserId = randomUUID();
+      const authUserId = authUserIds[i]!;
       await tx.user.create({
         data: { id: authUserId, name: 'Owner', email, emailVerified: false },
       });
@@ -136,53 +184,72 @@ export async function bootstrapOwners(
     });
   });
 
-  const baseURL = process.env.ADMIN_AUTH_URL!;
+  const results: OwnerDelivery[] = [];
   for (let i = 0; i < emails.length; i++) {
-    const email = emails[i]!;
-    const invitation = invitations[i]!;
-    const url = new URL('/activate', baseURL);
-    url.searchParams.set('token', invitation.token);
-    await deliver(email, 'Activar acceso Owner de Fondealo Admin', url.toString());
+    results.push(
+      await deliverOwnerInvite({
+        account: i + 1,
+        authUserId: authUserIds[i]!,
+        email: emails[i]!,
+        token: invitations[i]!.token,
+        sentAction: 'owner.invitation.sent',
+        target,
+        deliver,
+      }),
+    );
   }
+  return results;
 }
 
-/** Reissues only existing pending invitations after delivery failure or expiry. */
+/**
+ * Reissues only existing pending invitations after delivery failure or expiry.
+ * It never creates people, accounts or roles: it rotates the token of each
+ * Owner that has not activated yet, which also voids any earlier link.
+ */
 export async function reissuePendingOwnerInvites(
   emails: [string, string],
   deliver: typeof sendAdminMail = sendAdminMail,
-): Promise<void> {
+): Promise<OwnerDelivery[]> {
   const target = ownerOperationTarget();
+  if (!(await prisma.adminBootstrap.findUnique({ where: { id: 1 } }))) {
+    throw new Error('Owners have not been bootstrapped');
+  }
   const owners = await prisma.staffMember.findMany({
     where: { roles: { has: 'Owner' } },
     include: { authUser: true },
+    orderBy: { createdAt: 'asc' },
   });
   if (
     owners.length !== 2 ||
+    owners.some((owner) => !owner.personId) ||
     owners[0]!.personId !== owners[1]!.personId ||
     owners.some((owner) => !owner.authUserId || !emails.includes(owner.email))
   ) {
     throw new Error('Owner identity does not match bootstrap configuration');
   }
+  const results: OwnerDelivery[] = [];
   for (const owner of owners) {
     if (owner.status !== 'Suspended' || !owner.authUserId || owner.authUser?.emailVerified)
       continue;
     const invitation = newInvitation();
     const updated = await prisma.adminInvitation.updateMany({
       where: { authUserId: owner.authUserId, consumedAt: null },
-      data: { tokenHash: invitation.tokenHash, expiresAt: invitation.expiresAt, consumedAt: null },
+      data: { tokenHash: invitation.tokenHash, expiresAt: invitation.expiresAt },
     });
     if (updated.count !== 1) throw new Error('Pending Owner invitation is missing');
-    const url = new URL('/activate', process.env.ADMIN_AUTH_URL!);
-    url.searchParams.set('token', invitation.token);
-    await deliver(owner.email, 'Activar acceso Owner de Fondealo Admin', url.toString());
-    await prisma.adminAuthAudit.create({
-      data: {
+    results.push(
+      await deliverOwnerInvite({
+        account: emails.indexOf(owner.email) + 1,
         authUserId: owner.authUserId,
-        action: 'owner.invitation.reissued',
-        metadata: ceremonyMetadata(target),
-      },
-    });
+        email: owner.email,
+        token: invitation.token,
+        sentAction: 'owner.invitation.reissued',
+        target,
+        deliver,
+      }),
+    );
   }
+  return results;
 }
 
 export async function activateInvitation(token: string, password: string): Promise<boolean> {

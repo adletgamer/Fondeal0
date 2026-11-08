@@ -76,6 +76,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
               status: staff.status,
             }}
             preparedBy={c.preparedBy}
+            preparedByPersonId={c.preparedByPersonId}
             separation={separationMode()}
             env={env}
             capabilities={CAPABILITIES}
