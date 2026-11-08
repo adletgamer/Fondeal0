@@ -37,12 +37,15 @@ export const WAITLIST_COUNTRY_LABELS: Record<WaitlistCountry, string> = {
   NotIncorporated: 'Aún no está constituida',
 };
 
-/** Bump whenever WAITLIST_CONSENT_TEXT changes; stored with every entry. */
-export const WAITLIST_CONSENT_VERSION = 'waitlist-v1';
+/**
+ * Bump whenever WAITLIST_CONSENT_TEXT changes; stored with every entry.
+ * v2 (2026-11-08): adds the contact's name and the one acknowledgement email.
+ */
+export const WAITLIST_CONSENT_VERSION = 'waitlist-v2';
 
 /** Pending legal review (plan §7, §11). Shown next to the required checkbox. */
 export const WAITLIST_CONSENT_TEXT =
-  'Acepto que Fondealo use mi correo, perfil y país de constitución para avisarme del acceso anticipado y, si lo marco abajo, invitarme a una entrevista. Puedo pedir que borren mis datos cuando quiera.';
+  'Acepto que Fondealo use mi nombre, correo, perfil y país de constitución para confirmar mi registro con un correo de bienvenida, avisarme del acceso anticipado y, si lo marco abajo, invitarme a una entrevista. Puedo pedir que borren mis datos cuando quiera.';
 
 export const WAITLIST_DISCLAIMER =
   'Unirte a la lista no es una solicitud de financiamiento. Fondealo no presta, no invierte ni intermedia inversiones.';
@@ -50,7 +53,31 @@ export const WAITLIST_DISCLAIMER =
 /** Honeypot field name: real people never see or fill it. */
 export const WAITLIST_HONEYPOT_FIELD = 'website';
 
-export type WaitlistField = 'email' | 'profile' | 'country' | 'companyName' | 'consent';
+export type WaitlistField =
+  'fullName' | 'email' | 'profile' | 'country' | 'companyName' | 'consent';
+
+/** Limits for the contact's name (a person, not the company). */
+export const FULL_NAME_MIN = 2;
+export const FULL_NAME_MAX = 100;
+
+/**
+ * Normalizes a person's name without anglicizing it: Unicode NFC, trimmed,
+ * inner whitespace collapsed. Accents, ñ, apostrophes, hyphens and dots stay.
+ * Returns null when it is not a plausible name (no letter, digits, symbols,
+ * control characters, URLs or out of bounds).
+ */
+export function normalizeFullName(raw: string): string | null {
+  const name = raw.normalize('NFC').replace(/\s+/gu, ' ').trim();
+  if (name.length < FULL_NAME_MIN || name.length > FULL_NAME_MAX) return null;
+  if (!/^[\p{L}\p{M}][\p{L}\p{M}'’.\- ]*$/u.test(name)) return null;
+  return name;
+}
+
+/** First word of a stored name, for greetings. Never invents one. */
+export function firstName(fullName: string | null | undefined): string | null {
+  const first = fullName?.trim().split(' ')[0];
+  return first ? first : null;
+}
 
 export type WaitlistLocale = 'es' | 'en';
 
@@ -71,7 +98,7 @@ export const WAITLIST_COUNTRY_LABELS_EN: Record<WaitlistCountry, string> = {
 
 /** English consent copy is a different text, so it carries its own version. */
 export const WAITLIST_CONSENT_TEXT_EN =
-  'I agree that Fondealo may use my email, profile and country of incorporation to tell me about early access and, if I tick the box below, to invite me to an interview. I can ask for my data to be deleted at any time.';
+  'I agree that Fondealo may use my name, email, profile and country of incorporation to confirm my registration with a welcome email, tell me about early access and, if I tick the box below, invite me to an interview. I can ask for my data to be deleted at any time.';
 
 export const WAITLIST_DISCLAIMER_EN =
   'Joining the list is not a financing application. Fondealo does not lend, invest or intermediate investments.';
@@ -81,6 +108,8 @@ export const waitlistConsentVersion = (locale: WaitlistLocale) =>
 
 /** Server messages by key, so the action answers in the visitor's language. */
 export type WaitlistMessageKey =
+  | 'fullName.required'
+  | 'fullName.invalid'
   | 'email.required'
   | 'email.long'
   | 'email.invalid'
@@ -94,6 +123,9 @@ export type WaitlistMessageKey =
 
 export const WAITLIST_MESSAGES: Record<WaitlistLocale, Record<WaitlistMessageKey, string>> = {
   es: {
+    'fullName.required': 'Escribe tu nombre.',
+    'fullName.invalid':
+      'Revisa tu nombre: usa entre 2 y 100 caracteres, solo letras, espacios, apóstrofos, puntos o guiones.',
     'email.required': 'Escribe tu correo.',
     'email.long': 'Revisa tu correo. Parece demasiado largo.',
     'email.invalid': 'Revisa tu correo. Parece que le falta algo, por ejemplo la @.',
@@ -106,6 +138,9 @@ export const WAITLIST_MESSAGES: Record<WaitlistLocale, Record<WaitlistMessageKey
     unavailable: 'No pudimos guardar tus datos. Revisa tu conexión e inténtalo de nuevo.',
   },
   en: {
+    'fullName.required': 'Enter your name.',
+    'fullName.invalid':
+      'Check your name: use 2 to 100 characters, only letters, spaces, apostrophes, dots or hyphens.',
     'email.required': 'Enter your email.',
     'email.long': 'Check your email. It looks too long.',
     'email.invalid': 'Check your email. It seems to be missing something, such as the @.',

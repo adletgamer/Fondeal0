@@ -18,6 +18,8 @@ const EVENT_LABELS: Record<string, string> = {
   'auth.mfa.backup.verified': 'Código de respaldo utilizado',
   'auth.password.reset.requested': 'Recuperación solicitada',
   'auth.password.reset.completed': 'Contraseña restablecida',
+  'waitlist.list.viewed': 'Lista de espera consultada',
+  'waitlist.entry.viewed': 'Registro de lista de espera consultado',
 };
 
 export default async function AuditPage() {

@@ -656,6 +656,11 @@ model WaitlistEntry {
   email          String          @unique
   profile        WaitlistProfile
   country        WaitlistCountry
+  /// The contact person's own name as typed (NFC, trimmed). Null for rows
+  /// created before it was collected; never guessed. Not the company name.
+  fullName       String?
+  /// Language of the form, used for the acknowledgement email.
+  locale         String?
   companyName    String?
   interviewOptIn Boolean         @default(false)
   consentVersion String
@@ -666,9 +671,46 @@ model WaitlistEntry {
   unsubscribedAt DateTime?
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
+  welcomeEmail   WaitlistEmail?
 
   @@index([ipHash, createdAt])
   @@index([profile])
+  @@index([createdAt])
+}
+
+/// Where a transactional email stands. `Sent` means the provider accepted it;
+/// only a provider webhook moves it to `Delivered` or `Bounced`.
+enum WaitlistEmailStatus {
+  Pending
+  Sent
+  Failed
+  Delivered
+  Bounced
+}
+
+/// Outbox for the one welcome email of a new waitlist entry. Created in the
+/// same transaction as the entry, so a registration is never lost because the
+/// provider is down, and sent at most once (unique entry, idempotency key).
+/// Sending it does not verify the address.
+model WaitlistEmail {
+  id                String              @id @default(cuid())
+  entryId           String              @unique
+  entry             WaitlistEntry       @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  status            WaitlistEmailStatus @default(Pending)
+  attempts          Int                 @default(0)
+  nextAttemptAt     DateTime?           @default(now())
+  /// Short lease so two workers never send the same row at once.
+  lockedUntil       DateTime?
+  providerMessageId String?             @unique
+  /// Short, non-sensitive reason (HTTP status or error class).
+  lastError         String?
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  bouncedAt         DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  @@index([status, nextAttemptAt])
 }
 
 /// Back-office roles. A person may hold several (docs/adr/0011-admin-back-office-and-decision-authority.md).

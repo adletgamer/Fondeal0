@@ -2,6 +2,7 @@
 
 import { createHmac } from 'node:crypto';
 import { headers } from 'next/headers';
+import { after } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@fondealo/database';
 import { describeError } from '@/lib/auth/session';
@@ -10,14 +11,18 @@ import {
   WAITLIST_HONEYPOT_FIELD,
   WAITLIST_MESSAGES,
   WAITLIST_PROFILES,
+  firstName,
+  normalizeFullName,
   waitlistConsentVersion,
   type WaitlistField,
   type WaitlistLocale,
   type WaitlistMessageKey,
 } from '@/lib/waitlist';
+import { deliverWelcomeEmail } from '@/lib/waitlist-email/deliver';
 
+/** `name` is the visitor's own first name, echoed back for the thank-you screen. */
 export type WaitlistResult =
-  | { ok: true; email: string }
+  | { ok: true; name: string }
   | { ok: false; error: string; fieldErrors?: Partial<Record<WaitlistField, string>> };
 
 /** At most this many new entries per hashed IP inside the window. */
@@ -25,6 +30,19 @@ const RATE_LIMIT = 5;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 
 const waitlistSchema = z.object({
+  fullName: z
+    .string()
+    .trim()
+    .min(1, 'fullName.required')
+    .max(400, 'fullName.invalid')
+    .transform((value, ctx) => {
+      const name = normalizeFullName(value);
+      if (!name) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'fullName.invalid' });
+        return z.NEVER;
+      }
+      return name;
+    }),
   email: z
     .string()
     .trim()
@@ -72,18 +90,15 @@ export async function joinWaitlist(
   formData: FormData,
 ): Promise<WaitlistResult> {
   if (String(formData.get(WAITLIST_HONEYPOT_FIELD) ?? '').trim() !== '') {
-    return {
-      ok: true,
-      email: String(formData.get('email') ?? '')
-        .trim()
-        .toLowerCase(),
-    };
+    const name = normalizeFullName(String(formData.get('fullName') ?? ''));
+    return { ok: true, name: firstName(name) ?? '' };
   }
 
   const locale: WaitlistLocale = formData.get('locale') === 'en' ? 'en' : 'es';
   const t = WAITLIST_MESSAGES[locale];
 
   const parsed = waitlistSchema.safeParse({
+    fullName: formData.get('fullName') ?? '',
     email: formData.get('email') ?? '',
     profile: formData.get('profile') ?? undefined,
     country: formData.get('country') ?? undefined,
@@ -100,6 +115,7 @@ export async function joinWaitlist(
     return { ok: false, error: t.summary, fieldErrors };
   }
   const d = parsed.data;
+  const success: WaitlistResult = { ok: true, name: firstName(d.fullName) ?? d.fullName };
 
   try {
     const ipHash = await clientIpHash();
@@ -117,9 +133,13 @@ export async function joinWaitlist(
       select: { id: true },
     });
     if (!existing) {
-      await prisma.waitlistEntry.create({
+      // Entry and its welcome email in one write: the email is only ever
+      // queued for a registration that was really saved, and never twice.
+      const created = await prisma.waitlistEntry.create({
         data: {
           email: d.email,
+          fullName: d.fullName,
+          locale,
           profile: d.profile,
           country: d.country,
           companyName: d.companyName ?? null,
@@ -127,13 +147,28 @@ export async function joinWaitlist(
           consentVersion: waitlistConsentVersion(locale),
           consentAt: new Date(),
           ipHash,
+          welcomeEmail: { create: {} },
         },
+        select: { welcomeEmail: { select: { id: true } } },
       });
+      const emailId = created.welcomeEmail?.id;
+      // After the response: a slow or failing provider never delays or fails
+      // the registration. The cron retries anything left pending.
+      if (emailId) {
+        after(async () => {
+          try {
+            await deliverWelcomeEmail(emailId);
+          } catch (error) {
+            console.error('[joinWaitlist] welcome email deferred:', describeError(error));
+          }
+        });
+      }
     }
-    return { ok: true, email: d.email };
+    // Same answer for a new or an existing address (no enumeration, no resend).
+    return success;
   } catch (err) {
     // Two identical submissions racing on the unique email: the address is on the list.
-    if ((err as { code?: string }).code === 'P2002') return { ok: true, email: d.email };
+    if ((err as { code?: string }).code === 'P2002') return success;
     // Never log the address itself.
     console.error('[joinWaitlist] failed:', describeError(err));
     return { ok: false, error: t.unavailable };
