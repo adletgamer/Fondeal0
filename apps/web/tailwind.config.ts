@@ -63,6 +63,18 @@ const config: Config = {
         info: { text: token('info-text'), soft: token('info-soft') },
         danger: { text: token('danger-text'), soft: token('danger-soft') },
         'focus-ring': token('focus-ring'),
+        // Public landing palette (scoped to `.landing` in globals.css).
+        l: {
+          midnight: token('l-midnight'),
+          ocean: token('l-ocean'),
+          teal: token('l-teal'),
+          electric: token('l-electric'),
+          blue: token('l-blue'),
+          slate: token('l-slate'),
+          aqua: token('l-aqua-text'),
+          ink: token('l-ink'),
+          mist: token('l-mist'),
+        },
         band: {
           a: '#6ee7b7',
           b: '#34d399',
@@ -89,6 +101,8 @@ const config: Config = {
         // App headings stay in the text face; the wide brand face is opt-in.
         display: ['var(--font-sans)', 'system-ui', 'sans-serif'],
         brand: ['var(--font-brand)', 'var(--font-sans)', 'sans-serif'],
+        // Landing display face (Sora), loaded only on landing routes.
+        sora: ['var(--font-sora)', 'var(--font-sans)', 'system-ui', 'sans-serif'],
       },
       backgroundImage: {
         'grid-dark':

@@ -1,21 +1,42 @@
 /**
- * Landing copy in Spanish (default, `/`) and English (`/en`). Kept apart from
- * layout so the banned-claims test reads every string in one place. Rules:
- * docs/strategy/2026-10-20-landing-refactor-plan.md §4 and the vocabulary in
- * docs/brand/identity.md §2 — Fondealo helps prepare and share; it never
- * presents, selects or recommends companies, and never offers investment,
- * returns or approval. Say "verificada" only where a named source checked it.
+ * Landing copy in Spanish (es-PE, default `/`) and English (`/en`). Kept apart
+ * from layout so the claims test reads every string in one place.
+ *
+ * Rules (docs/brand/identity.md §2–3, docs/design/landing-redesign-2026-11):
+ * - Present tense only for what works today (the early-access list, the
+ *   welcome email, the initial registration). Everything else is future tense
+ *   or marked "Próxima etapa".
+ * - "Verificado" only means a named source checked it. The hero passport is an
+ *   illustrative view of the product, labelled as such, about "Tu empresa".
+ * - Fondealo prepares and coordinates. It never lends, invests, intermediates,
+ *   issues or places securities or tokens, and never promises investors,
+ *   financing, a closed round or profits.
  */
 
 export type Locale = 'es' | 'en';
-export type LayerId = 'identity' | 'activity' | 'finance';
+export type LayerId = 'identity' | 'activity' | 'evidence' | 'finance';
 export type SignalState = 'verified' | 'declared' | 'pending';
-export type RecipientId = 'fund' | 'lender' | 'accelerator';
 
-interface Signal {
+export interface PreviewRow {
+  layer: LayerId;
   name: string;
-  source: string;
+  /** State shown when the entrance finishes. */
   state: SignalState;
+  /** State shown first, which then resolves to `state` (entrance only). */
+  from?: SignalState;
+}
+
+export interface JourneyPath {
+  id: 'startups' | 'business';
+  title: string;
+  who: string;
+  items: string[];
+}
+
+export interface LinkItem {
+  href: string;
+  label: string;
+  external?: boolean;
 }
 
 export interface LandingContent {
@@ -24,8 +45,8 @@ export interface LandingContent {
   nav: { href: string; label: string }[];
   header: {
     home: string;
-    haveAccount: string;
-    join: string;
+    signIn: string;
+    request: string;
     switchLabel: string;
     switchHref: string;
     switchLang: Locale;
@@ -34,75 +55,71 @@ export interface LandingContent {
     menu: string;
     menuClose: string;
   };
+  layerNames: Record<LayerId, string>;
+  states: Record<SignalState, { label: string; text: string }>;
   hero: {
-    eyebrow: string;
     lines: [string, string];
     lead: string;
     cta: string;
     secondary: string;
-    disclaimer: string;
-    sceneLabel: string;
-    pause: string;
-    play: string;
-    layers: [string, string, string];
+    note: string;
+    preview: {
+      aria: string;
+      caption: string;
+      title: string;
+      company: string;
+      companyId: string;
+      rows: PreviewRow[];
+      footer: string;
+    };
   };
-  signals: {
+  platform: {
     heading: string;
     lead: string;
-    sample: string;
-    company: string;
-    passportTitle: string;
-    layersAria: string;
-    sourceLabel: string;
-    states: Record<SignalState, string>;
-    count: (withSource: number, total: number) => string;
-    layers: {
-      id: LayerId;
-      label: string;
-      icon: 'identity' | 'activity' | 'payments';
-      items: Signal[];
-    }[];
-    rules: string[];
+    statesTitle: string;
+    layers: { id: LayerId; text: string; examples: string }[];
   };
-  access: {
+  journeys: {
     heading: string;
     lead: string;
-    sample: string;
-    company: string;
-    recipientsAria: string;
-    layersAria: string;
-    layerLabels: Record<LayerId, string>;
-    recipients: {
-      id: RecipientId;
-      name: string;
-      kind: string;
-      icon: 'funder' | 'payments' | 'accelerator';
-    }[];
-    receives: (name: string, layers: string) => string;
-    receivesNothing: (name: string) => string;
-    revoke: string;
-    revoked: (name: string) => string;
-    hint: string;
-    partners: string;
-    network: string;
+    shared: string;
+    paths: [JourneyPath, JourneyPath];
+  };
+  steps: {
+    heading: string;
+    lead: string;
+    items: { title: string; text: string; status: string; live: boolean }[];
   };
   trust: {
     heading: string;
-    todayTitle: string;
-    today: { part: string; state: string; live: boolean }[];
+    lead: string;
+    conceptLabel: string;
+    conceptNote: string;
+    tableCaption: string;
+    recipientHead: string;
+    sees: string;
+    hidden: string;
+    recipients: { kind: string; layers: LayerId[] }[];
+    principles: { title: string; text: string }[];
+    stellar: string;
+  };
+  capital: {
+    heading: string;
+    lead: string;
+    doTitle: string;
+    doItems: string[];
     notTitle: string;
     notItems: string[];
-    stellar: string;
-    privacy: string;
+    note: string;
   };
-  faq: { heading: string; items: { q: string; a: string }[] };
-  cta: { heading: [string, string]; text: string };
+  faq: { heading: string; lead: string; leadLink: string; items: { q: string; a: string }[] };
+  access: { heading: string; text: string; points: string[] };
   footer: {
-    what: string;
+    tagline: string;
     aria: string;
-    code: string;
-    codeSr: string;
-    haveAccount: string;
+    columns: { title: string; links: LinkItem[] }[];
+    newTab: string;
+    disclaimer: string;
     rights: string;
   };
 }
@@ -111,15 +128,16 @@ const es: LandingContent = {
   lang: 'es-PE',
   skip: 'Saltar al contenido',
   nav: [
-    { href: '#senales', label: 'El pasaporte' },
-    { href: '#red', label: 'Cómo compartirlo' },
-    { href: '#estado', label: 'Disponibilidad' },
-    { href: '#preguntas', label: 'FAQ' },
+    { href: '#plataforma', label: 'Plataforma' },
+    { href: '#soluciones', label: 'Soluciones' },
+    { href: '#como-funciona', label: 'Cómo funciona' },
+    { href: '#capital', label: 'Capital' },
+    { href: '#faq', label: 'FAQ' },
   ],
   header: {
     home: 'Fondealo, inicio',
-    haveAccount: 'Ya tengo cuenta',
-    join: 'Unirme',
+    signIn: 'Iniciar sesión',
+    request: 'Solicitar acceso',
     switchLabel: 'EN',
     switchHref: '/en',
     switchLang: 'en',
@@ -128,153 +146,268 @@ const es: LandingContent = {
     menu: 'Abrir menú',
     menuClose: 'Cerrar menú',
   },
-  hero: {
-    eyebrow: 'Pasaporte de empresa · En desarrollo',
-    lines: ['Presenta tu empresa.', 'Respalda su historia.'],
-    lead: 'Estamos creando un pasaporte para reunir los datos de tu empresa y compartirlos con quienes tú elijas.',
-    cta: 'Unirme a la lista de espera',
-    secondary: 'Explorar el ejemplo',
-    disclaimer: 'Te avisaremos cuando esté disponible. Unirte es gratis.',
-    sceneLabel:
-      'Ilustración de ejemplo: un pasaporte de empresa que se separa en sus capas (identidad, actividad y reputación financiera) y envía señales a la red.',
-    pause: 'Pausar animación',
-    play: 'Reanudar animación',
-    layers: ['Identidad', 'Actividad', 'Reputación financiera'],
+  layerNames: {
+    identity: 'Identidad',
+    activity: 'Actividad',
+    evidence: 'Evidencia',
+    finance: 'Reputación financiera',
   },
-  signals: {
-    heading: 'Los datos que respaldan tu historia.',
-    lead: 'El pasaporte reunirá identidad, actividad e historial financiero. Podrás distinguir qué está confirmado y qué falta por completar.',
-    sample: 'Ejemplo ficticio',
-    company: 'Empresa de ejemplo',
-    passportTitle: 'Pasaporte de empresa',
-    layersAria: 'Capa del pasaporte',
-    sourceLabel: 'Fuente',
-    states: { verified: 'Verificada', declared: 'Declarada', pending: 'Pendiente' },
-    count: (v, t) => `${v} de ${t} verificadas`,
+  states: {
+    declared: {
+      label: 'Declarado',
+      text: 'Lo aportó tu empresa. Es tu palabra, todavía sin contrastar.',
+    },
+    pending: {
+      label: 'Pendiente',
+      text: 'Falta el dato o su respaldo. El pasaporte te indica qué completar.',
+    },
+    verified: {
+      label: 'Verificado',
+      text: 'Se contrastó con una fuente documental o un tercero, y el pasaporte dice cuál.',
+    },
+  },
+  hero: {
+    lines: ['Tu empresa tiene potencial.', 'Hazlo visible.'],
+    lead: 'Fondealo reúne la identidad, la actividad y la evidencia de tu empresa en un Business Passport: un registro claro que genera confianza y te prepara para buscar financiamiento, una ronda de inversión o, cuando corresponda, la tokenización de capital.',
+    cta: 'Solicitar acceso anticipado',
+    secondary: 'Descubre Fondealo',
+    note: 'Unirte es gratis y no es una solicitud de financiamiento.',
+    preview: {
+      aria: 'Vista ilustrativa del Business Passport de una empresa: cinco datos agrupados en identidad, actividad, evidencia y reputación financiera, cada uno con su estado (verificado, declarado o pendiente).',
+      caption: 'Vista ilustrativa del producto',
+      title: 'Business Passport',
+      company: 'Tu empresa S.A.C.',
+      companyId: 'RUC 20•• ••• •••',
+      rows: [
+        { layer: 'identity', name: 'Razón social y RUC', state: 'verified', from: 'pending' },
+        { layer: 'identity', name: 'Representante legal', state: 'declared' },
+        { layer: 'activity', name: 'Ventas de los últimos 12 meses', state: 'declared' },
+        { layer: 'evidence', name: 'Facturas emitidas', state: 'verified', from: 'declared' },
+        { layer: 'finance', name: 'Pagos a proveedores', state: 'pending' },
+      ],
+      footer: 'Cada dato muestra su estado y su fuente.',
+    },
+  },
+  platform: {
+    heading: 'Un registro de tu empresa que se puede leer de un vistazo.',
+    lead: 'El Business Passport ordena lo que tu empresa es y lo que ha hecho en cuatro partes. Quien lo lea sabrá qué está respaldado y qué no.',
+    statesTitle: 'Tres estados, sin zonas grises',
     layers: [
       {
         id: 'identity',
-        label: 'Identidad',
-        icon: 'identity',
-        items: [
-          { name: 'Constitución de la empresa', source: 'Registro público', state: 'verified' },
-          { name: 'Ficha RUC', source: 'Administración tributaria', state: 'verified' },
-          { name: 'Representante legal', source: 'Declarada por la empresa', state: 'declared' },
-        ],
+        text: 'Quién es tu empresa.',
+        examples: 'Razón social, RUC, representantes y estructura.',
       },
       {
         id: 'activity',
-        label: 'Actividad',
-        icon: 'activity',
-        items: [
-          {
-            name: 'Ventas de los últimos 12 meses',
-            source: 'Facturas emitidas',
-            state: 'verified',
-          },
-          { name: 'Clientes principales', source: 'Declarada por la empresa', state: 'declared' },
-          { name: 'Métricas mensuales', source: 'Declarada por la empresa', state: 'declared' },
-        ],
+        text: 'Qué hace y cómo avanza.',
+        examples: 'Ventas, clientes, equipo y métricas del negocio.',
+      },
+      {
+        id: 'evidence',
+        text: 'Lo que respalda cada dato.',
+        examples: 'Facturas, contratos, estados financieros y documentos.',
       },
       {
         id: 'finance',
-        label: 'Reputación financiera',
-        icon: 'payments',
+        text: 'Cómo cumple tu empresa.',
+        examples: 'Pagos a proveedores, situación tributaria e historial con financiadores.',
+      },
+    ],
+  },
+  journeys: {
+    heading: 'Un mismo pasaporte, dos caminos.',
+    lead: 'Startups y empresas usan el mismo Business Passport. Cambia lo que cada una necesita demostrar.',
+    shared: 'Business Passport',
+    paths: [
+      {
+        id: 'startups',
+        title: 'Startups',
+        who: 'En etapa temprana o ya con ingresos.',
         items: [
-          {
-            name: 'Pagos a proveedores',
-            source: 'Por confirmar',
-            state: 'pending',
-          },
-          {
-            name: 'Historial con financiadores',
-            source: 'Por confirmar',
-            state: 'pending',
-          },
-          { name: 'Situación tributaria', source: 'Administración tributaria', state: 'verified' },
+          'Ordena tracción, equipo y métricas antes de una ronda.',
+          'Prepara la información que suelen pedir fondos y aceleradoras.',
+          'Separa lo que está respaldado de lo que es proyección.',
+        ],
+      },
+      {
+        id: 'business',
+        title: 'Empresas y MYPE',
+        who: 'Con operación, ventas y proveedores.',
+        items: [
+          'Reúne ventas, facturas y pagos en un solo registro.',
+          'Llega preparada a una solicitud de financiamiento.',
+          'Construye una reputación financiera que puedas mostrar.',
         ],
       },
     ],
-    rules: [
-      'Verificada: confirmada por una fuente.',
-      'Declarada: aportada por la empresa.',
-      'Pendiente: falta completar el dato.',
+  },
+  steps: {
+    heading: 'Cómo funciona',
+    lead: 'Abrimos Fondealo por etapas. Esto es lo que puedes hacer hoy y lo que viene.',
+    items: [
+      {
+        title: 'Solicita acceso anticipado',
+        text: 'Cuéntanos quién eres y qué tipo de empresa tienes. Te escribimos cuando abramos tu acceso.',
+        status: 'Disponible hoy',
+        live: true,
+      },
+      {
+        title: 'Crea el pasaporte de tu empresa',
+        text: 'Registra identidad y actividad. Cada dato empieza como declarado.',
+        status: 'Para empresas del acceso anticipado',
+        live: true,
+      },
+      {
+        title: 'Respáldalo con evidencia',
+        text: 'Adjunta documentos y fuentes para que tus datos puedan pasar a verificado.',
+        status: 'Próxima etapa',
+        live: false,
+      },
+      {
+        title: 'Compártelo con permiso',
+        text: 'Elige qué partes ve cada destinatario y retira el acceso cuando quieras.',
+        status: 'Próxima etapa',
+        live: false,
+      },
+    ],
+  },
+  trust: {
+    heading: 'Tú decides quién ve qué.',
+    lead: 'El pasaporte se compartirá por partes y solo con tu permiso. Cada destinatario verá lo que necesita, nada más.',
+    conceptLabel: 'Vista conceptual',
+    conceptNote:
+      'Así funcionará el control de acceso. Se habilitará en una próxima etapa; hoy no se comparte ningún pasaporte.',
+    tableCaption: 'Ejemplo de qué partes del pasaporte vería cada tipo de destinatario',
+    recipientHead: 'Destinatario',
+    sees: 'Puede ver',
+    hidden: 'No puede ver',
+    recipients: [
+      { kind: 'Fondo de inversión', layers: ['identity', 'activity', 'evidence'] },
+      { kind: 'Entidad financiera', layers: ['identity', 'evidence', 'finance'] },
+      { kind: 'Aceleradora', layers: ['identity', 'activity'] },
+    ],
+    principles: [
+      {
+        title: 'Acceso con permiso',
+        text: 'Nada se comparte sin que tú lo autorices, parte por parte.',
+      },
+      {
+        title: 'Revocable',
+        text: 'Podrás retirar el acceso de cualquier destinatario cuando quieras.',
+      },
+      {
+        title: 'Datos fuera de blockchain',
+        text: 'Tus datos personales y tributarios se guardan fuera de blockchain.',
+      },
+    ],
+    stellar: 'Construido sobre Stellar · piloto',
+  },
+  capital: {
+    heading: 'Rondas y tokenización: preparación, no promesas.',
+    lead: 'Cuando tu empresa busque una ronda de inversión o evalúe tokenizar parte de su capital, el pasaporte será su punto de partida. Fondealo ayuda a preparar y coordinar; las operaciones reguladas las realizan entidades autorizadas.',
+    doTitle: 'Lo que hace Fondealo',
+    doItems: [
+      'Ordenar la información que suelen pedir inversionistas y financiadores.',
+      'Explicar qué implica una ronda o una tokenización y qué suele requerir.',
+      'Coordinar con asesores y entidades autorizadas cuando tu caso lo necesite.',
+    ],
+    notTitle: 'Lo que Fondealo no hace',
+    notItems: [
+      'No presta, no invierte ni intermedia inversiones.',
+      'No emite, estructura ni coloca valores o tokens.',
+      'No asegura financiamiento, inversionistas ni el cierre de una ronda.',
+      'No promete ganancias.',
+    ],
+    note: 'La tokenización de capital y la oferta de valores son actividades reguladas. Solo pueden hacerse con las autorizaciones que correspondan en cada país.',
+  },
+  faq: {
+    heading: 'Preguntas frecuentes',
+    lead: '¿Tienes otra pregunta? Respóndenos al correo de bienvenida que recibirás al',
+    leadLink: 'unirte a la lista.',
+    items: [
+      {
+        q: '¿Qué es Fondealo?',
+        a: 'Una plataforma para construir el Business Passport de tu empresa: un registro de su identidad, actividad, evidencia y reputación financiera que podrás compartir con quien elijas. Hoy estamos en acceso anticipado.',
+      },
+      {
+        q: '¿Qué es el Business Passport?',
+        a: 'Es el pasaporte de tu empresa. Agrupa sus datos en cuatro partes y muestra el estado de cada uno: declarado, pendiente o verificado, junto con su fuente.',
+      },
+      {
+        q: '¿Sirve para startups y para empresas?',
+        a: 'Sí. Ambas usan el mismo pasaporte. Una startup suele preparar tracción y métricas para una ronda; una empresa o MYPE, ventas, facturas y pagos para solicitar financiamiento.',
+      },
+      {
+        q: '¿Qué es una ronda de inversión y cómo ayuda Fondealo?',
+        a: 'Es cuando una startup recibe capital a cambio de una participación en la empresa. Fondealo te ayuda a ordenar la información que suelen pedir los inversionistas. No buscamos inversionistas por ti ni aseguramos que la ronda se cierre.',
+      },
+      {
+        q: '¿Qué es la tokenización de capital?',
+        a: 'Es representar participaciones o instrumentos de una empresa como registros digitales. Es una actividad regulada: Fondealo no emite, estructura ni coloca tokens o valores. Te ayudamos a entender si aplica a tu caso y a preparar la información.',
+      },
+      {
+        q: '¿Qué significa que un dato esté verificado?',
+        a: 'Que se contrastó con una fuente documental o un tercero, y el pasaporte indica cuál. Si lo aportó tu empresa, figura como declarado; si falta, como pendiente. La verificación se habilitará por etapas durante el acceso anticipado.',
+      },
+      {
+        q: '¿Cuánto cuesta y cómo accedo?',
+        a: 'Unirte a la lista de acceso anticipado es gratis. Aún no hemos definido precios ni una fecha de apertura general; te escribiremos por correo cuando haya novedades.',
+      },
+      {
+        q: '¿Cómo protegen mi información?',
+        a: 'Usamos los datos de la lista solo para lo que aceptas en el formulario, y puedes pedir que los borremos cuando quieras. Tus datos personales y tributarios no se guardan en blockchain, y el pasaporte solo se compartirá con tu permiso.',
+      },
     ],
   },
   access: {
-    heading: 'Tú decides quién ve qué.',
-    lead: 'Así podrás elegir qué partes de tu pasaporte compartir y retirar el acceso cuando lo necesites.',
-    sample: 'Ejemplo interactivo',
-    company: 'Tu empresa',
-    recipientsAria: 'A quién compartir',
-    layersAria: 'Qué ve',
-    layerLabels: { identity: 'Identidad', activity: 'Actividad', finance: 'Reputación financiera' },
-    recipients: [
-      { id: 'fund', name: 'Fondo de ejemplo', kind: 'Fondo', icon: 'funder' },
-      { id: 'lender', name: 'Financiera de ejemplo', kind: 'Financiera', icon: 'payments' },
-      {
-        id: 'accelerator',
-        name: 'Aceleradora de ejemplo',
-        kind: 'Aceleradora',
-        icon: 'accelerator',
-      },
+    heading: 'Solicita acceso anticipado.',
+    text: 'Estamos abriendo Fondealo por etapas. Cuéntanos sobre ti y tu empresa, y te escribiremos cuando tengamos un lugar para ti.',
+    points: [
+      'Unirte es gratis.',
+      'Recibirás un correo de bienvenida del equipo fundador.',
+      'Puedes pedir que borremos tus datos cuando quieras.',
     ],
-    receives: (name, layers) => `${name} recibe: ${layers}.`,
-    receivesNothing: (name) => `${name} aún no recibe nada.`,
-    revoke: 'Retirar todo el acceso',
-    revoked: (name) => `Acceso retirado para ${name}.`,
-    hint: 'Prueba los permisos en este ejemplo.',
-    partners: 'Destinatarios ficticios. Aún no hay socios firmados.',
-    network: 'Acceso con permiso · En desarrollo',
-  },
-  trust: {
-    heading: 'Estamos construyendo tu pasaporte.',
-    todayTitle: 'Disponibilidad',
-    today: [
-      { part: 'Registro de empresa', state: 'En prueba', live: true },
-      { part: 'Verificación de datos', state: 'En desarrollo', live: false },
-      { part: 'Compartir el pasaporte', state: 'En desarrollo', live: false },
-    ],
-    notTitle: 'Sobre el financiamiento',
-    notItems: [
-      'Fondealo no presta, no invierte ni intermedia inversiones.',
-      'El pasaporte no garantiza financiamiento.',
-    ],
-    stellar: 'Construido sobre Stellar · piloto',
-    privacy: 'Tus datos personales y tributarios se guardan fuera de blockchain.',
-  },
-  faq: {
-    heading: 'FAQ',
-    items: [
-      {
-        q: '¿Cuánto cuesta y cuándo abre?',
-        a: 'Unirte a la lista es gratis. Aún no hay fecha de apertura; te avisaremos por correo.',
-      },
-      {
-        q: '¿Mi empresa queda verificada al registrarse?',
-        a: 'No. El registro de prueba recibe tus datos; la verificación todavía está en desarrollo.',
-      },
-      {
-        q: '¿Fondealo me consigue financiamiento?',
-        a: 'No. El pasaporte servirá para presentar tu empresa. Cada financiador decidirá por su cuenta.',
-      },
-      {
-        q: '¿Es para startups o para MYPE?',
-        a: 'Para ambas. Indica tu perfil y país en la lista para ayudarnos a preparar el acceso.',
-      },
-    ],
-  },
-  cta: {
-    heading: ['Conoce cuándo', 'podrás usarlo.'],
-    text: 'Únete a la lista de espera. Te avisaremos por correo cuando abramos el acceso.',
   },
   footer: {
-    what: 'Fondealo · pasaporte de empresa para startups y MYPE',
-    aria: 'Enlaces del pie',
-    code: 'Código',
-    codeSr: ' (GitHub, en inglés, abre en una pestaña nueva)',
-    haveAccount: 'Ya tengo cuenta',
-    rights: '© 2026 Fondealo · Versión de prueba',
+    tagline:
+      'Fondealo construye el Business Passport: la identidad, la actividad y la evidencia de tu empresa en un solo registro.',
+    aria: 'Enlaces del pie de página',
+    columns: [
+      {
+        title: 'Plataforma',
+        links: [
+          { href: '#plataforma', label: 'Business Passport' },
+          { href: '#soluciones', label: 'Soluciones' },
+          { href: '#como-funciona', label: 'Cómo funciona' },
+          { href: '#capital', label: 'Capital' },
+          { href: '#faq', label: 'Preguntas frecuentes' },
+        ],
+      },
+      {
+        title: 'Cuenta',
+        links: [
+          { href: '#lista', label: 'Solicitar acceso' },
+          { href: '/onboarding', label: 'Iniciar sesión' },
+          {
+            href: 'https://github.com/adletgamer/Fondeal0',
+            label: 'Código fuente',
+            external: true,
+          },
+        ],
+      },
+      {
+        title: 'Legal',
+        links: [
+          { href: '/privacidad', label: 'Privacidad' },
+          { href: '/aviso-legal', label: 'Aviso legal' },
+        ],
+      },
+    ],
+    newTab: ' (GitHub, en inglés, abre en una pestaña nueva)',
+    disclaimer:
+      'Fondealo no es una entidad financiera. No presta, no invierte ni intermedia inversiones, y no ofrece valores ni tokens.',
+    rights: '© 2026 Fondealo',
   },
 };
 
@@ -282,15 +415,16 @@ const en: LandingContent = {
   lang: 'en',
   skip: 'Skip to content',
   nav: [
-    { href: '#senales', label: 'The passport' },
-    { href: '#red', label: 'How to share' },
-    { href: '#estado', label: 'Availability' },
-    { href: '#preguntas', label: 'FAQ' },
+    { href: '#plataforma', label: 'Platform' },
+    { href: '#soluciones', label: 'Solutions' },
+    { href: '#como-funciona', label: 'How it works' },
+    { href: '#capital', label: 'Capital' },
+    { href: '#faq', label: 'FAQ' },
   ],
   header: {
     home: 'Fondealo, home',
-    haveAccount: 'I have an account',
-    join: 'Join',
+    signIn: 'Sign in',
+    request: 'Request access',
     switchLabel: 'ES',
     switchHref: '/',
     switchLang: 'es',
@@ -299,144 +433,268 @@ const en: LandingContent = {
     menu: 'Open menu',
     menuClose: 'Close menu',
   },
-  hero: {
-    eyebrow: 'Company passport · In development',
-    lines: ['Present your company.', 'Back up its story.'],
-    lead: 'We’re building a passport to bring your company’s data together and share it with the people you choose.',
-    cta: 'Join the waitlist',
-    secondary: 'Explore the example',
-    disclaimer: 'We’ll let you know when it’s available. Joining is free.',
-    sceneLabel:
-      'Sample illustration: a company passport separating into its layers (identity, activity and financial reputation) and sending signals to the network.',
-    pause: 'Pause animation',
-    play: 'Resume animation',
-    layers: ['Identity', 'Activity', 'Financial reputation'],
+  layerNames: {
+    identity: 'Identity',
+    activity: 'Activity',
+    evidence: 'Evidence',
+    finance: 'Financial reputation',
   },
-  signals: {
-    heading: 'The data behind your story.',
-    lead: 'The passport will bring together identity, activity and financial history. You’ll see what’s confirmed and what still needs completing.',
-    sample: 'Fictional sample',
-    company: 'Sample company',
-    passportTitle: 'Company passport',
-    layersAria: 'Passport layer',
-    sourceLabel: 'Source',
-    states: { verified: 'Verified', declared: 'Declared', pending: 'Pending' },
-    count: (v, t) => `${v} of ${t} verified`,
+  states: {
+    declared: {
+      label: 'Declared',
+      text: 'Supplied by your company. Your word, not yet checked.',
+    },
+    pending: {
+      label: 'Pending',
+      text: 'The data or its backing is missing. The passport tells you what to complete.',
+    },
+    verified: {
+      label: 'Verified',
+      text: 'Checked against a document or a third party, and the passport names which.',
+    },
+  },
+  hero: {
+    lines: ['Your company has potential.', 'Make it visible.'],
+    lead: 'Fondealo brings your company’s identity, activity and evidence together in a Business Passport: a clear record that builds trust and gets you ready to seek financing, an investment round or, where it applies, capital tokenization.',
+    cta: 'Request early access',
+    secondary: 'Discover Fondealo',
+    note: 'Joining is free and is not a financing application.',
+    preview: {
+      aria: 'Illustrative view of a company’s Business Passport: five data points grouped into identity, activity, evidence and financial reputation, each with its state (verified, declared or pending).',
+      caption: 'Illustrative product view',
+      title: 'Business Passport',
+      company: 'Your Company Ltd.',
+      companyId: 'Tax ID 20•• ••• •••',
+      rows: [
+        { layer: 'identity', name: 'Legal name and tax ID', state: 'verified', from: 'pending' },
+        { layer: 'identity', name: 'Legal representative', state: 'declared' },
+        { layer: 'activity', name: 'Sales, last 12 months', state: 'declared' },
+        { layer: 'evidence', name: 'Invoices issued', state: 'verified', from: 'declared' },
+        { layer: 'finance', name: 'Supplier payments', state: 'pending' },
+      ],
+      footer: 'Every data point shows its state and its source.',
+    },
+  },
+  platform: {
+    heading: 'A record of your company that reads at a glance.',
+    lead: 'The Business Passport organises what your company is and what it has done into four parts. Whoever reads it will know what is backed up and what is not.',
+    statesTitle: 'Three states, no grey areas',
     layers: [
       {
         id: 'identity',
-        label: 'Identity',
-        icon: 'identity',
-        items: [
-          { name: 'Incorporation', source: 'Public registry', state: 'verified' },
-          { name: 'Tax registration (RUC)', source: 'Tax authority', state: 'verified' },
-          { name: 'Legal representative', source: 'Declared by the company', state: 'declared' },
-        ],
+        text: 'Who your company is.',
+        examples: 'Legal name, tax ID, representatives and structure.',
       },
       {
         id: 'activity',
-        label: 'Activity',
-        icon: 'activity',
-        items: [
-          { name: 'Sales, last 12 months', source: 'Invoices issued', state: 'verified' },
-          { name: 'Main customers', source: 'Declared by the company', state: 'declared' },
-          { name: 'Monthly metrics', source: 'Declared by the company', state: 'declared' },
-        ],
+        text: 'What it does and how it is going.',
+        examples: 'Sales, customers, team and business metrics.',
+      },
+      {
+        id: 'evidence',
+        text: 'What backs up each data point.',
+        examples: 'Invoices, contracts, financial statements and documents.',
       },
       {
         id: 'finance',
-        label: 'Financial reputation',
-        icon: 'payments',
+        text: 'How your company meets its obligations.',
+        examples: 'Supplier payments, tax standing and history with lenders.',
+      },
+    ],
+  },
+  journeys: {
+    heading: 'One passport, two paths.',
+    lead: 'Startups and businesses use the same Business Passport. What changes is what each needs to show.',
+    shared: 'Business Passport',
+    paths: [
+      {
+        id: 'startups',
+        title: 'Startups',
+        who: 'Early stage or already generating revenue.',
         items: [
-          {
-            name: 'Supplier payments',
-            source: 'To be confirmed',
-            state: 'pending',
-          },
-          {
-            name: 'History with lenders',
-            source: 'To be confirmed',
-            state: 'pending',
-          },
-          { name: 'Tax standing', source: 'Tax authority', state: 'verified' },
+          'Organise traction, team and metrics before a round.',
+          'Prepare the information funds and accelerators usually ask for.',
+          'Separate what is backed up from what is a projection.',
+        ],
+      },
+      {
+        id: 'business',
+        title: 'Businesses and SMEs',
+        who: 'Operating, with sales and suppliers.',
+        items: [
+          'Bring sales, invoices and payments together in one record.',
+          'Arrive prepared at a financing application.',
+          'Build a financial reputation you can show.',
         ],
       },
     ],
-    rules: [
-      'Verified: confirmed by a source.',
-      'Declared: supplied by the company.',
-      'Pending: data still needed.',
+  },
+  steps: {
+    heading: 'How it works',
+    lead: 'We are opening Fondealo in stages. Here is what you can do today and what comes next.',
+    items: [
+      {
+        title: 'Request early access',
+        text: 'Tell us who you are and what kind of company you run. We will write when your access opens.',
+        status: 'Available today',
+        live: true,
+      },
+      {
+        title: 'Create your company’s passport',
+        text: 'Record identity and activity. Every data point starts as declared.',
+        status: 'For early-access companies',
+        live: true,
+      },
+      {
+        title: 'Back it up with evidence',
+        text: 'Attach documents and sources so your data can move to verified.',
+        status: 'Next stage',
+        live: false,
+      },
+      {
+        title: 'Share it with permission',
+        text: 'Choose which parts each recipient sees and withdraw access whenever you want.',
+        status: 'Next stage',
+        live: false,
+      },
+    ],
+  },
+  trust: {
+    heading: 'You decide who sees what.',
+    lead: 'The passport will be shared in parts and only with your permission. Each recipient will see what they need, nothing more.',
+    conceptLabel: 'Concept view',
+    conceptNote:
+      'This is how access control will work. It will be enabled in a later stage; no passport is shared today.',
+    tableCaption: 'Example of which parts of the passport each type of recipient would see',
+    recipientHead: 'Recipient',
+    sees: 'Can see',
+    hidden: 'Cannot see',
+    recipients: [
+      { kind: 'Investment fund', layers: ['identity', 'activity', 'evidence'] },
+      { kind: 'Financial institution', layers: ['identity', 'evidence', 'finance'] },
+      { kind: 'Accelerator', layers: ['identity', 'activity'] },
+    ],
+    principles: [
+      {
+        title: 'Permissioned access',
+        text: 'Nothing is shared unless you authorise it, part by part.',
+      },
+      {
+        title: 'Revocable',
+        text: 'You will be able to withdraw any recipient’s access whenever you want.',
+      },
+      {
+        title: 'Data off the blockchain',
+        text: 'Your personal and tax data is stored off the blockchain.',
+      },
+    ],
+    stellar: 'Built on Stellar · pilot',
+  },
+  capital: {
+    heading: 'Rounds and tokenization: preparation, not promises.',
+    lead: 'When your company looks for an investment round or considers tokenizing part of its capital, the passport will be its starting point. Fondealo helps prepare and coordinate; regulated operations are carried out by authorised entities.',
+    doTitle: 'What Fondealo does',
+    doItems: [
+      'Organise the information investors and lenders usually ask for.',
+      'Explain what a round or a tokenization involves and what it usually requires.',
+      'Coordinate with advisers and authorised entities when your case needs it.',
+    ],
+    notTitle: 'What Fondealo does not do',
+    notItems: [
+      'Does not lend, invest or intermediate investments.',
+      'Does not issue, structure or place securities or tokens.',
+      'Does not ensure financing, investors or a closed round.',
+      'Does not promise profits.',
+    ],
+    note: 'Capital tokenization and securities offerings are regulated activities. They can only be carried out with the authorisations each country requires.',
+  },
+  faq: {
+    heading: 'Frequently asked questions',
+    lead: 'Another question? Reply to the welcome email you get when you',
+    leadLink: 'join the list.',
+    items: [
+      {
+        q: 'What is Fondealo?',
+        a: 'A platform to build your company’s Business Passport: a record of its identity, activity, evidence and financial reputation that you will be able to share with whoever you choose. We are in early access today.',
+      },
+      {
+        q: 'What is the Business Passport?',
+        a: 'It is your company’s passport. It groups its data into four parts and shows the state of each one: declared, pending or verified, together with its source.',
+      },
+      {
+        q: 'Is it for startups and for businesses?',
+        a: 'Yes. Both use the same passport. A startup usually prepares traction and metrics for a round; a business or SME, sales, invoices and payments for a financing application.',
+      },
+      {
+        q: 'What is an investment round, and how does Fondealo help?',
+        a: 'It is when a startup receives capital in exchange for a stake in the company. Fondealo helps you organise the information investors usually ask for. We do not find investors for you or ensure the round closes.',
+      },
+      {
+        q: 'What is capital tokenization?',
+        a: 'It means representing a company’s shares or instruments as digital records. It is a regulated activity: Fondealo does not issue, structure or place tokens or securities. We help you understand whether it applies to you and prepare the information.',
+      },
+      {
+        q: 'What does it mean for data to be verified?',
+        a: 'That it was checked against a document or a third party, and the passport names which. If your company supplied it, it shows as declared; if it is missing, as pending. Verification will be enabled in stages during early access.',
+      },
+      {
+        q: 'How much does it cost, and how do I get access?',
+        a: 'Joining the early-access list is free. We have not set prices or a general opening date yet; we will email you when there is news.',
+      },
+      {
+        q: 'How is my information protected?',
+        a: 'We use the list data only for what you agree to on the form, and you can ask us to delete it at any time. Your personal and tax data is not stored on a blockchain, and the passport will only be shared with your permission.',
+      },
     ],
   },
   access: {
-    heading: 'You decide who sees what.',
-    lead: 'You’ll be able to choose which parts of your passport to share and withdraw access when you need to.',
-    sample: 'Interactive sample',
-    company: 'Your company',
-    recipientsAria: 'Who to share with',
-    layersAria: 'What they see',
-    layerLabels: { identity: 'Identity', activity: 'Activity', finance: 'Financial reputation' },
-    recipients: [
-      { id: 'fund', name: 'Sample fund', kind: 'Fund', icon: 'funder' },
-      { id: 'lender', name: 'Sample lender', kind: 'Lender', icon: 'payments' },
-      { id: 'accelerator', name: 'Sample accelerator', kind: 'Accelerator', icon: 'accelerator' },
+    heading: 'Request early access.',
+    text: 'We are opening Fondealo in stages. Tell us about yourself and your company, and we will write when we have a place for you.',
+    points: [
+      'Joining is free.',
+      'You will get a welcome email from the founding team.',
+      'You can ask us to delete your data at any time.',
     ],
-    receives: (name, layers) => `${name} receives: ${layers}.`,
-    receivesNothing: (name) => `${name} receives nothing yet.`,
-    revoke: 'Withdraw all access',
-    revoked: (name) => `Access withdrawn for ${name}.`,
-    hint: 'Try the permissions in this example.',
-    partners: 'Fictional recipients. There are no signed partners yet.',
-    network: 'Permissioned access · In development',
-  },
-  trust: {
-    heading: 'We’re building your company passport.',
-    todayTitle: 'Availability',
-    today: [
-      { part: 'Company registration', state: 'Test version', live: true },
-      { part: 'Data verification', state: 'In development', live: false },
-      { part: 'Sharing the passport', state: 'In development', live: false },
-    ],
-    notTitle: 'About financing',
-    notItems: [
-      'Fondealo does not lend, invest or intermediate investments.',
-      'A passport does not guarantee financing.',
-    ],
-    stellar: 'Built on Stellar · pilot',
-    privacy: 'Your personal and tax data is stored off the blockchain.',
-  },
-  faq: {
-    heading: 'FAQ',
-    items: [
-      {
-        q: 'How much does it cost, and when does it open?',
-        a: 'Joining the list is free. There’s no launch date yet; we’ll let you know by email.',
-      },
-      {
-        q: 'Is my company verified when it signs up?',
-        a: 'No. The test registration collects your data; verification is still in development.',
-      },
-      {
-        q: 'Will Fondealo get me financing?',
-        a: 'No. The passport will help you present your company. Each funder will make their own decision.',
-      },
-      {
-        q: 'Is it for startups or small businesses?',
-        a: 'Both. Tell us your profile and country on the waitlist to help us prepare access.',
-      },
-    ],
-  },
-  cta: {
-    heading: ['Find out when', 'you can use it.'],
-    text: 'Join the waitlist. We’ll email you when access opens.',
   },
   footer: {
-    what: 'Fondealo · company passport for startups and small businesses',
+    tagline:
+      'Fondealo builds the Business Passport: your company’s identity, activity and evidence in a single record.',
     aria: 'Footer links',
-    code: 'Source code',
-    codeSr: ' (GitHub, opens in a new tab)',
-    haveAccount: 'I have an account',
-    rights: '© 2026 Fondealo · Test version',
+    columns: [
+      {
+        title: 'Platform',
+        links: [
+          { href: '#plataforma', label: 'Business Passport' },
+          { href: '#soluciones', label: 'Solutions' },
+          { href: '#como-funciona', label: 'How it works' },
+          { href: '#capital', label: 'Capital' },
+          { href: '#faq', label: 'FAQ' },
+        ],
+      },
+      {
+        title: 'Account',
+        links: [
+          { href: '#lista', label: 'Request access' },
+          { href: '/onboarding', label: 'Sign in' },
+          {
+            href: 'https://github.com/adletgamer/Fondeal0',
+            label: 'Source code',
+            external: true,
+          },
+        ],
+      },
+      {
+        title: 'Legal',
+        links: [
+          { href: '/en/privacy', label: 'Privacy' },
+          { href: '/en/legal', label: 'Legal notice' },
+        ],
+      },
+    ],
+    newTab: ' (GitHub, opens in a new tab)',
+    disclaimer:
+      'Fondealo is not a financial institution. It does not lend, invest or intermediate investments, and does not offer securities or tokens.',
+    rights: '© 2026 Fondealo',
   },
 };
 

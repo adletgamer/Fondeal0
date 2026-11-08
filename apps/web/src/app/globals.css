@@ -408,118 +408,248 @@
   }
 }
 
-/* Landing (app/page.tsx): visible focus for plain links and FAQ toggles,
-   on every surface. Controls from @fondealo/ui bring their own ring. */
-.landing a:focus-visible,
-.landing summary:focus-visible {
-  outline: 2px solid rgb(var(--focus-ring));
-  outline-offset: 3px;
-  border-radius: 6px;
+
+/* ============================================================
+   Public landing (components/landing). Brand book palette, scoped to
+   `.landing` so the app keeps its own tokens. Plan and contrast table:
+   docs/design/landing-redesign-2026-11/plan.md
+   ============================================================ */
+.landing {
+  color-scheme: dark;
+  /* Palette */
+  --l-midnight: 5 22 26; /* #05161A ground */
+  --l-ocean: 7 46 51; /* #072E33 raised surfaces */
+  --l-teal: 12 112 117; /* #0C7075 hairlines, structure */
+  --l-electric: 15 150 156; /* #0F969C primary fill (Midnight text) */
+  --l-electric-hover: 32 176 182;
+  --l-blue: 109 165 192; /* #6DA5C0 highlight, Declarado */
+  --l-slate: 41 77 97; /* #294D61 secondary surface */
+  --l-aqua-text: 60 192 198; /* accent text on Ocean */
+  --l-ink: 232 241 243;
+  --l-mist: 143 169 179;
+
+  /* Shared semantic tokens re-pointed, so @fondealo/ui adopts the palette. */
+  --surface-0: var(--l-midnight);
+  --surface-100: 8 33 38;
+  --surface-200: var(--l-ocean);
+  --surface-300: 12 58 64;
+  --line: 20 66 74;
+  --line-strong: 74 120 132;
+  --ink: var(--l-ink);
+  --ink-muted: var(--l-mist);
+  --ink-faint: 128 154 164;
+  --brand-fill: var(--l-electric);
+  --brand-hover: var(--l-electric-hover);
+  --on-brand: var(--l-midnight);
+  --brand-text: var(--l-aqua-text);
+  --brand-soft: 9 52 58;
+  --brand-line: var(--l-teal);
+  --focus-ring: 109 205 210;
+  --danger-text: 255 150 150;
+  --danger-soft: 52 22 28;
+  --bg-white: var(--l-ocean);
+
+  /* Motion */
+  --l-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --l-fast: 160ms;
+  --l-slow: 600ms;
+
+  background: rgb(var(--l-midnight));
+  color: rgb(var(--l-ink));
 }
 
-/* ---- Landing motion (components/landing). Every rule degrades to static,
-   visible content: without JS, with reduced motion and when printing. ---- */
+/* The logo keeps its own colours (asset unchanged, docs/brand/identity.md §4). */
+.landing .landing-logo {
+  --brand-fill: 52 211 153;
+  --mark-body: 37 78 166;
+  --orbit: 34 211 238;
+}
+
+.landing a:focus-visible,
+.landing summary:focus-visible,
+.landing button:focus-visible {
+  outline: 2px solid rgb(var(--focus-ring));
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
 html {
   scroll-padding-top: 5.5rem;
 }
 
-/* Signature move: headline lines rise from behind their baseline on load. */
-@keyframes landing-rise {
-  from {
-    transform: translateY(105%);
-  }
-  to {
-    transform: translateY(0);
-  }
+/* Hero ground: one controlled glow behind the passport, nothing else. */
+.landing-hero-glow {
+  background:
+    radial-gradient(
+      42rem 28rem at 78% 42%,
+      rgb(var(--l-electric) / 0.16),
+      transparent 70%
+    ),
+    radial-gradient(60rem 30rem at 10% -10%, rgb(var(--l-slate) / 0.35), transparent 70%);
 }
-@keyframes landing-fade {
+
+/* Passport object */
+.passport {
+  border-radius: 28px;
+  background:
+    linear-gradient(180deg, rgb(var(--l-ocean)) 0%, rgb(8 36 41) 100%);
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--l-teal) / 0.55),
+    0 40px 80px -40px rgb(0 0 0 / 0.8),
+    0 0 90px -30px rgb(var(--l-electric) / 0.45);
+}
+
+/* ---- Hero entrance: one orchestrated sequence, < 2.5 s, plays once. ---- */
+@keyframes l-rise {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(14px);
   }
   to {
     opacity: 1;
     transform: none;
   }
 }
-.landing-rise {
-  animation: landing-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
-  animation-delay: calc(var(--i, 0) * 110ms);
+@keyframes l-line {
+  from {
+    transform: translateY(102%);
+  }
+  to {
+    transform: none;
+  }
 }
-.landing-fade {
-  animation: landing-fade 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
-  animation-delay: calc(240ms + var(--i, 0) * 80ms);
+@keyframes l-row {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes l-swap-out {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@keyframes l-swap-in {
+  0%,
+  70% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes l-draw {
+  from {
+    stroke-dashoffset: var(--len, 1200);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
-/* Scroll entrances, armed only once reveal-motion.tsx runs. */
-.reveal-ready .landing [data-reveal].is-visible {
-  transition:
-    opacity 0.6s ease-out,
-    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
-  transition-delay: calc(var(--i, 0) * 70ms);
+.l-line {
+  display: block;
+  animation: l-line 0.85s var(--l-ease) both;
+  animation-delay: calc(var(--i, 0) * 120ms);
 }
+.l-rise {
+  animation: l-rise var(--l-slow) var(--l-ease) both;
+  animation-delay: calc(260ms + var(--i, 0) * 90ms);
+}
+.l-row {
+  animation: l-row 0.5s var(--l-ease) both;
+  animation-delay: calc(700ms + var(--i, 0) * 140ms);
+}
+/* A pending state that resolves: the old chip fades, the new one settles. */
+.l-swap {
+  display: inline-grid;
+}
+.l-swap > * {
+  grid-area: 1 / 1;
+}
+.l-swap-from {
+  animation: l-swap-out 2.2s var(--l-ease) both;
+  animation-delay: calc(700ms + var(--i, 0) * 140ms);
+}
+.l-swap-to {
+  animation: l-swap-in 2.2s var(--l-ease) both;
+  animation-delay: calc(700ms + var(--i, 0) * 140ms);
+}
+.l-orbit {
+  stroke-dasharray: var(--len, 1200);
+  animation: l-draw 1.6s var(--l-ease) 0.3s both;
+}
+
+/* ---- Scroll: progressive reveal, armed only once reveal-motion.tsx runs. */
 .reveal-ready .landing [data-reveal]:not(.is-visible) {
   opacity: 0;
-  transform: translateY(18px);
+  transform: translateY(16px);
+}
+.reveal-ready .landing [data-reveal].is-visible {
+  transition:
+    opacity 0.55s ease-out,
+    transform 0.6s var(--l-ease);
+  transition-delay: calc(var(--i, 0) * 80ms);
+}
+/* The journeys spine draws itself when its section enters. */
+.reveal-ready .landing [data-reveal] .l-spine {
+  stroke-dasharray: 400;
+  stroke-dashoffset: 400;
+  transition: stroke-dashoffset 1.1s var(--l-ease) 0.2s;
+}
+.reveal-ready .landing [data-reveal].is-visible .l-spine {
+  stroke-dashoffset: 0;
 }
 
-/* Hero scene: fade the stage edges so the 3D signals never end in a hard cut. */
-.scene-canvas {
-  -webkit-mask-image: radial-gradient(ellipse 52% 52% at 50% 50%, black 58%, transparent 100%);
-  mask-image: radial-gradient(ellipse 52% 52% at 50% 50%, black 58%, transparent 100%);
-}
-
-/* Access network: signals travel along a link while access is granted. */
-@keyframes network-flow {
-  to {
-    stroke-dashoffset: -20;
-  }
-}
-.network-flow {
-  animation: network-flow 1.4s linear infinite;
-}
-
-/* Reading progress: a thin brand line driven by scroll, where supported. */
-.landing-progress {
+/* FAQ disclosure */
+.landing details > summary::-webkit-details-marker {
   display: none;
 }
-@keyframes landing-progress {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
+.l-faq-icon {
+  transition: transform var(--l-fast) var(--l-ease);
 }
-@supports (animation-timeline: scroll()) {
-  .landing-progress {
-    display: block;
-    position: fixed;
-    inset: 0 0 auto 0;
-    z-index: 50;
-    height: 3px;
-    background: rgb(var(--brand-fill));
-    transform-origin: 0 50%;
-    animation: landing-progress linear both;
-    animation-timeline: scroll(root);
-  }
+.landing details[open] .l-faq-icon {
+  transform: rotate(45deg);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .landing-rise,
-  .landing-fade {
+  html {
+    scroll-behavior: auto;
+  }
+  .l-line,
+  .l-rise,
+  .l-row,
+  .l-orbit {
     animation: none !important;
   }
-  .landing-progress {
-    display: none !important;
+  .l-swap-from {
+    animation: none !important;
+    opacity: 0;
+    visibility: hidden;
   }
-  .network-flow {
+  .l-swap-to {
     animation: none !important;
   }
-  .reveal-ready .landing [data-reveal] {
+  .l-faq-icon {
+    transition: none;
+  }
+  .reveal-ready .landing [data-reveal],
+  .reveal-ready .landing [data-reveal] .l-spine {
     opacity: 1 !important;
     transform: none !important;
     transition: none !important;
+    stroke-dashoffset: 0 !important;
   }
 }
 @media print {
