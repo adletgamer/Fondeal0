@@ -1,3 +1,6 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { buildCsp, securityHeaders } from './csp';
 
@@ -38,5 +41,27 @@ describe('security headers', () => {
     expect(h['Referrer-Policy']).toBe('no-referrer');
     expect(h['X-Content-Type-Options']).toBe('nosniff');
     expect(h['Content-Security-Policy']).toBe('csp');
+  });
+});
+
+describe('nonce reaches every page', () => {
+  // A prerendered page has no per-request nonce, so the CSP blocks its scripts
+  // and forms like /activate submit natively and do nothing (2026-11-08 incident).
+  const app = fileURLToPath(new URL('../app/', import.meta.url));
+
+  it('renders every page per request from the root layout', () => {
+    const layout = readFileSync(join(app, 'layout.tsx'), 'utf8');
+    expect(layout).toMatch(/await connection\(\)/);
+  });
+
+  it('never opts a page back into static rendering', () => {
+    const files = (readdirSync(app, { recursive: true }) as string[]).filter((f) =>
+      /\.(ts|tsx)$/.test(f),
+    );
+    for (const file of files) {
+      expect(readFileSync(join(app, file), 'utf8'), file).not.toMatch(
+        /dynamic\s*=\s*['"]force-static['"]|generateStaticParams/,
+      );
+    }
   });
 });
