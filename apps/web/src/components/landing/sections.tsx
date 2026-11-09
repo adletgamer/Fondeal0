@@ -420,6 +420,13 @@ export function Capital({ locale }: { locale: Locale }) {
           </div>
         </div>
         <p className={cn(type.meta, 'mt-5 max-w-3xl text-l-mist')}>{t.note}</p>
+        <aside
+          aria-label={t.disclaimerTitle}
+          className="mt-6 max-w-3xl rounded-2xl bg-l-ocean/60 p-5 ring-1 ring-inset ring-l-teal/50 sm:p-6"
+        >
+          <p className="font-sora text-base font-semibold text-l-ink">{t.disclaimerTitle}</p>
+          <p className={cn(type.meta, 'mt-2 text-l-mist')}>{t.disclaimer}</p>
+        </aside>
       </div>
     </section>
   );

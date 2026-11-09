@@ -5,14 +5,8 @@ import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import type { JourneyPath } from './content';
 import { CheckIcon } from './icons';
 
-/** Startups / Empresas as a segmented control over one panel. Startups first. */
-export function AudienceSwitch({
-  label,
-  paths,
-}: {
-  label: string;
-  paths: [JourneyPath, JourneyPath];
-}) {
+/** Startups / Empresas / Inversionistas as a segmented control over one panel. Startups first. */
+export function AudienceSwitch({ label, paths }: { label: string; paths: JourneyPath[] }) {
   const [active, setActive] = useState(0);
   const base = useId();
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -20,7 +14,8 @@ export function AudienceSwitch({
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
-    const next = active === 0 ? 1 : 0;
+    const n = paths.length;
+    const next = (active + (e.key === 'ArrowRight' ? 1 : n - 1)) % n;
     setActive(next);
     tabs.current[next]?.focus();
   };
@@ -30,7 +25,7 @@ export function AudienceSwitch({
       <div
         role="tablist"
         aria-label={label}
-        className="inline-grid grid-cols-2 rounded-full bg-l-ocean p-1 ring-1 ring-inset ring-l-teal/50"
+        className="grid w-full grid-flow-col auto-cols-auto rounded-full sm:inline-grid sm:w-auto sm:auto-cols-fr bg-l-ocean p-1 ring-1 ring-inset ring-l-teal/50"
       >
         {paths.map((p, i) => (
           <button
@@ -47,7 +42,7 @@ export function AudienceSwitch({
             onClick={() => setActive(i)}
             onKeyDown={onKey}
             className={cn(
-              'h-11 rounded-full px-5 text-[15px] font-semibold transition-colors duration-200 sm:px-7',
+              'h-11 whitespace-nowrap rounded-full px-3 text-sm font-semibold transition-colors duration-200 sm:px-7 sm:text-[15px]',
               active === i ? 'bg-l-ink text-l-midnight' : 'text-l-mist hover:text-l-ink',
             )}
           >

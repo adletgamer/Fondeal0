@@ -18,7 +18,7 @@ export const WAITLIST_PROFILE_LABELS: Record<WaitlistProfile, string> = {
   StartupPreSeed: 'Startup que se prepara para una ronda (pre-seed o seed)',
   StartupRevenue: 'Startup con ingresos que busca financiamiento sin ceder acciones',
   Mype: 'MYPE que busca financiamiento',
-  Funder: 'Trabajo en un fondo, aceleradora o entidad que financia empresas',
+  Funder: 'Soy inversionista o trabajo en un fondo, aceleradora o entidad que financia empresas',
   Other: 'Otro',
 };
 
@@ -85,7 +85,7 @@ export const WAITLIST_PROFILE_LABELS_EN: Record<WaitlistProfile, string> = {
   StartupPreSeed: 'Startup preparing a round (pre-seed or seed)',
   StartupRevenue: 'Revenue-stage startup seeking financing without giving up equity',
   Mype: 'Small business looking for financing',
-  Funder: 'I work at a fund, accelerator or company that finances businesses',
+  Funder: 'I am an investor or work at a fund, accelerator or company that finances businesses',
   Other: 'Other',
 };
 
