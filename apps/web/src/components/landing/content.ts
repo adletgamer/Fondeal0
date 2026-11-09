@@ -8,10 +8,12 @@
  *   or marked "Próxima etapa".
  * - "Verificado" only means a named source checked it. The hero passport is an
  *   illustrative view of the product, labelled as such, about "Tu empresa".
- * - Fondealo helps prepare. It does not coordinate with advisers or
- *   entities (no such service today). It never lends, invests, intermediates,
- *   issues or places securities or tokens, and never promises investors,
- *   financing, a closed round or profits.
+ * - Fondealo brings startups, businesses and investors onto one platform,
+ *   each with their own onboarding and wallet. Structuring and tokenizing
+ *   rounds through SPVs is the goal, and is always written as conditional on
+ *   obtaining the authorisation (Fondealo does not hold it today). Never
+ *   promise profits, returns, a closed round or an amount raised, and never
+ *   present a live investment offer.
  */
 
 export type Locale = 'es' | 'en';
@@ -27,7 +29,7 @@ export interface PreviewRow {
 }
 
 export interface JourneyPath {
-  id: 'startups' | 'business';
+  id: 'startups' | 'business' | 'investors';
   title: string;
   who: string;
   items: string[];
@@ -92,7 +94,7 @@ export interface LandingContent {
     heading: string;
     lead: string;
     switchAria: string;
-    paths: [JourneyPath, JourneyPath];
+    paths: [JourneyPath, JourneyPath, JourneyPath];
   };
   steps: {
     heading: string;
@@ -139,7 +141,7 @@ const es: LandingContent = {
     { href: '#plataforma', label: 'Plataforma' },
     { href: '#soluciones', label: 'Soluciones' },
     { href: '#como-funciona', label: 'Cómo funciona' },
-    { href: '#capital', label: 'Capital' },
+    { href: '#capital', label: 'Inversionistas' },
     { href: '#faq', label: 'FAQ' },
   ],
   header: {
@@ -175,9 +177,9 @@ const es: LandingContent = {
     },
   },
   hero: {
-    eyebrow: 'Para startups y empresas de Latinoamérica',
+    eyebrow: 'Para startups, empresas e inversionistas de Latinoamérica',
     lines: ['Tu empresa tiene potencial.', 'Hazlo visible.'],
-    lead: 'Fondealo reúne la identidad, la tracción y la evidencia de tu startup en un Business Passport: un registro claro que genera confianza y te prepara para tu próxima ronda, para buscar financiamiento o, cuando corresponda, para la tokenización de capital.',
+    lead: 'Fondealo reúne la identidad, la tracción y la evidencia de tu startup en un Business Passport: un registro claro que genera confianza y te conecta con los inversionistas de la red Fondealo para tu próxima ronda, para buscar financiamiento o, cuando contemos con la autorización, para tokenizar tu capital.',
     cta: 'Solicitar acceso anticipado',
     secondary: 'Descubre Fondealo',
     note: 'Unirte es gratis y no es una solicitud de financiamiento.',
@@ -259,9 +261,9 @@ const es: LandingContent = {
     ],
   },
   journeys: {
-    heading: 'Un mismo pasaporte, dos caminos.',
-    lead: 'Fondealo empieza por las startups. Las empresas y MYPE usan el mismo Business Passport; cambia lo que cada una necesita demostrar.',
-    switchAria: 'Elige tu tipo de empresa',
+    heading: 'Una plataforma, tres caminos.',
+    lead: 'Fondealo empieza por las startups. Empresas, MYPE e inversionistas entran a la misma plataforma, cada uno con su propio onboarding y su wallet.',
+    switchAria: 'Elige tu perfil',
     paths: [
       {
         id: 'startups',
@@ -281,6 +283,16 @@ const es: LandingContent = {
           'Reúne ventas, facturas y pagos en un solo registro.',
           'Llega preparada a una solicitud de financiamiento.',
           'Construye una reputación financiera que puedas mostrar.',
+        ],
+      },
+      {
+        id: 'investors',
+        title: 'Inversionistas',
+        who: 'Ángeles, fondos y family offices.',
+        items: [
+          'Pide acceso hoy; abriremos tu cuenta de inversionista, con onboarding y wallet propios, por etapas.',
+          'Revisa los pasaportes que las startups decidan compartirte, con el estado y la fuente de cada dato.',
+          'Participa en rondas estructuradas y tokenizadas mediante SPVs cuando contemos con la autorización.',
         ],
       },
     ],
@@ -355,22 +367,21 @@ const es: LandingContent = {
     stellar: 'Construido sobre Stellar · piloto',
   },
   capital: {
-    heading: 'Rondas y tokenización: preparación, no promesas.',
-    lead: 'Cuando tu empresa busque una ronda de inversión o evalúe tokenizar parte de su capital, el pasaporte será su punto de partida. Fondealo te ayuda a prepararte; las operaciones reguladas solo pueden realizarlas entidades autorizadas.',
+    heading: 'Startups e inversionistas, en la misma plataforma.',
+    lead: 'Fondealo reúne a startups, empresas e inversionistas, cada uno con su onboarding y su wallet. Nuestro objetivo es obtener la autorización para estructurar y tokenizar rondas mediante SPVs, y acompañarte en todo ese proceso.',
     doTitle: 'Lo que hace Fondealo',
     doItems: [
-      'Ordenar la información que suelen pedir inversionistas y financiadores.',
-      'Explicar qué implica una ronda o una tokenización y qué suele requerir.',
-      'Dejar tu información lista para que tú la compartas con los asesores o entidades que elijas.',
+      'Recibe hoy las solicitudes de acceso de inversionistas; su cuenta, con onboarding y wallet propios, se abre por etapas.',
+      'Te presentará a los inversionistas de la red, que solo verán tu pasaporte si tú lo autorizas.',
+      'Te acompañará a estructurar y tokenizar tu ronda mediante un SPV, una vez que contemos con la autorización.',
     ],
-    notTitle: 'Lo que Fondealo no hace',
+    notTitle: 'Lo que Fondealo no promete',
     notItems: [
-      'No presta, no invierte ni intermedia inversiones.',
-      'No emite, estructura ni coloca valores o tokens.',
-      'No asegura financiamiento, inversionistas ni el cierre de una ronda.',
-      'No promete ganancias.',
+      'No garantiza que tu ronda se cierre ni el monto que levantes.',
+      'No promete ganancias a los inversionistas.',
+      'No estructura ni tokeniza rondas antes de contar con la autorización correspondiente.',
     ],
-    note: 'La tokenización de capital y la oferta de valores son actividades reguladas. Solo pueden hacerse con las autorizaciones que correspondan en cada país.',
+    note: 'La oferta de valores y la tokenización de capital son actividades reguladas. Fondealo trabaja para obtener la autorización necesaria; hasta entonces, no se ofrece ni se coloca ninguna inversión a través de la plataforma.',
   },
   faq: {
     heading: 'Preguntas frecuentes',
@@ -386,16 +397,16 @@ const es: LandingContent = {
         a: 'Es el pasaporte de tu empresa. Agrupa sus datos en cuatro partes y muestra el estado de cada uno: declarado, pendiente o verificado, junto con su fuente.',
       },
       {
-        q: '¿Sirve para startups y para empresas?',
-        a: 'Sí. Ambas usan el mismo pasaporte. Una startup suele preparar tracción y métricas para una ronda; una empresa o MYPE, ventas, facturas y pagos para solicitar financiamiento.',
+        q: '¿Sirve para startups, empresas e inversionistas?',
+        a: 'Sí. Startups y empresas usan el mismo pasaporte: una startup prepara tracción y métricas para una ronda; una empresa o MYPE, ventas, facturas y pagos. Los inversionistas tienen su propia cuenta y solo ven los pasaportes que cada empresa decide compartirles.',
       },
       {
         q: '¿Qué es una ronda de inversión y cómo ayuda Fondealo?',
-        a: 'Es cuando una startup recibe capital a cambio de una participación en la empresa. Fondealo te ayuda a ordenar la información que suelen pedir los inversionistas. No buscamos inversionistas por ti ni aseguramos que la ronda se cierre.',
+        a: 'Es cuando una startup recibe capital a cambio de una participación en la empresa. Fondealo reúne a startups e inversionistas en la misma plataforma: tu pasaporte ordena lo que ellos suelen pedir y te permitirá presentarte a los inversionistas de la red, siempre con tu permiso. No garantizamos que la ronda se cierre.',
       },
       {
         q: '¿Qué es la tokenización de capital?',
-        a: 'Es representar participaciones o instrumentos de una empresa como registros digitales. Es una actividad regulada: Fondealo no emite, estructura ni coloca tokens o valores. Te ayudamos a entender si aplica a tu caso y a preparar la información.',
+        a: 'Es representar participaciones o instrumentos de una empresa como registros digitales, por ejemplo a través de un SPV (una sociedad creada solo para ese fin). Es una actividad regulada: Fondealo trabaja para obtener la autorización que le permita estructurarla y acompañarte en el proceso. Mientras tanto, te ayudamos a preparar la información.',
       },
       {
         q: '¿Qué significa que un dato esté verificado?',
@@ -431,7 +442,7 @@ const es: LandingContent = {
           { href: '#plataforma', label: 'Business Passport' },
           { href: '#soluciones', label: 'Soluciones' },
           { href: '#como-funciona', label: 'Cómo funciona' },
-          { href: '#capital', label: 'Capital' },
+          { href: '#capital', label: 'Inversionistas' },
           { href: '#faq', label: 'Preguntas frecuentes' },
         ],
       },
@@ -451,7 +462,7 @@ const es: LandingContent = {
       },
     ],
     disclaimer:
-      'Fondealo no es una entidad financiera. No presta, no invierte ni intermedia inversiones, y no ofrece valores ni tokens.',
+      'Fondealo no es una entidad financiera y no presta dinero. Hoy no intermedia inversiones ni ofrece valores o tokens; lo hará solo con la autorización correspondiente.',
     rights: '© 2026 Fondealo',
   },
 };
@@ -463,7 +474,7 @@ const en: LandingContent = {
     { href: '#plataforma', label: 'Platform' },
     { href: '#soluciones', label: 'Solutions' },
     { href: '#como-funciona', label: 'How it works' },
-    { href: '#capital', label: 'Capital' },
+    { href: '#capital', label: 'Investors' },
     { href: '#faq', label: 'FAQ' },
   ],
   header: {
@@ -499,9 +510,9 @@ const en: LandingContent = {
     },
   },
   hero: {
-    eyebrow: 'For startups and companies in Latin America',
+    eyebrow: 'For startups, companies and investors in Latin America',
     lines: ['Your company has potential.', 'Make it visible.'],
-    lead: 'Fondealo brings your startup’s identity, traction and evidence together in a Business Passport: a clear record that builds trust and gets you ready for your next round, for financing or, where it applies, for capital tokenization.',
+    lead: 'Fondealo brings your startup’s identity, traction and evidence together in a Business Passport: a clear record that builds trust and connects you with investors in the Fondealo network for your next round, for financing or, once we hold the authorisation, for tokenizing your capital.',
     cta: 'Request early access',
     secondary: 'Discover Fondealo',
     note: 'Joining is free and is not a financing application.',
@@ -583,9 +594,9 @@ const en: LandingContent = {
     ],
   },
   journeys: {
-    heading: 'One passport, two paths.',
-    lead: 'Fondealo starts with startups. Businesses and SMEs use the same Business Passport; what changes is what each needs to show.',
-    switchAria: 'Choose your type of company',
+    heading: 'One platform, three paths.',
+    lead: 'Fondealo starts with startups. Businesses, SMEs and investors join the same platform, each with their own onboarding and wallet.',
+    switchAria: 'Choose your profile',
     paths: [
       {
         id: 'startups',
@@ -605,6 +616,16 @@ const en: LandingContent = {
           'Bring sales, invoices and payments together in one record.',
           'Arrive prepared at a financing application.',
           'Build a financial reputation you can show.',
+        ],
+      },
+      {
+        id: 'investors',
+        title: 'Investors',
+        who: 'Angels, funds and family offices.',
+        items: [
+          'Request access today; we will open your investor account, with its own onboarding and wallet, in stages.',
+          'Review the passports startups choose to share with you, with the state and source of every data point.',
+          'Take part in rounds structured and tokenized through SPVs once we hold the authorisation.',
         ],
       },
     ],
@@ -679,22 +700,21 @@ const en: LandingContent = {
     stellar: 'Built on Stellar · pilot',
   },
   capital: {
-    heading: 'Rounds and tokenization: preparation, not promises.',
-    lead: 'When your company looks for an investment round or considers tokenizing part of its capital, the passport will be its starting point. Fondealo helps you prepare; regulated operations can only be carried out by authorised entities.',
+    heading: 'Startups and investors, on the same platform.',
+    lead: 'Fondealo brings startups, businesses and investors together, each with their own onboarding and wallet. Our goal is to obtain the authorisation to structure and tokenize rounds through SPVs, and to guide you through the whole process.',
     doTitle: 'What Fondealo does',
     doItems: [
-      'Organise the information investors and lenders usually ask for.',
-      'Explain what a round or a tokenization involves and what it usually requires.',
-      'Get your information ready for you to share with the advisers or entities you choose.',
+      'Takes access requests from investors today; their account, with its own onboarding and wallet, opens in stages.',
+      'Will introduce you to investors in the network, who only see your passport if you allow it.',
+      'Will guide you in structuring and tokenizing your round through an SPV, once we hold the authorisation.',
     ],
-    notTitle: 'What Fondealo does not do',
+    notTitle: 'What Fondealo does not promise',
     notItems: [
-      'Does not lend, invest or intermediate investments.',
-      'Does not issue, structure or place securities or tokens.',
-      'Does not ensure financing, investors or a closed round.',
-      'Does not promise profits.',
+      'Does not guarantee that your round closes or the amount you raise.',
+      'Does not promise profits to investors.',
+      'Does not structure or tokenize rounds before holding the required authorisation.',
     ],
-    note: 'Capital tokenization and securities offerings are regulated activities. They can only be carried out with the authorisations each country requires.',
+    note: 'Securities offerings and capital tokenization are regulated activities. Fondealo is working to obtain the required authorisation; until then, no investment is offered or placed through the platform.',
   },
   faq: {
     heading: 'Frequently asked questions',
@@ -710,16 +730,16 @@ const en: LandingContent = {
         a: 'It is your company’s passport. It groups its data into four parts and shows the state of each one: declared, pending or verified, together with its source.',
       },
       {
-        q: 'Is it for startups and for businesses?',
-        a: 'Yes. Both use the same passport. A startup usually prepares traction and metrics for a round; a business or SME, sales, invoices and payments for a financing application.',
+        q: 'Is it for startups, businesses and investors?',
+        a: 'Yes. Startups and businesses use the same passport: a startup prepares traction and metrics for a round; a business or SME, sales, invoices and payments. Investors have their own account and only see the passports each company chooses to share with them.',
       },
       {
         q: 'What is an investment round, and how does Fondealo help?',
-        a: 'It is when a startup receives capital in exchange for a stake in the company. Fondealo helps you organise the information investors usually ask for. We do not find investors for you or ensure the round closes.',
+        a: 'It is when a startup receives capital in exchange for a stake in the company. Fondealo brings startups and investors onto the same platform: your passport organises what they usually ask for and will let you introduce yourself to investors in the network, always with your permission. We do not guarantee that the round closes.',
       },
       {
         q: 'What is capital tokenization?',
-        a: 'It means representing a company’s shares or instruments as digital records. It is a regulated activity: Fondealo does not issue, structure or place tokens or securities. We help you understand whether it applies to you and prepare the information.',
+        a: 'It means representing a company’s shares or instruments as digital records, for example through an SPV (a company set up only for that purpose). It is a regulated activity: Fondealo is working to obtain the authorisation to structure it and guide you through the process. In the meantime, we help you prepare the information.',
       },
       {
         q: 'What does it mean for data to be verified?',
@@ -755,7 +775,7 @@ const en: LandingContent = {
           { href: '#plataforma', label: 'Business Passport' },
           { href: '#soluciones', label: 'Solutions' },
           { href: '#como-funciona', label: 'How it works' },
-          { href: '#capital', label: 'Capital' },
+          { href: '#capital', label: 'Investors' },
           { href: '#faq', label: 'FAQ' },
         ],
       },
@@ -775,7 +795,7 @@ const en: LandingContent = {
       },
     ],
     disclaimer:
-      'Fondealo is not a financial institution. It does not lend, invest or intermediate investments, and does not offer securities or tokens.',
+      'Fondealo is not a financial institution and does not lend. Today it does not intermediate investments or offer securities or tokens; it will only do so with the required authorisation.',
     rights: '© 2026 Fondealo',
   },
 };

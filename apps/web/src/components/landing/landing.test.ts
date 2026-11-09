@@ -96,7 +96,8 @@ describe.each([
     expect(page.html).toContain('id="por-que"');
     expect(page.html.match(/class="why-card/g)).toHaveLength(4);
     // Passport layers and audience switch are tabs; startups come first.
-    expect(page.html.match(/role="tab"/g)?.length).toBe(6);
+    expect(page.html.match(/role="tab"/g)?.length).toBe(7);
+    expect(page.html).toMatch(/role="tab"[^>]*>(Inversionistas|Investors)</);
     expect(page.html).toMatch(/aria-selected="true"[^>]*>Startups</);
   });
 
@@ -158,11 +159,14 @@ describe('landing claims', () => {
     for (const phrase of [
       'oportunidad de inversión',
       'invertir en',
+      'invierte con nosotros',
+      'oportunidades de inversión disponibles',
+      'ya tenemos la licencia',
+      'licencia otorgada',
       'retorno',
       'rentabilidad',
       'garantizado',
       'deal flow',
-      'conectamos con inversionistas',
       'inversionistas garantizados',
       'financiamiento garantizado',
       'inversionistas verificados',
@@ -178,7 +182,7 @@ describe('landing claims', () => {
     ]) {
       expect(es.text).not.toContain(phrase);
     }
-    expect(es.text).toContain('no invierte ni intermedia inversiones');
+    expect(es.text).toContain('hoy no intermedia inversiones');
   });
 
   it('uses the passport vocabulary and keeps the pilot honest', () => {
@@ -194,11 +198,28 @@ describe('landing claims', () => {
     expect(en.text).toContain('built on stellar · pilot');
   });
 
-  it('keeps capital and tokenization separate from regulated activity', () => {
-    expect(es.text).toContain('no emite, estructura ni coloca valores o tokens');
-    expect(en.text).toContain('does not issue, structure or place securities or tokens');
+  it('presents investors as part of the platform and SPVs as conditional on authorisation', () => {
+    for (const phrase of [
+      'inversionistas de la red',
+      'spv',
+      'trabaja para obtener la autorización',
+    ]) {
+      expect(es.text).toContain(phrase);
+    }
+    for (const phrase of [
+      'investors in the network',
+      'spv',
+      'working to obtain the required authorisation',
+    ]) {
+      expect(en.text).toContain(phrase);
+    }
+    expect(es.text).toContain('no se ofrece ni se coloca ninguna inversión');
+    expect(en.text).toContain('no investment is offered or placed');
     expect(es.text).toContain('no promete ganancias');
     expect(en.text).toContain('does not promise profits');
+    // The old disclaimer that denied the investor network must not come back.
+    expect(es.text).not.toContain('no buscamos inversionistas');
+    expect(en.text).not.toContain('do not find investors');
   });
 
   it('never links to the source code repository', () => {
@@ -222,6 +243,9 @@ describe('landing claims', () => {
   it('never offers investment, returns or approval in English', () => {
     for (const phrase of [
       'investment opportunit',
+      'invest with us',
+      'licence granted',
+      'license granted',
       'invest in',
       'returns',
       'yield',
