@@ -8,6 +8,8 @@ vi.mock('next/image', () => ({
   default: (props: Record<string, unknown>) =>
     createElement('img', { ...props, priority: undefined }),
 }));
+// next/font only runs inside the Next compiler.
+vi.mock('next/font/google', () => ({ Sora: () => ({ variable: 'font-sora-var' }) }));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: unknown }) =>
     createElement('a', { href, ...rest }, children as never),
@@ -30,10 +32,10 @@ const es = render(HomeEs);
 const en = render(HomeEn);
 
 describe.each([
-  ['es', es, 'es-PE', /Presenta tu empresa\..*Respalda su historia\./s, '/en'],
-  ['en', en, 'en', /Present your company\..*Back up its story\./s, '/'],
+  ['es', es, 'es-PE', /Tu empresa tiene potencial\..*Hazlo visible\./s, '/en'],
+  ['en', en, 'en', /Your company has potential\..*Make it visible\./s, '/'],
 ] as const)('landing page (%s)', (_l, page, lang, h1, otherHref) => {
-  it('has one h1 that says what Fondealo is, on two authored lines', () => {
+  it('has one h1 with the promise, on two authored lines', () => {
     expect(page.html.match(/<h1/g)).toHaveLength(1);
     expect(page.html).toMatch(new RegExp(`<h1[^>]*>.*${h1.source}.*</h1>`, 's'));
   });
@@ -45,48 +47,72 @@ describe.each([
     );
   });
 
-  it('points every primary action at the waitlist, never at an investor flow', () => {
+  it('points every primary action at early access, never at an investor flow', () => {
     expect(page.html).toContain('href="#lista"');
     expect(page.html).toContain('id="lista"');
     expect(page.html).not.toContain('intent=invest');
   });
 
+  it('keeps the sign-in route and the five nav anchors', () => {
+    expect(page.html).toContain('href="/onboarding"');
+    for (const id of ['plataforma', 'soluciones', 'como-funciona', 'capital', 'faq']) {
+      expect(page.html).toContain(`href="#${id}"`);
+      expect(page.html).toContain(`id="${id}"`);
+    }
+  });
+
   it('renders the waitlist form with its fields, honeypot and locale', () => {
-    for (const name of ['email', 'profile', 'country', 'companyName', 'consent', 'website']) {
+    for (const name of [
+      'fullName',
+      'email',
+      'profile',
+      'country',
+      'companyName',
+      'consent',
+      'website',
+    ]) {
       expect(page.html).toContain(`name="${name}"`);
     }
     expect(page.html).toMatch(/name="locale" value="(es|en)"/);
     expect(page.html).not.toMatch(/name="consent"[^>]*checked=""/);
   });
 
-  it('renders the live fragments readable without JavaScript', () => {
-    expect(page.html.match(/role="radiogroup"/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
-    expect(page.html).toContain('aria-checked="true"');
-    expect(page.html).toContain('aria-pressed=');
-    expect(page.html.match(/data-ui/g)?.length ?? 0).toBeGreaterThanOrEqual(3);
+  it('labels the hero passport as illustrative and shows all three states', () => {
+    expect(page.html).toMatch(/<figure[^>]*aria-label="[^"]*(ilustrativa|illustrative)/i);
+    expect(page.text).toMatch(/vista ilustrativa del producto|illustrative product view/);
+    const states =
+      page === es ? ['verificado', 'declarado', 'pendiente'] : ['verified', 'declared', 'pending'];
+    for (const s of states) expect(page.text).toContain(s);
   });
 
-  it('renders the 3D stage with a poster, a label and no script dependency', () => {
-    expect(page.html).toContain('data-scene="loading"');
-    expect(page.html).toContain('/brand/3d/badge.webp');
-    expect(page.html).toMatch(/role="img"[^>]*aria-label="[^"]*(ejemplo|sample)/i);
+  it('labels the sharing view as a concept, with no interactive controls', () => {
+    expect(page.text).toMatch(/vista conceptual|concept view/);
+    expect(page.html).not.toContain('role="radiogroup"');
+    expect(page.html).not.toContain('aria-pressed=');
   });
 
-  it('names the layers of the 3D passport and keeps the hero free of captions', () => {
-    const layers =
-      page === es
-        ? ['Identidad', 'Actividad', 'Reputación financiera']
-        : ['Identity', 'Activity', 'Financial reputation'];
-    for (const l of layers) expect(page.html).toContain(l);
-    // No caption or legend under the scene: the sample is declared in its description.
-    expect(page.text).not.toMatch(
-      /ilustración de ejemplo|sample illustration|señales con fuente|signals with a source/,
-    );
+  it('shows the globe, the four "why" cards and the interactive views', () => {
+    expect(page.html).toMatch(/role="img" aria-label="[^"]*(Latinoamérica|Latin America)/);
+    expect(page.html).toContain('id="por-que"');
+    expect(page.html.match(/class="why-card/g)).toHaveLength(4);
+    // Passport layers and audience switch are tabs; startups come first.
+    expect(page.html.match(/role="tab"/g)?.length).toBe(6);
+    expect(page.html).toMatch(/aria-selected="true"[^>]*>Startups</);
+  });
+
+  it('asks the eight FAQ questions as native disclosures', () => {
+    expect(page.html.match(/<details/g)).toHaveLength(8);
+    expect(page.html.match(/<summary/g)).toHaveLength(8);
+  });
+
+  it('links the footer to working legal pages', () => {
+    const paths = page === es ? ['/privacidad', '/aviso-legal'] : ['/en/privacy', '/en/legal'];
+    for (const p of paths) expect(page.html).toContain(`href="${p}"`);
   });
 
   it('gives every section a heading', () => {
     const sections = page.html.match(/<section[^>]*>/g) ?? [];
-    expect(sections.length).toBeGreaterThanOrEqual(6);
+    expect(sections.length).toBeGreaterThanOrEqual(8);
     for (const s of sections) expect(s).toMatch(/aria-labelledby="[a-z-]+"/);
   });
 
@@ -94,9 +120,36 @@ describe.each([
     expect(page.html).toMatch(/aria-expanded="false"[^>]*aria-controls=/);
   });
 
-  it('stays short: a landing, not a manual', () => {
+  it('publishes structured data without ratings or offers', () => {
+    expect(page.html).toContain('application/ld+json');
+    expect(page.html).not.toMatch(/aggregateRating|"offers"/);
+  });
+
+  it('carries no prototype language on the commercial surface', () => {
+    for (const phrase of [
+      'en desarrollo',
+      'in development',
+      'explorar el ejemplo',
+      'explore the example',
+      'pausar animación',
+      'pause animation',
+      'empresa de ejemplo',
+      'sample company',
+      'ejemplo ficticio',
+      'fictional sample',
+      'ejemplo interactivo',
+      'interactive sample',
+      'de ejemplo',
+      'versión de prueba',
+      'test version',
+    ]) {
+      expect(page.text).not.toContain(phrase);
+    }
+  });
+
+  it('stays a landing, not a manual', () => {
     const words = page.text.split(' ').filter(Boolean).length;
-    expect(words).toBeLessThan(700);
+    expect(words).toBeLessThan(2200);
   });
 });
 
@@ -110,6 +163,8 @@ describe('landing claims', () => {
       'garantizado',
       'deal flow',
       'conectamos con inversionistas',
+      'inversionistas garantizados',
+      'financiamiento garantizado',
       'inversionistas verificados',
       'levanta tu ronda',
       'startup aprobada',
@@ -126,19 +181,36 @@ describe('landing claims', () => {
     expect(es.text).toContain('no invierte ni intermedia inversiones');
   });
 
-  it('uses the passport vocabulary and keeps examples labelled', () => {
+  it('uses the passport vocabulary and keeps the pilot honest', () => {
     expect(es.text).not.toContain('expediente');
     expect(en.text).not.toContain('company file');
-    for (const phrase of ['pasaporte', 'datos', 'acceso con permiso']) {
+    for (const phrase of ['pasaporte', 'business passport', 'acceso con permiso']) {
       expect(es.text).toContain(phrase);
     }
-    for (const phrase of ['passport', 'data', 'permissioned access']) {
+    for (const phrase of ['passport', 'permissioned access']) {
       expect(en.text).toContain(phrase);
     }
-    expect(es.text).toContain('aún no hay socios firmados');
-    expect(en.text).toContain('no signed partners yet');
     expect(es.text).toContain('construido sobre stellar · piloto');
     expect(en.text).toContain('built on stellar · pilot');
+  });
+
+  it('keeps capital and tokenization separate from regulated activity', () => {
+    expect(es.text).toContain('no emite, estructura ni coloca valores o tokens');
+    expect(en.text).toContain('does not issue, structure or place securities or tokens');
+    expect(es.text).toContain('no promete ganancias');
+    expect(en.text).toContain('does not promise profits');
+  });
+
+  it('never links to the source code repository', () => {
+    for (const p of [es, en]) {
+      expect(p.html).not.toMatch(/github\.com/i);
+      expect(p.text).not.toMatch(/código fuente|source code/);
+    }
+  });
+
+  it('does not offer to coordinate with advisers or entities (no such service)', () => {
+    expect(es.text).not.toMatch(/coordin/);
+    expect(en.text).not.toMatch(/coordinat/);
   });
 
   it('never names a real company, fund or registry as a partner', () => {
@@ -176,6 +248,8 @@ describe('landing source', () => {
   const files = [
     join(process.cwd(), 'src/app/page.tsx'),
     join(process.cwd(), 'src/app/en/page.tsx'),
+    join(process.cwd(), 'src/app/privacidad/page.tsx'),
+    join(process.cwd(), 'src/app/aviso-legal/page.tsx'),
     ...readdirSync(dir)
       .filter((f) => f.endsWith('.tsx') || f.endsWith('.ts'))
       .filter((f) => !f.endsWith('.test.ts'))
@@ -193,5 +267,27 @@ describe('landing source', () => {
       expect(src, f).not.toMatch(/text-xs\b/);
       expect(src, f).not.toContain('font-mono');
     }
+  });
+});
+
+const legalPages = {
+  privacidad: (await import('@/app/privacidad/page')).default,
+  'aviso-legal': (await import('@/app/aviso-legal/page')).default,
+  'en/privacy': (await import('@/app/en/privacy/page')).default,
+  'en/legal': (await import('@/app/en/legal/page')).default,
+};
+
+describe('legal pages', () => {
+  it.each(Object.entries(legalPages))('%s renders one h1 and the shared footer', (_k, Page) => {
+    const { html } = render(Page as never);
+    expect(html.match(/<h1/g)).toHaveLength(1);
+    expect(html).toContain('href="/onboarding"');
+  });
+
+  it('states what the waitlist really stores and how to delete it', () => {
+    const { text } = render(legalPages.privacidad as never);
+    expect(text).toContain('país de constitución');
+    expect(text).toContain('nunca la dirección en sí');
+    expect(text).toContain('borremos tus datos');
   });
 });

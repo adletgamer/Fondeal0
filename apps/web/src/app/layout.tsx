@@ -28,9 +28,9 @@ const jetbrainsMono = JetBrains_Mono({
   display: 'swap',
 });
 
-const title = 'Fondealo — Presenta tu empresa. Respalda su historia.';
+const title = 'Fondealo — Tu empresa tiene potencial. Hazlo visible.';
 const description =
-  'Estamos creando un pasaporte para reunir los datos de tu empresa y compartirlos con quienes tú elijas. Únete a la lista de espera.';
+  'Construye el Business Passport de tu empresa: identidad, actividad y evidencia en un solo registro. Solicita acceso anticipado.';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.fondealo.xyz'),
@@ -39,10 +39,10 @@ export const metadata: Metadata = {
   keywords: [
     'startups Perú',
     'MYPE',
+    'Business Passport',
     'pasaporte de empresa',
-    'señales de confianza',
     'financiamiento para empresas',
-    'Pasaporte de Empresa',
+    'ronda de inversión',
   ],
   openGraph: {
     title,

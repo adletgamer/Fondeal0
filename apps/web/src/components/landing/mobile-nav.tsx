@@ -2,23 +2,21 @@
 
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
-import { ThemeToggle } from '@/components/theme-toggle';
 
-/** The section links and account link below `lg`, where the inline nav is hidden. */
+/** Section links, sign-in and language below `xl`, where the inline nav is hidden. */
 export function MobileNav({
   nav,
   navAria,
   open: openLabel,
   close: closeLabel,
-  haveAccount,
+  signIn,
   lang,
 }: {
   nav: { href: string; label: string }[];
   navAria: string;
   open: string;
   close: string;
-  haveAccount: string;
-  /** Language switch, shown here only below `sm` where the header has no room for it. */
+  signIn: string;
   lang: { href: string; label: string; code: string; aria: string };
 }) {
   const [open, setOpen] = useState(false);
@@ -36,8 +34,11 @@ export function MobileNav({
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
 
+  const item =
+    'flex min-h-12 items-center rounded-lg px-3 text-lg font-medium text-l-ink transition-colors hover:bg-l-ocean';
+
   return (
-    <div className="lg:hidden">
+    <div className="xl:hidden">
       <button
         ref={button}
         type="button"
@@ -45,7 +46,7 @@ export function MobileNav({
         aria-controls={id}
         aria-label={open ? closeLabel : openLabel}
         onClick={() => setOpen((o) => !o)}
-        className="grid h-11 w-11 place-items-center rounded-lg text-ink-muted transition-colors hover:bg-surface-200 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+        className="grid h-10 w-10 place-items-center rounded-lg text-l-ink transition-colors hover:bg-l-ocean"
       >
         <svg aria-hidden viewBox="0 0 24 24" width="22" height="22" fill="none">
           {open ? (
@@ -69,39 +70,25 @@ export function MobileNav({
         id={id}
         aria-label={navAria}
         hidden={!open}
-        className="absolute inset-x-0 top-full border-b border-line bg-surface-0 px-5 pb-4 pt-2 sm:px-8"
+        className="absolute inset-x-0 top-[calc(100%+8px)] max-h-[calc(100svh-6rem)] overflow-y-auto rounded-2xl bg-l-midnight/95 px-2 pb-4 pt-2 shadow-2xl ring-1 ring-inset ring-white/10 backdrop-blur-md"
       >
         <ul>
           {nav.map((n) => (
             <li key={n.href}>
-              <a
-                href={n.href}
-                onClick={() => setOpen(false)}
-                className="flex min-h-12 items-center text-lg font-medium text-ink"
-              >
+              <a href={n.href} onClick={() => setOpen(false)} className={item}>
                 {n.label}
               </a>
             </li>
           ))}
-          <li>
-            <Link
-              href="/onboarding"
-              className="flex min-h-12 items-center text-lg font-medium text-ink-muted"
-            >
-              {haveAccount}
+          <li className="mt-2 border-t border-line pt-2">
+            <Link href="/onboarding" className={item}>
+              {signIn}
             </Link>
           </li>
-          <li className="flex items-center gap-2 pt-1 sm:hidden">
-            <a
-              href={lang.href}
-              hrefLang={lang.code}
-              lang={lang.code}
-              aria-label={lang.aria}
-              className="inline-flex h-11 min-w-11 items-center justify-center rounded-lg px-3 text-sm font-semibold text-ink-muted hover:bg-surface-200 hover:text-ink"
-            >
-              {lang.label}
+          <li className="sm:hidden">
+            <a href={lang.href} hrefLang={lang.code} lang={lang.code} className={item}>
+              {lang.aria}
             </a>
-            <ThemeToggle />
           </li>
         </ul>
       </nav>
