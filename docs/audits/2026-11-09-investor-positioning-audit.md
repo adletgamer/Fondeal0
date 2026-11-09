@@ -68,7 +68,7 @@ Todo detrás de un interruptor y sin dinero real hasta tener la autorización. M
 
 **Recomendación:** activarlo solo cuando exista A-3. Si se activa antes, un inversionista entraría a un marketplace de préstamos de prueba (A-1).
 
-### 🔴 A-3. No hay verificación de inversionistas (KYC/AML ni idoneidad)
+### 🔴 A-3. No hay verificación de inversionistas (KYC/AML ni idoneidad) — plan en [el roadmap de verificación e IA](../strategy/2026-11-09-verification-and-ai-roadmap.md)
 
 - Existe KYB para empresas (`KybSubmission`, `KybDecision`), pero no hay nada equivalente para inversionistas.
 - `UserWallet` solo guarda `role`.
@@ -78,7 +78,7 @@ Cualquier oferta de valores o participación en un SPV exige esto: la SMV fija l
 
 **Recomendación:** crear `InvestorProfile` con su propio flujo de verificación, decisión auditada y expiración, siguiendo el patrón de ADR-0010 y ADR-0011.
 
-### 🟠 A-4. Lo que dice ADR-0006 sobre custodia no coincide con el código
+### ✅ A-4. Lo que dice ADR-0006 sobre custodia no coincide con el código — resuelto en [ADR-0015](../adr/0015-embedded-wallets-with-privy.md)
 
 - ADR-0006 decide autenticación SEP-10 con wallets propias (Freighter) y "Fondealo nunca tiene claves".
 - La app usa wallets embebidas de Privy (`lib/auth/session.ts`).
@@ -93,7 +93,7 @@ Esto define si Fondealo cae en la categoría de PSAV (DS 006-2023-JUS; Res. SBS 
 
 **Recomendación:** escribir un ADR nuevo de custodia que reemplace a ADR-0006 y describa el modelo real.
 
-### 🟠 A-5. El faucet de saldo de prueba no está detrás del interruptor de demo
+### ⚪ A-5. El faucet de saldo de prueba no está detrás del interruptor de demo — aceptado por el equipo fundador (2026-11-09): no es dinero real y se mantiene
 
 - `depositTestFunds` (`lib/actions/wallet.ts`) y `ensureInitialGrant` acreditan "USDC de prueba" en el ledger de cualquier sesión válida, también en producción.
 - `createOpportunity` y `fundOpportunity` sí exigen `ENABLE_OFFCHAIN_FINANCE_DEMO`.
@@ -105,7 +105,7 @@ No mueve dinero real, pero:
 
 **Recomendación:** exigir el mismo interruptor en el faucet y en el saldo, y etiquetar el saldo como "de prueba" en toda la UI.
 
-### 🟠 A-6. Riesgo legal del nuevo mensaje público
+### ✅ A-6. Riesgo legal del nuevo mensaje público — mitigado con un aviso en la web (2026-11-09)
 
 Hablar de "los inversionistas de la red" para rondas, antes de tener la autorización, puede leerse como promoción de intermediación u oferta (SMV; Indecopi en publicidad).
 
@@ -148,3 +148,12 @@ Esta base sirve también para el dominio de rondas y SPVs.
 3. Escribir el ADR de custodia con Privy (A-4).
 4. Poner el faucet detrás del interruptor (A-5). Es un cambio pequeño.
 5. Activar el registro de inversionistas (A-2) solo cuando 2 y 3 estén listos.
+
+## Decisiones del 2026-11-09
+
+- **Wallets:** se usa la wallet embebida de Privy para que sea fácil de usar. [ADR-0015](../adr/0015-embedded-wallets-with-privy.md) reemplaza la parte de custodia de ADR-0006: Fondealo no guarda claves privadas, Privy las gestiona y Fondealo no puede firmar por el usuario.
+- **Saldo de prueba:** se mantiene como está (A-5).
+- **Aviso sobre la red de inversionistas:** se agrega en la sección `#capital` y en el pie de página (A-6).
+  - El hero y la sección pasan a futuro: "te conectará con los inversionistas que se unan a la red".
+  - El aviso dice que la red está en formación, que hoy no se presentan startups ni se mueve dinero, y que nada es una oferta ni una recomendación de inversión.
+- **Proveedor de verificación:** sin decidir. Se propone una prueba comparativa entre Didit, Persona, MetaMap y Verifik en [el roadmap](../strategy/2026-11-09-verification-and-ai-roadmap.md).

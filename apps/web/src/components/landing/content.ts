@@ -122,6 +122,8 @@ export interface LandingContent {
     notTitle: string;
     notItems: string[];
     note: string;
+    disclaimerTitle: string;
+    disclaimer: string;
   };
   faq: { heading: string; lead: string; leadLink: string; items: { q: string; a: string }[] };
   access: { heading: string; text: string; points: string[] };
@@ -179,7 +181,7 @@ const es: LandingContent = {
   hero: {
     eyebrow: 'Para startups, empresas e inversionistas de Latinoamérica',
     lines: ['Tu empresa tiene potencial.', 'Hazlo visible.'],
-    lead: 'Fondealo reúne la identidad, la tracción y la evidencia de tu startup en un Business Passport: un registro claro que genera confianza y te conecta con los inversionistas de la red Fondealo para tu próxima ronda, para buscar financiamiento o, cuando contemos con la autorización, para tokenizar tu capital.',
+    lead: 'Fondealo reúne la identidad, la tracción y la evidencia de tu startup en un Business Passport: un registro claro que genera confianza y te conectará con los inversionistas que se unan a la red Fondealo para tu próxima ronda, para buscar financiamiento o, cuando contemos con la autorización, para tokenizar tu capital.',
     cta: 'Solicitar acceso anticipado',
     secondary: 'Descubre Fondealo',
     note: 'Unirte es gratis y no es una solicitud de financiamiento.',
@@ -372,7 +374,7 @@ const es: LandingContent = {
     doTitle: 'Lo que hace Fondealo',
     doItems: [
       'Recibe hoy las solicitudes de acceso de inversionistas; su cuenta, con onboarding y wallet propios, se abre por etapas.',
-      'Te presentará a los inversionistas de la red, que solo verán tu pasaporte si tú lo autorizas.',
+      'Te presentará a los inversionistas que se unan a la red, que solo verán tu pasaporte si tú lo autorizas.',
       'Te acompañará a estructurar y tokenizar tu ronda mediante un SPV, una vez que contemos con la autorización.',
     ],
     notTitle: 'Lo que Fondealo no promete',
@@ -382,6 +384,9 @@ const es: LandingContent = {
       'No estructura ni tokeniza rondas antes de contar con la autorización correspondiente.',
     ],
     note: 'La oferta de valores y la tokenización de capital son actividades reguladas. Fondealo trabaja para obtener la autorización necesaria; hasta entonces, no se ofrece ni se coloca ninguna inversión a través de la plataforma.',
+    disclaimerTitle: 'Aviso importante',
+    disclaimer:
+      'La red de inversionistas de Fondealo está en formación. Hoy no presentamos startups a inversionistas ni se realiza ninguna inversión, aporte o transferencia de dinero a través de la plataforma. Nada en este sitio es una oferta de valores, una invitación a invertir ni una recomendación de inversión.',
   },
   faq: {
     heading: 'Preguntas frecuentes',
@@ -462,7 +467,7 @@ const es: LandingContent = {
       },
     ],
     disclaimer:
-      'Fondealo no es una entidad financiera y no presta dinero. Hoy no intermedia inversiones ni ofrece valores o tokens; lo hará solo con la autorización correspondiente.',
+      'Fondealo no es una entidad financiera y no presta dinero. Su red de inversionistas está en formación: hoy no intermedia inversiones ni ofrece valores o tokens, y lo hará solo con la autorización correspondiente.',
     rights: '© 2026 Fondealo',
   },
 };
@@ -512,7 +517,7 @@ const en: LandingContent = {
   hero: {
     eyebrow: 'For startups, companies and investors in Latin America',
     lines: ['Your company has potential.', 'Make it visible.'],
-    lead: 'Fondealo brings your startup’s identity, traction and evidence together in a Business Passport: a clear record that builds trust and connects you with investors in the Fondealo network for your next round, for financing or, once we hold the authorisation, for tokenizing your capital.',
+    lead: 'Fondealo brings your startup’s identity, traction and evidence together in a Business Passport: a clear record that builds trust and will connect you with investors who join the Fondealo network for your next round, for financing or, once we hold the authorisation, for tokenizing your capital.',
     cta: 'Request early access',
     secondary: 'Discover Fondealo',
     note: 'Joining is free and is not a financing application.',
@@ -705,7 +710,7 @@ const en: LandingContent = {
     doTitle: 'What Fondealo does',
     doItems: [
       'Takes access requests from investors today; their account, with its own onboarding and wallet, opens in stages.',
-      'Will introduce you to investors in the network, who only see your passport if you allow it.',
+      'Will introduce you to investors who join the network, who only see your passport if you allow it.',
       'Will guide you in structuring and tokenizing your round through an SPV, once we hold the authorisation.',
     ],
     notTitle: 'What Fondealo does not promise',
@@ -715,6 +720,9 @@ const en: LandingContent = {
       'Does not structure or tokenize rounds before holding the required authorisation.',
     ],
     note: 'Securities offerings and capital tokenization are regulated activities. Fondealo is working to obtain the required authorisation; until then, no investment is offered or placed through the platform.',
+    disclaimerTitle: 'Important notice',
+    disclaimer:
+      'The Fondealo investor network is being formed. Today we do not introduce startups to investors, and no investment, contribution or transfer of money takes place through the platform. Nothing on this site is an offer of securities, an invitation to invest or investment advice.',
   },
   faq: {
     heading: 'Frequently asked questions',
@@ -795,7 +803,7 @@ const en: LandingContent = {
       },
     ],
     disclaimer:
-      'Fondealo is not a financial institution and does not lend. Today it does not intermediate investments or offer securities or tokens; it will only do so with the required authorisation.',
+      'Fondealo is not a financial institution and does not lend. Its investor network is being formed: today it does not intermediate investments or offer securities or tokens, and will only do so with the required authorisation.',
     rights: '© 2026 Fondealo',
   },
 };

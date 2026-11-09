@@ -217,6 +217,12 @@ describe('landing claims', () => {
     expect(en.text).toContain('no investment is offered or placed');
     expect(es.text).toContain('no promete ganancias');
     expect(en.text).toContain('does not promise profits');
+    // The network does not exist yet: the page says so in plain words.
+    expect(es.text).toContain('la red de inversionistas de fondealo está en formación');
+    expect(en.text).toContain('the fondealo investor network is being formed');
+    expect(es.text).toContain('nada en este sitio es una oferta de valores');
+    expect(en.text).toContain('nothing on this site is an offer of securities');
+    expect(es.text).not.toContain('te conecta con los inversionistas');
     // The old disclaimer that denied the investor network must not come back.
     expect(es.text).not.toContain('no buscamos inversionistas');
     expect(en.text).not.toContain('do not find investors');
