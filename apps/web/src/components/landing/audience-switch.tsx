@@ -25,7 +25,7 @@ export function AudienceSwitch({ label, paths }: { label: string; paths: Journey
       <div
         role="tablist"
         aria-label={label}
-        className="inline-grid grid-cols-3 rounded-full bg-l-ocean p-1 ring-1 ring-inset ring-l-teal/50"
+        className="grid w-full grid-flow-col auto-cols-auto rounded-full sm:inline-grid sm:w-auto sm:auto-cols-fr bg-l-ocean p-1 ring-1 ring-inset ring-l-teal/50"
       >
         {paths.map((p, i) => (
           <button
@@ -42,7 +42,7 @@ export function AudienceSwitch({ label, paths }: { label: string; paths: Journey
             onClick={() => setActive(i)}
             onKeyDown={onKey}
             className={cn(
-              'h-11 rounded-full px-3 text-[15px] font-semibold transition-colors duration-200 sm:px-7',
+              'h-11 whitespace-nowrap rounded-full px-3 text-sm font-semibold transition-colors duration-200 sm:px-7 sm:text-[15px]',
               active === i ? 'bg-l-ink text-l-midnight' : 'text-l-mist hover:text-l-ink',
             )}
           >
