@@ -3,6 +3,8 @@ import { redirect } from 'next/navigation';
 import { Container } from '@fondealo/ui';
 import { ApplicationStatusCard } from '@/components/application-status-card';
 import { KybWizard } from '@/components/kyb-wizard';
+import { RepresentativeKycButton } from '@/components/representative-kyc-button';
+import { diditConfig } from '@/lib/providers/didit';
 import { applicationStatus } from '@/lib/application-status';
 import { getKybState } from '@/lib/data/kyb';
 import { getSession } from '@/lib/auth/session';
@@ -42,6 +44,19 @@ export default async function VerifyBusinessPage() {
               // When the form is shown below, it is the next step.
               showAction={!status.canSubmit}
               className="mx-auto mb-6 max-w-2xl"
+            />
+          ) : null}
+
+          {status.kind === 'processing' && diditConfig() ? (
+            <RepresentativeKycButton
+              labels={{
+                title: t('Verifica la identidad del representante legal'),
+                body: t(
+                  'Te llevaremos a Didit para validar el documento de identidad con una selfie. El resultado lo revisa una persona de Fondealo; por sí solo no aprueba tu solicitud.',
+                ),
+                action: t('Verificar identidad'),
+                pending: t('Abriendo la verificación…'),
+              }}
             />
           ) : null}
 
