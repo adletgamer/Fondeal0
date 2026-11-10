@@ -5,6 +5,13 @@
 /* Theme tokens (Night / Day) live in packages/ui/src/styles.css, imported by
    the root layout. */
 @layer base {
+  /* next/font/local emits one variable per file (lib/fonts.ts); each family
+     is the Latin file first, then Latin Extended with its metric fallback. */
+  html {
+    --font-sans: var(--font-sans-latin), var(--font-sans-ext);
+    --font-brand: var(--font-brand-latin), var(--font-brand-ext);
+  }
+
   * {
     border-color: rgb(var(--slate-200));
   }
@@ -414,6 +421,7 @@
    docs/design/landing-redesign-2026-11/plan.md
    ============================================================ */
 .landing {
+  --font-sora: var(--font-sora-latin), var(--font-sora-ext);
   color-scheme: dark;
   /* Palette */
   --l-midnight: 5 22 26; /* #05161A ground */

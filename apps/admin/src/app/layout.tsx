@@ -1,17 +1,9 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { connection } from 'next/server';
-import { Onest, Unbounded } from 'next/font/google';
+import { onest, onestExt, unbounded, unboundedExt } from '@/lib/fonts';
 import '@fondealo/ui/styles.css';
 import './globals.css';
-
-const onest = Onest({ subsets: ['latin', 'latin-ext'], variable: '--font-sans', display: 'swap' });
-const unbounded = Unbounded({
-  subsets: ['latin', 'latin-ext'],
-  weight: ['600'],
-  variable: '--font-brand',
-  display: 'swap',
-});
 
 export const metadata: Metadata = {
   title: 'Administración — Fondealo',
@@ -28,7 +20,11 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: ReactNode }) {
   await connection();
   return (
-    <html lang="es-PE" data-theme="dark" className={`${onest.variable} ${unbounded.variable}`}>
+    <html
+      lang="es-PE"
+      data-theme="dark"
+      className={`${onest.variable} ${onestExt.variable} ${unbounded.variable} ${unboundedExt.variable}`}
+    >
       <body className="min-h-screen bg-surface-0 font-sans text-ink antialiased">{children}</body>
     </html>
   );
