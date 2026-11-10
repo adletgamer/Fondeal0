@@ -2,13 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { APP_NAVIGATION, activeAppHref } from './app-navigation';
 
 describe('authenticated navigation', () => {
-  it('retains every destination from the Business and Investor tabs', () => {
+  it('orders Business destinations as the journey and keeps every Investor tab', () => {
     expect(APP_NAVIGATION.Business.map(({ href }) => href)).toEqual([
       '/business',
       '/business/onboarding',
-      '/business/new',
-      '/business/passport',
       '/business/verify',
+      '/business/passport',
       '/business/datos',
     ]);
     expect(APP_NAVIGATION.Investor.map(({ href }) => href)).toEqual([
@@ -20,6 +19,7 @@ describe('authenticated navigation', () => {
 
   it('keeps a useful active destination on nested loan and opportunity pages', () => {
     expect(activeAppHref('Business', '/business/loans/loan-1')).toBe('/business');
+    expect(activeAppHref('Business', '/business/new')).toBe('/business');
     expect(activeAppHref('Investor', '/invest/opportunity/offer-1')).toBe('/invest/market');
   });
 
@@ -29,7 +29,7 @@ describe('authenticated navigation', () => {
         expect(activeAppHref(role, href)).toBe(href);
       }
     }
-    expect(activeAppHref('Business', '/business/new/draft')).toBe('/business/new');
+    expect(activeAppHref('Business', '/business/verify/step')).toBe('/business/verify');
   });
 
   it('never activates a destination from the other role', () => {

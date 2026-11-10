@@ -1,21 +1,21 @@
 import { getAppTranslator } from '@/lib/app-locale';
 import { redirect } from 'next/navigation';
-import { Badge, Card, Container } from '@fondealo/ui';
+import { Card, Container } from '@fondealo/ui';
 import { COLLATERAL_CONFIG_V1, RiskBand, requiredCollateral } from '@fondealo/types';
-import { ApplicationStatusCard } from '@/components/application-status-card';
+import { BusinessJourneyView } from '@/components/business-journey';
 import { DataSourceBadge } from '@/components/data-source-badge';
 import { PassportV2 } from '@/components/passport-v2';
 import { getBorrowerPassport, getBusinessOpportunities } from '@/lib/data/opportunities';
 import { getSession } from '@/lib/auth/session';
 import { getKybState } from '@/lib/data/kyb';
-import { applicationStatus } from '@/lib/application-status';
+import { NOT_A_FINANCING_PROMISE } from '@/lib/application-status';
+import { businessJourney, type JourneyTrack } from '@/lib/business-journey';
 import { formatDateLima } from '@/lib/format';
 import { getPassportTheme } from '@/lib/data/passport-theme';
 import { getWalletSummary } from '@/lib/wallet/ledger';
 import { BalanceCard } from '@/components/balance-card';
 import { Calendar, Coins, Plus, ShieldCheck } from '@/components/icons';
 import { getBusinessOnboardingState } from '@/lib/data/business-onboarding';
-import { getAppLocale } from '@/lib/app-locale';
 
 const BAND_ORDER = Object.values(RiskBand);
 const ACTIVE_STATUSES = new Set(['Open', 'Funded', 'Active']);
@@ -27,6 +27,12 @@ const STATUS_LABEL: Record<string, string> = {
   Repaid: 'Pagada',
   Defaulted: 'En mora',
   Cancelled: 'Cancelada',
+};
+
+const TRACK_LABEL: Record<JourneyTrack, string> = {
+  startup: 'Ruta startup: verificación, Pasaporte y preparación de ronda.',
+  sme: 'Ruta MYPE: verificación, Pasaporte y solicitud de financiamiento.',
+  unknown: 'Tu ruta se define con el perfil de tu empresa.',
 };
 
 export const dynamic = 'force-dynamic';
@@ -41,11 +47,10 @@ export default async function BusinessDashboard() {
   const t = await getAppTranslator();
 
   const address = session.stellarAddress;
-  const [onboarding, locale] = await Promise.all([
+  const [onboarding, kyb] = await Promise.all([
     getBusinessOnboardingState(session),
-    getAppLocale(),
+    getKybState(address),
   ]);
-  const kyb = await getKybState(address);
   const eligible = kyb?.eligible === true;
   const [wallet, theme] = await Promise.all([
     getWalletSummary(address),
@@ -77,72 +82,35 @@ export default async function BusinessDashboard() {
   const nextBand = bandIndex > 0 ? BAND_ORDER[bandIndex - 1] : null;
   const nextRatioBps = nextBand ? COLLATERAL_CONFIG_V1[nextBand].collateralRatioBps : null;
 
+  const journey = businessJourney(onboarding, kyb);
+  const companyName = kyb?.legalName ?? onboarding.initial?.legalName ?? t('Tu empresa');
+
   return (
     <>
-      <main className="bg-slate-50 pb-20">
+      <main className="pb-20">
         <Container className="py-10">
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 className="font-display text-3xl font-bold text-slate-900">
-                {kyb?.legalName ?? onboarding.initial?.legalName ?? t('Tu empresa')}
+              <h1 className="text-balance font-display text-3xl font-semibold tracking-tight text-ink">
+                {companyName}
               </h1>
-              <p className="mt-1 text-slate-600">
-                {t('El estado de tu verificación y tus solicitudes.')}
-              </p>
+              <p className="mt-1 text-ink-muted">{t(TRACK_LABEL[journey.track])}</p>
             </div>
-            <div className="flex gap-2">
-              {eligible ? (
-                <a href="/business/new">
-                  <Badge variant="brand">
-                    <Plus width={12} height={12} /> {t('Nueva solicitud')}
-                  </Badge>
-                </a>
-              ) : null}
-            </div>
-          </div>
+            {eligible ? (
+              <a
+                href="/business/new"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line-strong px-4 text-sm font-semibold text-ink hover:bg-surface-100"
+              >
+                <Plus width={14} height={14} aria-hidden /> {t('Nueva solicitud')}
+              </a>
+            ) : null}
+          </header>
 
-          <Card className="mb-6 flex flex-wrap items-center justify-between gap-4 p-5">
-            <div className="max-w-2xl">
-              <h2 className="font-semibold text-ink">
-                {locale === 'es'
-                  ? onboarding.kind === 'PROFILE_COMPLETE' || onboarding.kind === 'PRE_REVENUE'
-                    ? 'Tu perfil financiero'
-                    : 'Completa tu perfil de financiamiento'
-                  : onboarding.kind === 'PROFILE_COMPLETE' || onboarding.kind === 'PRE_REVENUE'
-                    ? 'Your financial profile'
-                    : 'Complete your financing profile'}
-              </h2>
-              <p className="mt-1 text-sm text-ink-muted">
-                {onboarding.kind === 'UNAVAILABLE'
-                  ? locale === 'es'
-                    ? 'Tu perfil no está disponible por ahora. Puedes seguir usando tu panel.'
-                    : 'Your profile is temporarily unavailable. You can keep using your dashboard.'
-                  : onboarding.kind === 'PRE_REVENUE'
-                    ? locale === 'es'
-                      ? 'Perfil empresarial guardado. La propuesta de financiamiento que estamos preparando requiere flujos operativos verificables.'
-                      : 'Business profile saved. The financing product we are preparing requires verifiable operating cash flows.'
-                    : locale === 'es'
-                      ? 'Este perfil orienta la evidencia que necesitaremos. No constituye una verificación ni una aprobación de crédito.'
-                      : 'This profile guides the evidence we’ll need. It is not verification or credit approval.'}
-              </p>
-            </div>
-            <a
-              href="/business/onboarding"
-              className="shrink-0 rounded-xl bg-brand-fill px-4 py-3 text-sm font-semibold text-on-brand"
-            >
-              {locale === 'es'
-                ? onboarding.kind === 'PROFILE_COMPLETE' || onboarding.kind === 'PRE_REVENUE'
-                  ? 'Ver perfil'
-                  : 'Completar perfil'
-                : onboarding.kind === 'PROFILE_COMPLETE' || onboarding.kind === 'PRE_REVENUE'
-                  ? 'View profile'
-                  : 'Complete profile'}
-            </a>
-          </Card>
+          <BusinessJourneyView journey={journey} t={t} />
 
-          {!eligible ? (
-            <ApplicationStatusCard status={applicationStatus(kyb)} compact className="mb-6" />
-          ) : null}
+          <p className="mb-10 mt-4 max-w-3xl text-xs leading-relaxed text-ink-faint">
+            {t(NOT_A_FINANCING_PROMISE)}
+          </p>
 
           {eligible || hasObligations ? <BalanceCard summary={wallet} className="mb-6" /> : null}
 
