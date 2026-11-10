@@ -11,6 +11,6 @@ export const THEME_INIT_SCRIPT = `try{var t=localStorage.getItem('${THEME_STORAG
 /**
  * CSP hash of THEME_INIT_SCRIPT. The root layout is prerendered for the public
  * pages, so the script cannot carry a per-request nonce; the signed-in routes
- * allow it by this hash instead. theme.test.ts fails if the two drift apart.
+ * allow it by this hash instead. security-headers.test.ts fails if the two drift apart.
  */
 export const THEME_INIT_SCRIPT_CSP_HASH = 'sha256-g7ZrU98NIxQnRr2bmqyImL0wdR3jt5/3XcHwFLebE40=';

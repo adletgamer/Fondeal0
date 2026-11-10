@@ -6,7 +6,7 @@
    back-office is Night only for now. */
 @layer base {
   /* next/font/local emits one variable per file (lib/fonts.ts); each family
-     is the Latin file first, then Latin Extended with its metric fallback. */
+     is the Latin file first, then Latin Extended and its Arial fallback. */
   html {
     --font-sans: var(--font-sans-latin), var(--font-sans-ext);
     --font-brand: var(--font-brand-latin), var(--font-brand-ext);

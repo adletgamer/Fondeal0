@@ -1,9 +1,17 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { summarizeCspReports } from './csp-report';
-import { buildCsp, ENFORCED_CSP, securityHeaders } from './security-headers.mjs';
+import {
+  buildCsp,
+  ENFORCED_CSP,
+  NONCE_CSP_ROUTES,
+  securityHeaders,
+  STATIC_CSP_SOURCE,
+} from './security-headers.mjs';
+import { config as middlewareConfig } from '../middleware';
 import { THEME_INIT_SCRIPT, THEME_INIT_SCRIPT_CSP_HASH } from './theme';
 
 const directive = (csp: string, name: string) =>
@@ -87,6 +95,23 @@ describe('content security policy', () => {
   });
 });
 
+describe('who sets the report-only policy', () => {
+  const staticSource = new RegExp(`^${STATIC_CSP_SOURCE}$`);
+
+  it('leaves the app routes to the middleware, so the header has one source', () => {
+    for (const path of ['/onboarding', '/business', '/business/verify', '/invest/market']) {
+      expect(staticSource.test(path), path).toBe(false);
+    }
+    for (const path of ['/', '/en', '/privacidad', '/api/health', '/_next/static/x.js']) {
+      expect(staticSource.test(path), path).toBe(true);
+    }
+  });
+
+  it('covers exactly the routes in the middleware matcher', () => {
+    expect(middlewareConfig.matcher.map((m) => m.split('/')[1])).toEqual(NONCE_CSP_ROUTES);
+  });
+});
+
 describe('CSP report summary', () => {
   it('reads the report-uri format and drops query strings', () => {
     const [report] = summarizeCspReports(
@@ -136,7 +161,7 @@ describe('fonts', () => {
     });
 
   it('loads no font from Google in any app, so the build needs no network', () => {
-    const apps = join(process.cwd(), '..');
+    const apps = fileURLToPath(new URL('../../..', import.meta.url));
     const offenders = ['web', 'admin', 'team']
       .flatMap((app) => sources(join(apps, app, 'src')))
       .filter((file) => !file.endsWith('security-headers.test.ts'))

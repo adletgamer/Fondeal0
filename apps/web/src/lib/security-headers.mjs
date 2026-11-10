@@ -12,6 +12,16 @@
 
 export const CSP_REPORT_PATH = '/api/csp-report';
 
+/** Routes the middleware covers with the nonce policy. Keep in step with its matcher. */
+export const NONCE_CSP_ROUTES = ['onboarding', 'business', 'invest'];
+
+/**
+ * next.config `source` for every path outside NONCE_CSP_ROUTES. It excludes by
+ * prefix, so a look-alike such as /businessx gets no Report-Only policy; it
+ * still gets every enforced header.
+ */
+export const STATIC_CSP_SOURCE = `/((?!${NONCE_CSP_ROUTES.join('|')}).*)`;
+
 /** Enforced on every response. */
 export const ENFORCED_CSP = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
 

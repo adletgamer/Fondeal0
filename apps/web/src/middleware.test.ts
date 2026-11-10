@@ -47,7 +47,8 @@ describe('web middleware', () => {
     expect(nonce).toBeTruthy();
     expect(nonce).not.toBe(nonceOf(second.headers.get('Content-Security-Policy-Report-Only')));
     expect(csp).toContain(`'strict-dynamic'`);
-    expect(csp).not.toContain(`'unsafe-inline' https://challenges`);
+    const script = csp?.split('; ').find((d) => d.startsWith('script-src ')) ?? '';
+    expect(script).not.toContain(`'unsafe-inline'`);
     // Next takes the nonce from the forwarded request header.
     expect(first.headers.get('x-middleware-request-content-security-policy-report-only')).toBe(csp);
     expect(first.headers.get('x-middleware-request-x-nonce')).toBe(nonce);

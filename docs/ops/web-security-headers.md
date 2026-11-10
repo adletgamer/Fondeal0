@@ -49,7 +49,7 @@ Ruido esperado: las extensiones del navegador inyectan scripts y generan reporte
 
 1. **Observar (1 a 2 semanas en producción).** Revisar los reportes con tráfico real. Probar a mano: inicio de sesión por correo, inicio con wallet (WalletConnect y Coinbase), creación de la wallet embebida, fondos de prueba, cierre de sesión.
 2. **Corregir.** Cada origen que falte se agrega en `security-headers.mjs` con un comentario que diga para qué sirve. Si un reporte no corresponde a una función nuestra, no se agrega.
-3. **Rutas con sesión primero.** Mover la política con nonce de `Content-Security-Policy-Report-Only` a `Content-Security-Policy` solo en el middleware. Son las rutas donde un XSS haría más daño y las que ya tienen la política fuerte.
+3. **Rutas con sesión primero.** Mover la política con nonce de `Content-Security-Policy-Report-Only` a `Content-Security-Policy` solo en el middleware. Son las rutas donde un XSS haría más daño y las que ya tienen la política fuerte. Ojo: la CSP pertenece al documento, así que quien llega a `/onboarding` navegando desde la landing (sin recarga) conserva la política de la landing; la política con nonce solo aplica en cargas completas de esas rutas.
 4. **Páginas públicas después.** Hoy necesitan `'unsafe-inline'` porque `PrivyProviders` envuelve el layout raíz y las páginas son estáticas. Cuando Privy se cargue solo en las rutas con sesión (hallazgo P2-9 de la auditoría), se puede pasar a estricto con una política sin terceros.
 5. **Después de cada actualización del SDK de Privy**, repetir la prueba manual del paso 1 antes de publicar.
 
@@ -57,6 +57,9 @@ Cómo revertir: borrar la cabecera estricta del middleware y volver a dejarla en
 
 ## Límites conocidos
 
+- Mientras carga la fuente, el texto usa Arial sin ajuste de ancho (`size-adjust: 100%`) en Onest, Unbounded y Sora. El resultado final es idéntico, pero puede haber un poco más de salto de diseño que con `next/font/google` en conexiones lentas. Se corrige escribiendo a mano las caras de respaldo con sus métricas.
+- `next.config.mjs` pone la política Report-Only solo fuera de las rutas del middleware, para que la cabecera tenga una sola fuente. `/design-system` usa la política estática.
+- El endpoint de reportes guarda la ruta de la página; un identificador dentro de la ruta quedaría en el log. Si la fase Report-Only se alarga, conviene un límite de frecuencia en el firewall de Vercel para `/api/csp-report`.
 - `style-src` mantiene `'unsafe-inline'`: Next, Tailwind y el modal de Privy escriben estilos en línea.
 - Las páginas públicas permiten scripts en línea hasta completar el paso 4.
 - Next lee el nonce de la cabecera `Content-Security-Policy` de la **petición**. Por eso el middleware reenvía la política con nonce bajo ese nombre y deja que `next.config.mjs` ponga la política estricta de la respuesta. Hay una prueba que lo protege (`src/middleware.test.ts`).
