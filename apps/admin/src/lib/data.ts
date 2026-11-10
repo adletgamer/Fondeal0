@@ -5,7 +5,9 @@ import { maskTaxId } from './format';
 import { can } from './kyb/authz';
 import { KIND_LABEL } from './kyb/states';
 import type { CaseStatus, EvidenceSource } from './kyb/types';
+import { publicHttpsOriginHost } from './auth/owner-ceremony';
 import { previewEnabled, type StaffSession } from './auth/staff';
+import { productionDatabaseError } from './database-target';
 
 const PAGE_SIZE = 25;
 type ReaderDb = Pick<
@@ -126,14 +128,30 @@ async function sanitizedRead<T>(operation: () => Promise<T>): Promise<T> {
   }
 }
 
-/** Explicit local Development/QA opt-in. A Vercel Preview or Production deployment cannot read KYB here. */
-function databaseReaderEnabled(): boolean {
-  return (
-    process.env.ADMIN_KYB_DATA_SOURCE === 'database' &&
-    ['isolated-development', 'isolated-neon-qa'].includes(process.env.ADMIN_AUTH_ENV ?? '') &&
-    process.env.NODE_ENV !== 'production' &&
-    !['preview', 'production'].includes(process.env.VERCEL_ENV ?? '')
-  );
+/**
+ * Where real KYB cases may be read. Always an explicit opt-in
+ * (`ADMIN_KYB_DATA_SOURCE=database`), then one of two modes:
+ *
+ * - isolated: local Development or the pinned Neon QA branch, never on Vercel.
+ * - hosted (ADR-0017): Vercel Production only, with no operator mode set, a
+ *   public https origin, and the production database guard passing, which
+ *   means the pinned production host and the least-privilege admin role.
+ *
+ * A Vercel Preview never reads real cases. Reading is all this enables:
+ * `CAPABILITIES.persistsDecisions` stays false.
+ */
+function databaseReaderEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.ADMIN_KYB_DATA_SOURCE !== 'database') return false;
+  const isolated =
+    ['isolated-development', 'isolated-neon-qa'].includes(env.ADMIN_AUTH_ENV ?? '') &&
+    env.NODE_ENV !== 'production' &&
+    !['preview', 'production'].includes(env.VERCEL_ENV ?? '');
+  const hosted =
+    env.VERCEL_ENV === 'production' &&
+    !env.ADMIN_AUTH_ENV &&
+    publicHttpsOriginHost(env.ADMIN_AUTH_URL) !== null &&
+    productionDatabaseError(env) === null;
+  return isolated || hosted;
 }
 
 function statusOf(row: DetailRow, now: Date): CaseStatus {
