@@ -1,9 +1,28 @@
 import Link from 'next/link';
 import type { appTranslator } from '@/lib/app-copy';
-import type { BusinessJourney, JourneyStepState } from '@/lib/business-journey';
+import type { JourneyStepState } from '@/lib/business-journey';
 import { ArrowRight, Check } from './icons';
 
 type Translate = ReturnType<typeof appTranslator>;
+
+/** What any role's journey needs to render; step keys are role-specific. */
+export interface Journey {
+  steps: {
+    key: string;
+    title: string;
+    detail: string;
+    state: JourneyStepState;
+    /** Absent while the step has no page yet. */
+    href?: string;
+  }[];
+  focus: {
+    step: string;
+    position: number;
+    title: string;
+    body: string;
+    action: { href: string; label: string } | null;
+  };
+}
 
 const STATE_LABEL: Record<JourneyStepState, string> = {
   done: 'Listo',
@@ -30,13 +49,14 @@ const STATE_TEXT: Record<JourneyStepState, string> = {
 };
 
 /**
- * The business home: one focus panel that says what to do now, and the four
- * steps that explain why. Status words are always written out, so meaning
+ * A role's home: one focus panel that says what to do now, and the steps
+ * that explain why. Status words are always written out, so meaning
  * never depends on color alone.
  */
-export function BusinessJourneyView({ journey, t }: { journey: BusinessJourney; t: Translate }) {
+export function JourneyView({ journey, t }: { journey: Journey; t: Translate }) {
   const { focus, steps } = journey;
   const doneCount = steps.filter((s) => s.state === 'done').length;
+  const total = steps.length;
 
   return (
     <section aria-labelledby="journey-focus-title" className="grid gap-5">
@@ -48,7 +68,7 @@ export function BusinessJourneyView({ journey, t }: { journey: BusinessJourney; 
         <div className="relative grid gap-8 lg:grid-cols-[1fr_auto] lg:items-end">
           <div className="max-w-2xl">
             <p className="text-sm font-medium text-emerald-200/90">
-              {t('Paso {n} de 4', { n: focus.position })}
+              {t('Paso {n} de {total}', { n: focus.position, total })}
             </p>
             <h2
               id="journey-focus-title"
@@ -72,7 +92,7 @@ export function BusinessJourneyView({ journey, t }: { journey: BusinessJourney; 
           <div
             className="flex items-center gap-1.5"
             role="img"
-            aria-label={t('{done} de 4 pasos listos', { done: doneCount })}
+            aria-label={t('{done} de {total} pasos listos', { done: doneCount, total })}
           >
             {steps.map((s) => (
               <span
@@ -93,33 +113,49 @@ export function BusinessJourneyView({ journey, t }: { journey: BusinessJourney; 
       <ol className="grid gap-px overflow-hidden rounded-[1.5rem] border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
         {steps.map((step, i) => {
           const isFocus = step.key === focus.step;
+          const body = (
+            <>
+              <span
+                aria-hidden
+                className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border text-sm font-semibold tabular-nums ${MARKER[step.state]}`}
+              >
+                {step.state === 'done' ? <Check width={14} height={14} /> : i + 1}
+              </span>
+              <span className="min-w-0">
+                <span
+                  className={`block font-semibold text-ink ${step.href ? 'group-hover:underline group-hover:underline-offset-4' : ''}`}
+                >
+                  {t(step.title)}
+                </span>
+                <span className={`mt-0.5 block text-sm font-medium ${STATE_TEXT[step.state]}`}>
+                  {t(STATE_LABEL[step.state])}
+                </span>
+                <span className="mt-2 block text-sm leading-relaxed text-ink-muted">
+                  {t(step.detail)}
+                </span>
+              </span>
+            </>
+          );
           return (
             <li key={step.key} className="bg-white">
-              <Link
-                href={step.href}
-                aria-current={isFocus ? 'step' : undefined}
-                className={`group flex h-full gap-4 p-5 transition-colors hover:bg-surface-200 focus-visible:relative focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring ${
-                  isFocus ? 'bg-surface-200' : ''
-                }`}
-              >
-                <span
-                  aria-hidden
-                  className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border text-sm font-semibold tabular-nums ${MARKER[step.state]}`}
+              {step.href ? (
+                <Link
+                  href={step.href}
+                  aria-current={isFocus ? 'step' : undefined}
+                  className={`group flex h-full gap-4 p-5 transition-colors hover:bg-surface-200 focus-visible:relative focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring ${
+                    isFocus ? 'bg-surface-200' : ''
+                  }`}
                 >
-                  {step.state === 'done' ? <Check width={14} height={14} /> : i + 1}
-                </span>
-                <span className="min-w-0">
-                  <span className="block font-semibold text-ink group-hover:underline group-hover:underline-offset-4">
-                    {t(step.title)}
-                  </span>
-                  <span className={`mt-0.5 block text-sm font-medium ${STATE_TEXT[step.state]}`}>
-                    {t(STATE_LABEL[step.state])}
-                  </span>
-                  <span className="mt-2 block text-sm leading-relaxed text-ink-muted">
-                    {t(step.detail)}
-                  </span>
-                </span>
-              </Link>
+                  {body}
+                </Link>
+              ) : (
+                <div
+                  aria-current={isFocus ? 'step' : undefined}
+                  className={`flex h-full gap-4 p-5 ${isFocus ? 'bg-surface-200' : ''}`}
+                >
+                  {body}
+                </div>
+              )}
             </li>
           );
         })}

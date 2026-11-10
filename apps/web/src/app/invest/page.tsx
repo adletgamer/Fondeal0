@@ -8,6 +8,8 @@ import { getSession } from '@/lib/auth/session';
 import { getWalletSummary } from '@/lib/wallet/ledger';
 import { BalanceCard } from '@/components/balance-card';
 import { Coins, Landmark, ShieldCheck, TrendingUp } from '@/components/icons';
+import { JourneyView } from '@/components/journey-view';
+import { investorJourney } from '@/lib/investor-journey';
 
 const DEPLOYED_STATUSES = new Set(['Open', 'Funded', 'Active']);
 export const dynamic = 'force-dynamic';
@@ -66,113 +68,132 @@ export default async function InvestDashboard() {
 
   return (
     <>
-      <main className="bg-slate-50 pb-20">
+      <main className="pb-20">
         <Container className="py-10">
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="mb-2 text-sm font-semibold text-brand-text">{t('Test portfolio')}</p>
-              <h1 className="font-display text-3xl font-bold text-slate-900">
-                {t('Investor dashboard')}
-              </h1>
-              <p className="mt-1 text-slate-500">
-                {t('Portfolio KPIs across every opportunity you have funded.')}
-              </p>
-            </div>
-            <DataSourceBadge source={source} />
-          </div>
-
-          <BalanceCard summary={wallet} className="mb-6" />
-
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface-100 px-4 py-3 text-sm text-ink-muted">
-            <p>
-              {t('Active positions: {count}', {
-                count: positions.filter((p) => DEPLOYED_STATUSES.has(p.status)).length,
-              })}{' '}
-              ·{' '}
-              {t('Past due positions: {count}', {
-                count: positions.filter((p) => p.status === 'Defaulted').length,
-              })}
+          <header className="mb-8">
+            <h1 className="text-balance font-display text-3xl font-semibold tracking-tight text-ink">
+              {t('Tu espacio de inversionista')}
+            </h1>
+            <p className="mt-1 text-ink-muted">
+              {t('Qué existe hoy y qué falta para invertir a través de Fondealo.')}
             </p>
-            <a href="/invest/market" className="font-semibold text-brand-text hover:underline">
-              {t('Explore test market')} →
-            </a>
-          </div>
+          </header>
 
-          <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {kpis.map((k) => (
-              <Card key={k.label} className="flex items-center gap-4 p-5">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600">
-                  <k.icon width={20} height={20} />
-                </span>
-                <div>
-                  <div className="font-display text-2xl font-bold text-slate-900">{k.value}</div>
-                  <div className="text-xs text-slate-500">{t(k.label)}</div>
-                </div>
-              </Card>
-            ))}
-          </div>
+          <JourneyView journey={investorJourney()} t={t} />
 
-          <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold text-slate-900">{t('Recent positions')}</h2>
-            <a
-              href="/invest/positions"
-              className="text-sm font-medium text-brand-600 hover:underline"
-            >
-              {t('View all')}
-            </a>
-          </div>
-
-          {positions.length === 0 ? (
-            <Card className="flex flex-col items-center gap-2 px-8 py-12 text-center">
-              <span className="text-lg font-semibold text-slate-900">{t('No positions yet')}</span>
-              <p className="max-w-sm text-sm text-slate-500">
-                {t('Browse the marketplace and fund your first opportunity to see it here.')}
-              </p>
-              <a href="/invest/market">
-                <Badge variant="brand">{t('Go to Market →')}</Badge>
-              </a>
-            </Card>
-          ) : (
-            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-              <table className="w-full min-w-[560px] text-left text-sm">
-                <thead className="border-b border-slate-100 bg-slate-50 text-xs uppercase tracking-wide text-slate-400">
-                  <tr>
-                    <th className="px-4 py-3 font-semibold">{t('Opportunity')}</th>
-                    <th className="px-4 py-3 font-semibold">{t('Your position')}</th>
-                    <th className="px-4 py-3 font-semibold">{t('APR')}</th>
-                    <th className="px-4 py-3 font-semibold">{t('Status')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {positions.slice(0, 5).map((p) => (
-                    <tr key={p.opportunityId} className="border-b border-slate-50 last:border-b-0">
-                      <td className="px-4 py-3">
-                        <a
-                          href={`/invest/opportunity/${p.opportunityId}`}
-                          className="font-medium text-slate-800 hover:text-brand-700 hover:underline"
-                        >
-                          {p.title}
-                        </a>
-                      </td>
-                      <td className="px-4 py-3 font-medium text-slate-700">
-                        {Number(p.investorAmount).toLocaleString(t('__locale'))} USDC
-                      </td>
-                      <td className="px-4 py-3 text-slate-600">
-                        {(p.aprBps / 100).toLocaleString(t('__locale'), {
-                          minimumFractionDigits: 1,
-                          maximumFractionDigits: 1,
-                        })}
-                        %
-                      </td>
-                      <td className="px-4 py-3 text-slate-500">{t(p.status)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          <section aria-labelledby="test-portfolio" className="mt-14">
+            <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h2 id="test-portfolio" className="text-xl font-semibold text-ink">
+                  {t('Tu cartera de prueba')}
+                </h2>
+                <p className="mt-1 max-w-2xl text-sm text-ink-muted">
+                  {t(
+                    'Escenarios simulados con saldos de prueba en Testnet. No es dinero real ni una inversión, y las tasas no son una oferta ni un rendimiento esperado.',
+                  )}
+                </p>
+              </div>
+              <DataSourceBadge source={source} />
             </div>
-          )}
 
-          <RiskDisclosure className="mt-8" />
+            <BalanceCard summary={wallet} className="mb-6" />
+
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface-100 px-4 py-3 text-sm text-ink-muted">
+              <p>
+                {t('Active positions: {count}', {
+                  count: positions.filter((p) => DEPLOYED_STATUSES.has(p.status)).length,
+                })}{' '}
+                ·{' '}
+                {t('Past due positions: {count}', {
+                  count: positions.filter((p) => p.status === 'Defaulted').length,
+                })}
+              </p>
+              <a href="/invest/market" className="font-semibold text-brand-text hover:underline">
+                {t('Explore test market')} →
+              </a>
+            </div>
+
+            <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {kpis.map((k) => (
+                <Card key={k.label} className="flex items-center gap-4 p-5">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600">
+                    <k.icon width={20} height={20} />
+                  </span>
+                  <div>
+                    <div className="font-display text-2xl font-bold text-slate-900">{k.value}</div>
+                    <div className="text-xs text-slate-500">{t(k.label)}</div>
+                  </div>
+                </Card>
+              ))}
+            </div>
+
+            <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold text-slate-900">{t('Recent positions')}</h2>
+              <a
+                href="/invest/positions"
+                className="text-sm font-medium text-brand-600 hover:underline"
+              >
+                {t('View all')}
+              </a>
+            </div>
+
+            {positions.length === 0 ? (
+              <Card className="flex flex-col items-center gap-2 px-8 py-12 text-center">
+                <span className="text-lg font-semibold text-slate-900">
+                  {t('No positions yet')}
+                </span>
+                <p className="max-w-sm text-sm text-slate-500">
+                  {t('Browse the marketplace and fund your first opportunity to see it here.')}
+                </p>
+                <a href="/invest/market">
+                  <Badge variant="brand">{t('Go to Market →')}</Badge>
+                </a>
+              </Card>
+            ) : (
+              <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+                <table className="w-full min-w-[560px] text-left text-sm">
+                  <thead className="border-b border-slate-100 bg-slate-50 text-xs uppercase tracking-wide text-slate-400">
+                    <tr>
+                      <th className="px-4 py-3 font-semibold">{t('Opportunity')}</th>
+                      <th className="px-4 py-3 font-semibold">{t('Your position')}</th>
+                      <th className="px-4 py-3 font-semibold">{t('APR')}</th>
+                      <th className="px-4 py-3 font-semibold">{t('Status')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {positions.slice(0, 5).map((p) => (
+                      <tr
+                        key={p.opportunityId}
+                        className="border-b border-slate-50 last:border-b-0"
+                      >
+                        <td className="px-4 py-3">
+                          <a
+                            href={`/invest/opportunity/${p.opportunityId}`}
+                            className="font-medium text-slate-800 hover:text-brand-700 hover:underline"
+                          >
+                            {p.title}
+                          </a>
+                        </td>
+                        <td className="px-4 py-3 font-medium text-slate-700">
+                          {Number(p.investorAmount).toLocaleString(t('__locale'))} USDC
+                        </td>
+                        <td className="px-4 py-3 text-slate-600">
+                          {(p.aprBps / 100).toLocaleString(t('__locale'), {
+                            minimumFractionDigits: 1,
+                            maximumFractionDigits: 1,
+                          })}
+                          %
+                        </td>
+                        <td className="px-4 py-3 text-slate-500">{t(p.status)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <RiskDisclosure className="mt-8" />
+          </section>
         </Container>
       </main>
     </>
