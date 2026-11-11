@@ -65,6 +65,31 @@ const initialState: KybResult | null = null;
 const label = <T extends string>(labels: Record<T, string>, value: string) =>
   (labels as Record<string, string>)[value] ?? value;
 
+type ProfileFields = Pick<Draft, 'legalName' | 'country' | 'sector' | 'foundedYear'>;
+
+/**
+ * True when the business profile already gave us the identity fields, so the
+ * application shows them as a summary instead of asking for them again.
+ */
+export function hasProfilePrefill(initial?: Partial<Draft>): boolean {
+  return Boolean(
+    initial?.legalName?.trim() && initial.country && initial.sector && initial.foundedYear,
+  );
+}
+
+/** The first problem with the fields that can come from the profile, if any. */
+export function profileFieldError(d: ProfileFields): string | null {
+  if (d.legalName.trim().length < 2) return 'Ingresa la razón social de tu empresa.';
+  if (!findCountry(d.country)) return 'Selecciona el país donde está registrada la empresa.';
+  if (!(SECTORS as readonly string[]).includes(d.sector))
+    return 'Selecciona el sector de tu empresa.';
+  const year = Number(d.foundedYear);
+  if (!Number.isInteger(year) || year < 1900 || year > new Date().getFullYear()) {
+    return 'Ingresa un año de fundación válido.';
+  }
+  return null;
+}
+
 /**
  * Four-step business registration (KYB). The verifier is a sandbox: it checks
  * formats without real documents. Evidence is declared, not uploaded.
@@ -85,6 +110,9 @@ export function KybWizard({
   const [draft, setDraft] = useState<Draft>({ ...EMPTY, ...initial });
   const [stepError, setStepError] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
+  // Profile answers are shown as a summary; the business can still open them.
+  const [editingProfile, setEditingProfile] = useState(() => !hasProfilePrefill(initial));
+  const askRevenue = editingProfile || !initial?.revenueBand;
 
   const country = findCountry(draft.country);
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
@@ -107,15 +135,10 @@ export function KybWizard({
 
   function validate(current: number): string | null {
     if (current === 0) {
-      if (draft.legalName.trim().length < 2) return 'Ingresa la razón social de tu empresa.';
-      if (!country) return 'Selecciona el país donde está registrada la empresa.';
+      const profileError = profileFieldError(draft);
+      if (profileError || !country) return profileError;
       if (!country.pattern.test(normalizeTaxId(draft.taxId))) {
         return `Ingresa un ${country.taxIdLabel} válido (${country.taxIdHint}).`;
-      }
-      if (!draft.sector) return 'Selecciona el sector de tu empresa.';
-      const year = Number(draft.foundedYear);
-      if (!Number.isInteger(year) || year < 1900 || year > new Date().getFullYear()) {
-        return 'Ingresa un año de fundación válido.';
       }
       if (!draft.revenueBand) return 'Selecciona tu rango de ventas mensuales.';
       if (!/^\S+@\S+\.\S+$/.test(draft.email)) return 'Ingresa un correo de contacto válido.';
@@ -143,6 +166,8 @@ export function KybWizard({
   function next() {
     const err = validate(step);
     setStepError(err);
+    // A profile answer that no longer passes is shown, never left hidden.
+    if (step === 0 && profileFieldError(draft)) setEditingProfile(true);
     if (!err) setStep((s) => Math.min(s + 1, STEPS.length - 1));
   }
 
@@ -249,33 +274,100 @@ export function KybWizard({
             <div className="space-y-4">
               <div>
                 <h2 className="text-lg font-semibold text-slate-900">
-                  {t('Cuéntanos sobre tu empresa')}
+                  {t(
+                    editingProfile
+                      ? 'Cuéntanos sobre tu empresa'
+                      : 'Confirma los datos de tu empresa',
+                  )}
                 </h2>
                 <p className="mt-1 text-sm text-slate-500">
                   {t(
-                    'Usamos estos datos para identificar a tu empresa. Te pediremos permiso antes de compartirlos con cualquier financiador.',
+                    editingProfile
+                      ? 'Usamos estos datos para identificar a tu empresa. Te pediremos permiso antes de compartirlos con cualquier financiador.'
+                      : 'Ya tenemos estos datos de tu perfil. Solo falta tu número tributario y un correo de contacto.',
                   )}
                 </p>
               </div>
-              <Field
-                label={t('Razón social')}
-                value={draft.legalName}
-                onChange={(e) => set('legalName', e.target.value)}
-                placeholder="Café Andino SAC"
-              />
-              <div className="grid gap-4 sm:grid-cols-2">
-                <SelectField
-                  label={t('País de registro')}
-                  value={draft.country}
-                  onChange={(e) => set('country', e.target.value)}
+              {editingProfile ? (
+                <>
+                  <Field
+                    label={t('Razón social')}
+                    value={draft.legalName}
+                    onChange={(e) => set('legalName', e.target.value)}
+                    placeholder="Café Andino SAC"
+                  />
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <SelectField
+                      label={t('País de registro')}
+                      value={draft.country}
+                      onChange={(e) => set('country', e.target.value)}
+                    >
+                      <option value="">{t('Selecciona…')}</option>
+                      {KYB_COUNTRIES.map((c) => (
+                        <option key={c.code} value={c.name}>
+                          {t(c.label)}
+                        </option>
+                      ))}
+                    </SelectField>
+                    <SelectField
+                      label={t('Sector')}
+                      value={draft.sector}
+                      onChange={(e) => set('sector', e.target.value)}
+                    >
+                      <option value="">{t('Selecciona…')}</option>
+                      {SECTORS.map((s) => (
+                        <option key={s} value={s}>
+                          {t(SECTOR_LABELS[s])}
+                        </option>
+                      ))}
+                    </SelectField>
+                  </div>
+                  <Field
+                    label={t('Año de fundación')}
+                    type="number"
+                    value={draft.foundedYear}
+                    onChange={(e) => set('foundedYear', e.target.value)}
+                    placeholder="2019"
+                  />
+                </>
+              ) : (
+                <section
+                  aria-label={t('Datos de tu perfil')}
+                  className="rounded-xl border border-slate-200 bg-slate-50 p-4"
                 >
-                  <option value="">{t('Selecciona…')}</option>
-                  {KYB_COUNTRIES.map((c) => (
-                    <option key={c.code} value={c.name}>
-                      {t(c.label)}
-                    </option>
-                  ))}
-                </SelectField>
+                  <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+                    {(
+                      [
+                        ['Razón social', draft.legalName],
+                        ['País de registro', t(country?.label ?? draft.country)],
+                        ['Sector', t(label(SECTOR_LABELS, draft.sector))],
+                        ['Año de fundación', draft.foundedYear],
+                        ...(draft.revenueBand
+                          ? [
+                              [
+                                'Ventas mensuales (aprox.)',
+                                t(label(REVENUE_BAND_LABELS, draft.revenueBand)),
+                              ],
+                            ]
+                          : []),
+                      ] as [string, string][]
+                    ).map(([term, value]) => (
+                      <div key={term}>
+                        <dt className="text-slate-500">{t(term)}</dt>
+                        <dd className="mt-0.5 font-medium text-slate-900">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <button
+                    type="button"
+                    onClick={() => setEditingProfile(true)}
+                    className="mt-4 text-sm font-medium text-brand-600 hover:underline"
+                  >
+                    {t('Editar estos datos')}
+                  </button>
+                </section>
+              )}
+              <div className="grid gap-4 sm:grid-cols-2">
                 <Field
                   label={
                     country
@@ -300,29 +392,15 @@ export function KybWizard({
                     ) : undefined
                   }
                 />
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <SelectField
-                  label={t('Sector')}
-                  value={draft.sector}
-                  onChange={(e) => set('sector', e.target.value)}
-                >
-                  <option value="">{t('Selecciona…')}</option>
-                  {SECTORS.map((s) => (
-                    <option key={s} value={s}>
-                      {t(SECTOR_LABELS[s])}
-                    </option>
-                  ))}
-                </SelectField>
                 <Field
-                  label={t('Año de fundación')}
-                  type="number"
-                  value={draft.foundedYear}
-                  onChange={(e) => set('foundedYear', e.target.value)}
-                  placeholder="2019"
+                  label={t('Correo de contacto')}
+                  type="email"
+                  value={draft.email}
+                  onChange={(e) => set('email', e.target.value)}
+                  placeholder="finanzas@tuempresa.pe"
                 />
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
+              {askRevenue ? (
                 <SelectField
                   label={t('Ventas mensuales (aprox.)')}
                   value={draft.revenueBand}
@@ -335,14 +413,7 @@ export function KybWizard({
                     </option>
                   ))}
                 </SelectField>
-                <Field
-                  label={t('Correo de contacto')}
-                  type="email"
-                  value={draft.email}
-                  onChange={(e) => set('email', e.target.value)}
-                  placeholder="finanzas@tuempresa.pe"
-                />
-              </div>
+              ) : null}
             </div>
           ) : null}
 

@@ -249,6 +249,16 @@ export const DASHBOARD_MESSAGES: Record<string, readonly [string, string]> = {
   ],
   'Pasos de la solicitud': ['Pasos de la solicitud', 'Application steps'],
   'Cuéntanos sobre tu empresa': ['Cuéntanos sobre tu empresa', 'Tell us about your company'],
+  'Confirma los datos de tu empresa': [
+    'Confirma los datos de tu empresa',
+    'Confirm your company details',
+  ],
+  'Ya tenemos estos datos de tu perfil. Solo falta tu número tributario y un correo de contacto.': [
+    'Ya tenemos estos datos de tu perfil. Solo falta tu número tributario y un correo de contacto.',
+    'We already have these details from your profile. We only need your tax number and a contact email.',
+  ],
+  'Datos de tu perfil': ['Datos de tu perfil', 'Details from your profile'],
+  'Editar estos datos': ['Editar estos datos', 'Edit these details'],
   'Usamos estos datos para identificar a tu empresa. Te pediremos permiso antes de compartirlos con cualquier financiador.':
     [
       'Usamos estos datos para identificar a tu empresa. Te pediremos permiso antes de compartirlos con cualquier financiador.',
