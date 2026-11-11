@@ -269,6 +269,7 @@ export const APP_MESSAGES: Record<string, readonly [string, string]> = {
   Market: ['Mercado', 'Market'],
   Positions: ['Posiciones', 'Positions'],
   'Financial profile': ['Perfil financiero', 'Financial profile'],
+  'Business profile': ['Perfil de empresa', 'Business profile'],
   'Skip to content': ['Saltar al contenido', 'Skip to content'],
   'Sign out': ['Salir', 'Sign out'],
   'Open navigation': ['Abrir navegación', 'Open navigation'],

@@ -37,8 +37,8 @@ describe('functional ES/EN dashboard rendering', () => {
       expect(en).toContain('English');
       expect(es).toContain('Inicio');
       expect(en).toContain('Home');
-      expect(es).toContain(role === 'Business' ? 'Perfil financiero' : 'Posiciones');
-      expect(en).toContain(role === 'Business' ? 'Financial profile' : 'Positions');
+      expect(es).toContain(role === 'Business' ? 'Perfil de empresa' : 'Posiciones');
+      expect(en).toContain(role === 'Business' ? 'Business profile' : 'Positions');
       expect(en).not.toContain(
         role === 'Business' ? 'href="/invest/market"' : 'href="/business/new"',
       );

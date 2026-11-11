@@ -1019,4 +1019,85 @@ export const DASHBOARD_MESSAGES: Record<string, readonly [string, string]> = {
     '{p0} of {p1} loans repaid on time',
   ],
   'Current streak: {p0}': ['Racha actual: {p0}', 'Current streak: {p0}'],
+  // Business home journey
+  'Prepara tu ronda': ['Prepara tu ronda', 'Prepare your round'],
+  'Comparte tu Pasaporte con quienes evalúan tu startup.': [
+    'Comparte tu Pasaporte con quienes evalúan tu startup.',
+    'Share your Passport with the people evaluating your startup.',
+  ],
+  'Arma tu solicitud': ['Arma tu solicitud', 'Build your request'],
+  'Usa tu Pasaporte para preparar una solicitud de financiamiento.': [
+    'Usa tu Pasaporte para preparar una solicitud de financiamiento.',
+    'Use your Passport to prepare a financing request.',
+  ],
+  'Tu siguiente paso': ['Tu siguiente paso', 'Your next step'],
+  'Depende de tu perfil: preparar una ronda o una solicitud de financiamiento.': [
+    'Depende de tu perfil: preparar una ronda o una solicitud de financiamiento.',
+    'It depends on your profile: preparing a round or a financing request.',
+  ],
+  'Perfil de tu empresa': ['Perfil de tu empresa', 'Your business profile'],
+  'Completado. Puedes revisarlo cuando quieras.': [
+    'Completado. Puedes revisarlo cuando quieras.',
+    'Complete. You can review it any time.',
+  ],
+  'No pudimos cargar tu perfil por ahora.': [
+    'No pudimos cargar tu perfil por ahora.',
+    'We could not load your profile right now.',
+  ],
+  'Cuéntanos a qué se dedica tu empresa y cómo genera ingresos.': [
+    'Cuéntanos a qué se dedica tu empresa y cómo genera ingresos.',
+    'Tell us what your business does and how it earns revenue.',
+  ],
+  Verificación: ['Verificación', 'Verification'],
+  Pasaporte: ['Pasaporte', 'Passport'],
+  'Activo. Es tu historial verificable para compartir.': [
+    'Activo. Es tu historial verificable para compartir.',
+    'Active. It is your verifiable record to share.',
+  ],
+  'Se emite cuando terminamos de verificar tu empresa.': [
+    'Se emite cuando terminamos de verificar tu empresa.',
+    'Issued once we finish verifying your business.',
+  ],
+  'No pudimos cargar tu perfil': ['No pudimos cargar tu perfil', 'We could not load your profile'],
+  'Empieza por el perfil de tu empresa': [
+    'Empieza por el perfil de tu empresa',
+    'Start with your business profile',
+  ],
+  'Son cinco pasos cortos sobre tu empresa y cómo genera ingresos. Con eso sabemos qué evidencia pedirte y qué ruta te conviene.':
+    [
+      'Son cinco pasos cortos sobre tu empresa y cómo genera ingresos. Con eso sabemos qué evidencia pedirte y qué ruta te conviene.',
+      'Five short steps about your business and how it earns revenue. That tells us which evidence to ask for and which route fits you.',
+    ],
+  'Completar perfil': ['Completar perfil', 'Complete profile'],
+  'Tu Pasaporte está activo': ['Tu Pasaporte está activo', 'Your Passport is active'],
+  'Ya puedes preparar una solicitud de financiamiento en el entorno de prueba. Los saldos son de prueba, no dinero real, y cada financiador decide por su cuenta.':
+    [
+      'Ya puedes preparar una solicitud de financiamiento en el entorno de prueba. Los saldos son de prueba, no dinero real, y cada financiador decide por su cuenta.',
+      'You can now prepare a financing request in the test environment. Balances are test funds, not real money, and each funder decides on its own.',
+    ],
+  'Compártelo con quienes evalúan tu startup. La red de inversionistas de Fondealo está en formación: hoy no presentamos startups a inversionistas.':
+    [
+      'Compártelo con quienes evalúan tu startup. La red de inversionistas de Fondealo está en formación: hoy no presentamos startups a inversionistas.',
+      'Share it with the people evaluating your startup. Fondealo’s investor network is still being built: today we do not introduce startups to investors.',
+    ],
+  'Preparar solicitud': ['Preparar solicitud', 'Prepare request'],
+  'Paso {n} de 4': ['Paso {n} de 4', 'Step {n} of 4'],
+  '{done} de 4 pasos listos': ['{done} de 4 pasos listos', '{done} of 4 steps done'],
+  Listo: ['Listo', 'Done'],
+  'Te toca': ['Te toca', 'Your turn'],
+  'En revisión': ['En revisión', 'In review'],
+  'Requiere tu atención': ['Requiere tu atención', 'Needs your attention'],
+  'Más adelante': ['Más adelante', 'Later'],
+  'Ruta startup: verificación, Pasaporte y preparación de ronda.': [
+    'Ruta startup: verificación, Pasaporte y preparación de ronda.',
+    'Startup route: verification, Passport and round preparation.',
+  ],
+  'Ruta MYPE: verificación, Pasaporte y solicitud de financiamiento.': [
+    'Ruta MYPE: verificación, Pasaporte y solicitud de financiamiento.',
+    'Small business route: verification, Passport and financing request.',
+  ],
+  'Tu ruta se define con el perfil de tu empresa.': [
+    'Tu ruta se define con el perfil de tu empresa.',
+    'Your route is set by your business profile.',
+  ],
 };
