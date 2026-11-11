@@ -5,6 +5,7 @@ import { twoFactor } from 'better-auth/plugins';
 import { prisma } from '@fondealo/database';
 import { hashPassword, verifyPassword } from './password';
 import { sendAdminMail } from './mail';
+import { productionDatabaseError } from '../database-target';
 
 type SignOutAuditState = { fdoSignOut?: { userId: string; token: string } };
 
@@ -24,6 +25,8 @@ export function rejectTrustedDevice(path: string, body: { trustDevice?: unknown 
 function requiredConfiguration() {
   const secret = process.env.ADMIN_AUTH_SECRET;
   const baseURL = process.env.ADMIN_AUTH_URL;
+  // ADR-0017: on Vercel Production, staff sign in only against the pinned database and role.
+  if (productionDatabaseError() !== null) throw new Error('Admin authentication is not configured');
   if (!secret || secret.length < 32 || !baseURL || !process.env.DATABASE_URL) {
     throw new Error('Admin authentication is not configured');
   }

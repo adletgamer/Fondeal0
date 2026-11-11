@@ -44,6 +44,26 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
+const PROD_HOST = 'ep-prod-example-a1b2c3d4.c-10.us-east-1.aws.neon.tech';
+const PROD_POOLED = 'ep-prod-example-a1b2c3d4-pooler.c-10.us-east-1.aws.neon.tech';
+
+/** A correctly configured Vercel Production Admin (ADR-0017), with overrides. */
+function stubHostedProduction(over: Record<string, string> = {}) {
+  const env: Record<string, string> = {
+    NODE_ENV: 'production',
+    VERCEL_ENV: 'production',
+    ADMIN_ENV: 'production',
+    ADMIN_AUTH_ENV: '',
+    ADMIN_KYB_DATA_SOURCE: 'database',
+    ADMIN_AUTH_URL: 'https://admin.example.org',
+    ADMIN_DATABASE_HOST: PROD_HOST,
+    DATABASE_URL: `postgresql://fondealo_admin:x@${PROD_POOLED}/neondb`,
+    DATABASE_URL_UNPOOLED: `postgresql://fondealo_admin:x@${PROD_HOST}/neondb`,
+    ...over,
+  };
+  for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
+}
+
 describe('KYB case reader', () => {
   it('returns no real cases unless database access is explicitly enabled', async () => {
     expect(await listCases(staff, now)).toMatchObject({ source: 'unavailable', cases: [] });
@@ -51,13 +71,58 @@ describe('KYB case reader', () => {
     expect(db.query).not.toHaveBeenCalled();
   });
 
-  it('never opens the database reader in Vercel Preview or Production', async () => {
+  it('never opens the database reader in Vercel Preview', async () => {
     vi.stubEnv('ADMIN_KYB_DATA_SOURCE', 'database');
     vi.stubEnv('VERCEL_ENV', 'preview');
-    expect((await listCases(staff, now)).cases).toEqual([]);
-    vi.stubEnv('VERCEL_ENV', 'production');
-    expect((await listCases(staff, now)).cases).toEqual([]);
+    stubHostedProduction({ VERCEL_ENV: 'preview' });
+    expect(await listCases(staff, now)).toMatchObject({ source: 'unavailable', cases: [] });
     expect(db.query).not.toHaveBeenCalled();
+  });
+
+  it('keeps the isolated opt-in closed on Vercel Preview', async () => {
+    vi.stubEnv('ADMIN_KYB_DATA_SOURCE', 'database');
+    vi.stubEnv('ADMIN_AUTH_ENV', 'isolated-neon-qa');
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    expect(await listCases(staff, now)).toMatchObject({ source: 'unavailable', cases: [] });
+    expect(db.query).not.toHaveBeenCalled();
+  });
+
+  it('opens the reader on Vercel Production only against the pinned database and role', async () => {
+    stubHostedProduction();
+    db.query.mockResolvedValue([]);
+    expect(await listCases(staff, now)).toMatchObject({ source: 'database', total: 0 });
+    expect(db.query).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the opt-in is missing', { ADMIN_KYB_DATA_SOURCE: '' }],
+    ['an operator mode is set', { ADMIN_AUTH_ENV: 'isolated-neon-qa' }],
+    ['the origin is not public https', { ADMIN_AUTH_URL: 'http://localhost:3001' }],
+    ['the database pin is missing', { ADMIN_DATABASE_HOST: '' }],
+    [
+      'it connects as the database owner',
+      {
+        DATABASE_URL: `postgresql://neondb_owner:x@${PROD_POOLED}/neondb`,
+        DATABASE_URL_UNPOOLED: `postgresql://neondb_owner:x@${PROD_HOST}/neondb`,
+      },
+    ],
+    [
+      'it points at the preview database',
+      {
+        ADMIN_DATABASE_HOST: 'ep-frosty-king-bbse6niq.c-15.us-east-1.aws.neon.tech',
+        DATABASE_URL:
+          'postgresql://fondealo_admin:x@ep-frosty-king-bbse6niq-pooler.c-15.us-east-1.aws.neon.tech/neondb',
+        DATABASE_URL_UNPOOLED:
+          'postgresql://fondealo_admin:x@ep-frosty-king-bbse6niq.c-15.us-east-1.aws.neon.tech/neondb',
+      },
+    ],
+  ])('keeps the production reader closed when %s', async (_why, over) => {
+    stubHostedProduction(over);
+    expect(await listCases(staff, now)).toMatchObject({ source: 'unavailable', cases: [] });
+    expect(await getCase(staff, 'case-1', now)).toBeNull();
+    expect(db.query).not.toHaveBeenCalled();
+    expect(db.findUnique).not.toHaveBeenCalled();
   });
 
   it('denies a staff manager without case.read before accessing any data', async () => {
