@@ -98,6 +98,31 @@ describe('production database guard (ADR-0017)', () => {
     ).toMatch(/same database/);
   });
 
+  it('refuses URL parameters that can redirect the connection', () => {
+    for (const extra of [
+      'host=ep-other-9999.c-1.aws.neon.tech',
+      'options=-c%20role%3Dx',
+      'user=neondb_owner',
+    ]) {
+      expect(productionDatabaseError(production({ DATABASE_URL: `${url(POOLED)}&${extra}` }))).toBe(
+        'Admin database URLs carry an unexpected parameter',
+      );
+    }
+    expect(
+      productionDatabaseError(production({ DATABASE_URL: `${url(POOLED)}&connect_timeout=15` })),
+    ).toBeNull();
+  });
+
+  it('returns a message, not a crash, for a malformed percent-escape in the user', () => {
+    const env = production({ DATABASE_URL: `postgresql://%zz:x@${POOLED}/neondb` });
+    expect(productionDatabaseError(env)).toMatch(/fondealo_admin role/);
+  });
+
+  it('fails closed on Vercel when the environment name is missing', () => {
+    expect(productionDatabaseError({ VERCEL: '1' })).toMatch(/VERCEL_ENV/);
+    expect(productionDatabaseError({ VERCEL: '1', VERCEL_ENV: 'preview' })).toBeNull();
+  });
+
   it('never puts a host or credential in the error', () => {
     const message = productionDatabaseError(
       production({ DATABASE_URL_UNPOOLED: url('ep-other-thing-zzzz9999.c-1.aws.neon.tech') }),

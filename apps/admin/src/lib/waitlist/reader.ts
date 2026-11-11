@@ -5,8 +5,8 @@ import { can } from '../kyb/authz';
 import type { Actor } from '../kyb/types';
 
 /**
- * Read-only access to the public website's waitlist. The website and Admin use
- * different databases, so this has its own connection (`WAITLIST_DATABASE_URL`),
+ * Read-only access to the public website's waitlist. Before ADR-0017 the website and
+ * Admin used different databases, so this has its own connection (`WAITLIST_DATABASE_URL`),
  * meant for a PostgreSQL role that can only SELECT the two waitlist tables. It
  * never reads KYB, Business or Passport data, and every function re-checks the
  * caller's `waitlist.read` permission on the server.

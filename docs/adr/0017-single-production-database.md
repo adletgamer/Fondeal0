@@ -62,7 +62,7 @@ Además:
 
 - **`CAPABILITIES.persistsDecisions` sigue en `false`.** Este ADR habilita que el Admin de producción *lea* los expedientes reales. No habilita aprobar, rechazar ni emitir. El rol ni siquiera tiene permiso de `INSERT` en `KybDecision`; concederlo es un paso aparte, con su propia aprobación.
 - `queuesPassportIssuance` sigue en `false`.
-- Las reglas de maker-checker, la auditoría de cada lectura y el enmascarado del RUC quedan igual.
+- Las reglas de maker-checker, la auditoría de la lectura de cada expediente y el enmascarado del RUC quedan igual. La lista de casos y la de empresas (razón social y últimos 4 dígitos del RUC) no se auditan hoy.
 - La web no cambia de base ni de rol.
 
 ### Controles en el código
@@ -71,7 +71,8 @@ Además:
    - falta `ADMIN_DATABASE_HOST` o las dos cadenas de conexión no apuntan a ese host;
    - el host es uno de los endpoints de `fondealo-preview`, aunque esté fijado por error;
    - el usuario de la conexión no es `fondealo_admin` (por ejemplo, el dueño de la base).
-2. **Lector de expedientes en producción.** Solo se abre con `ADMIN_KYB_DATA_SOURCE=database`, en Vercel Production, sin modo de operador, con origen https público y con el chequeo anterior en verde. Una vista previa de Vercel nunca lee expedientes reales.
+2. **Sin sesiones en la base equivocada.** La autenticación del Admin (`createAdminAuth`) aplica el mismo chequeo: si falla, el personal no puede iniciar sesión aunque `instrumentation.ts` no se hubiera ejecutado. El chequeo también rechaza parámetros de URL que podrían redirigir la conexión (`host`, `options`, `user`) y falla en cerrado si Vercel no informa `VERCEL_ENV`.
+3. **Lector de expedientes en producción.** Solo se abre con `ADMIN_KYB_DATA_SOURCE=database`, en Vercel Production, sin modo de operador, con origen https público y con el chequeo anterior en verde. Una vista previa de Vercel nunca lee expedientes reales.
 
 ## Análisis de riesgo
 
@@ -79,7 +80,7 @@ Además:
 | --- | --- | --- | --- |
 | Solicitudes reales sin revisor | Presente | Resuelto | — |
 | El Admin de producción comparte base con vistas previas | Presente | Resuelto | Chequeo de arranque |
-| Un fallo del Admin (XSS, SSRF, credencial filtrada) alcanza datos de clientes | Bajo: su base no tenía datos de clientes | **Sube**: el Admin ahora lee KYB real | Rol de solo lectura sobre KYB; sin acceso a wallets ni al libro contable; MFA obligatorio; cada lectura se audita; RUC enmascarado |
+| Un fallo del Admin (XSS, SSRF, credencial filtrada) alcanza datos de clientes | Bajo: su base no tenía datos de clientes | **Sube**: el Admin ahora lee KYB real | Rol de solo lectura sobre KYB; sin acceso a wallets ni al libro contable; MFA obligatorio; se audita la lectura de cada expediente; RUC enmascarado |
 | Un fallo de la web alcanza las cuentas del personal | No aplicaba | **Nuevo**: la web se conecta como dueño de la base, que puede leer las tablas `Admin*` | Ver "Deuda que queda" |
 | Una migración rompe el Admin | Bajo | Medio: comparten esquema y despliegue | Reejecutar el archivo del rol tras cada migración; chequeo `migrate status` antes de desplegar (auditoría P2-10) |
 | Agotar conexiones | Dos bases | Una base, dos apps | Ambas usan el pooler de Neon |
@@ -89,6 +90,8 @@ Además:
 ### Deuda que queda
 
 - **La web usa el rol dueño.** Es el riesgo residual más importante: un fallo de inyección en la web podría leer contraseñas con hash, secretos TOTP y sesiones del personal. Siguiente paso recomendado: un rol `fondealo_web` sin acceso a las tablas `Admin*`, `StaffMember`, `KybDecision` ni auditoría, y dejar `neondb_owner` solo para migraciones.
+- **Permisos más amplios que el uso actual.** El rol conserva `DELETE` sobre cuentas e invitaciones, `UPDATE` sobre `AdminPerson` y `SELECT` sobre la lista de espera, que el código no usa hoy; y `SELECT` a nivel de tabla en `Business` y `KybSubmission`, con columnas que el lector no pide. Se afinan con permisos por columna cuando el Admin deje de cambiar.
+- **Trabajos internos del Admin.** El indexador de Stellar y la emisión de Passport escriben en tablas que este rol no puede escribir. Si un programador externo los llama con sus tokens, fallarán con error. Confirmar antes del cambio que `INDEXER_CRON_TOKEN`, `INDEXER_REBUILD_TOKEN` e `ISSUANCE_CRON_TOKEN` no están definidos en Production.
 - **Datos personales en texto plano** (`Business.taxId`, correo, representante, lista de espera). El rol reduce quién los lee, no cómo se guardan. Entra en el plan de cifrado de la tarea de KYC.
 - **Segundo aprobador.** Las dos cuentas Owner son una sola persona; para decidir un caso hará falta otra persona con rol `Approver`.
 

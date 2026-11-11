@@ -79,6 +79,15 @@ describe('KYB case reader', () => {
     expect(db.query).not.toHaveBeenCalled();
   });
 
+  it('keeps the isolated opt-in closed on Vercel Preview', async () => {
+    vi.stubEnv('ADMIN_KYB_DATA_SOURCE', 'database');
+    vi.stubEnv('ADMIN_AUTH_ENV', 'isolated-neon-qa');
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    expect(await listCases(staff, now)).toMatchObject({ source: 'unavailable', cases: [] });
+    expect(db.query).not.toHaveBeenCalled();
+  });
+
   it('opens the reader on Vercel Production only against the pinned database and role', async () => {
     stubHostedProduction();
     db.query.mockResolvedValue([]);

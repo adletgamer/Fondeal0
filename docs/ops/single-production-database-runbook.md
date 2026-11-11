@@ -30,6 +30,11 @@ El chequeo de arranque del PR se niega a iniciar contra la base de vistas previa
 
 Ventana sin acceso al Admin: desde el paso 4 hasta terminar el paso 6.
 
+## Paso -1. Comprobaciones previas
+
+- En Vercel Production del Admin, `INDEXER_CRON_TOKEN`, `INDEXER_REBUILD_TOKEN` e `ISSUANCE_CRON_TOKEN` no están definidos (el rol no puede escribir lo que esos trabajos escriben).
+- Ningún programador externo llama a `/api/internal/*` del Admin.
+
 ## Paso 0. Ensayo (no toca producción)
 
 1. Crear una rama desechable `rehearsal-adr-0017` desde `main` de `misty-field`.
@@ -58,7 +63,8 @@ Ventana sin acceso al Admin: desde el paso 4 hasta terminar el paso 6.
    -- Debe devolver 0 filas. Si aparece neon_superuser, el rol se creó mal.
    ```
 
-5. Borrar la rama de ensayo.
+5. Repetir la comprobación 3 conectando por el host **con pooler**: el rol se creó con SQL y no se había probado a través del pooler de Neon.
+6. Borrar la rama de ensayo.
 
 ## Paso 1. Rama de respaldo
 
@@ -66,22 +72,28 @@ Crear `backup-before-adr-0017-2026-11-10` desde `main` de `misty-field`. No llev
 
 Verificación: la rama aparece en la lista, con `parent_id = br-floral-heart-aul4tpu8`.
 
+Límite de la vuelta atrás: después del paso 5, `AdminBootstrap` y los eventos de auditoría quedan en producción y los de auditoría no se pueden borrar (triggers). Volver atrás desde ahí significa restaurar desde esta rama, con pérdida de lo escrito después.
+
 Nota: Neon conserva 6 horas de historial en este proyecto. La rama es lo que permite volver atrás después de ese plazo.
 
 ## Paso 2. Rol y permisos en producción
 
-1. Generar una contraseña aleatoria de 32 caracteres o más. No se escribe en el repo, en el chat ni en un ticket.
-2. Como dueño de la base, en la rama `main`:
+1. La contraseña la define el Owner, nunca un agente ni el chat: 32 caracteres aleatorios o más, guardados en el gestor de contraseñas.
+2. Como dueño de la base, en la rama `main`, crear el rol **sin contraseña** y luego asignarla desde `psql` con `\password`, para que el texto plano no quede en el historial del editor SQL ni en los registros de sentencias:
 
    ```sql
-   CREATE ROLE fondealo_admin LOGIN PASSWORD '<aleatoria>'
+   CREATE ROLE fondealo_admin LOGIN
      NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+   ```
+
+   ```text
+   \password fondealo_admin
    ```
 
 3. Ejecutar `packages/database/roles/fondealo_admin.sql`.
 4. Repetir las comprobaciones 3 y 4 del ensayo.
 
-Vuelta atrás: `REVOKE ALL ... FROM fondealo_admin; DROP ROLE fondealo_admin;`. Hasta el paso 3 nada usa el rol.
+Vuelta atrás: `DROP OWNED BY fondealo_admin; DROP ROLE fondealo_admin;` (`REVOKE` solo no basta: los permisos de conexión y de esquema impiden borrar el rol). Hasta el paso 3 nada usa el rol.
 
 ## Paso 3. Variables en Vercel (proyecto `fondealo-admin-preview`, entorno Production)
 
@@ -105,9 +117,11 @@ Verificación: listar las variables de Production (solo nombres y entornos) y co
 1. Fusionar el PR de ADR-0017. Vercel despliega el Admin a producción.
 2. Verificar:
    - `https://admin.fondealo.xyz/sign-in` responde 200 y muestra el formulario.
-   - En los logs del despliegue no aparece `refusing to start`.
+   - En los logs **de ejecución** (no los de construcción) no aparece `refusing to start`.
 
-Si aparece `refusing to start`: el mensaje dice qué falta. Corregir la variable y volver a desplegar. El Admin no sirve nada mientras tanto, que es lo que se busca.
+El chequeo no corre al construir ni hace fallar el despliegue: Vercel lo publica y, si la configuración es incorrecta, las peticiones devuelven 500 y el mensaje `refusing to start` aparece en los logs de ejecución tras la primera petición. Corregir la variable y volver a desplegar. El Admin no sirve nada mientras tanto, que es lo que se busca.
+
+Ojo: entre el paso 3 y el paso 4, cualquier redespliegue del código anterior toma las variables nuevas y bloquea el acceso antes de tiempo. Es inofensivo, pero evita redesplegar en esa ventana.
 
 Vuelta atrás: promover el despliegue anterior en Vercel y restaurar las variables del paso 3.
 
@@ -121,7 +135,7 @@ Procedimiento completo y variables: `docs/ops/admin-owner-ceremony.md`. Particul
 - Frase de confirmación: `crear-owners br-floral-heart-aul4tpu8 admin.fondealo.xyz`.
 - Antes, ensayo contra una rama desechable con correos `delivered+owner1@resend.dev` y `delivered+owner2@resend.dev`.
 
-Requiere del Owner: los dos correos reales y estar disponible la hora siguiente con su app TOTP.
+Requiere del Owner: los dos correos reales y estar disponible la hora siguiente con su app TOTP. Si un enlace vence (1 hora), se reemite con `pnpm --filter @fondealo/admin auth:reissue:owners` (no se vuelve a ejecutar `auth:bootstrap:owners`).
 
 Verificación (como dueño de la base, sin leer correos):
 
