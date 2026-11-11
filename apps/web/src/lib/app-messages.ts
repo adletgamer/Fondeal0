@@ -1070,8 +1070,11 @@ export const DASHBOARD_MESSAGES: Record<string, readonly [string, string]> = {
       'Share it with the people evaluating your startup. Fondealo’s investor network is still being built: today we do not introduce startups to investors.',
     ],
   'Preparar solicitud': ['Preparar solicitud', 'Prepare request'],
-  'Paso {n} de 4': ['Paso {n} de 4', 'Step {n} of 4'],
-  '{done} de 4 pasos listos': ['{done} de 4 pasos listos', '{done} of 4 steps done'],
+  'Paso {n} de {total}': ['Paso {n} de {total}', 'Step {n} of {total}'],
+  '{done} de {total} pasos listos': [
+    '{done} de {total} pasos listos',
+    '{done} of {total} steps done',
+  ],
   Listo: ['Listo', 'Done'],
   'Te toca': ['Te toca', 'Your turn'],
   'En revisión': ['En revisión', 'In review'],
@@ -1089,4 +1092,91 @@ export const DASHBOARD_MESSAGES: Record<string, readonly [string, string]> = {
     'Tu ruta se define con el perfil de tu empresa.',
     'Your route is set by your business profile.',
   ],
+  // Investor home journey
+  'Tu cuenta y wallet': ['Tu cuenta y wallet', 'Your account and wallet'],
+  'Tu cuenta está creada y tu wallet está lista.': [
+    'Tu cuenta está creada y tu wallet está lista.',
+    'Your account is set up and your wallet is ready.',
+  ],
+  'Aún no está disponible. La activaremos antes de abrir la red.': [
+    'Aún no está disponible. La activaremos antes de abrir la red.',
+    'Not available yet. We will turn it on before the network opens.',
+  ],
+  'Perfil de inversionista': ['Perfil de inversionista', 'Investor profile'],
+  'Tu experiencia, el origen de tus fondos y tus límites de inversión.': [
+    'Tu experiencia, el origen de tus fondos y tus límites de inversión.',
+    'Your experience, the source of your funds and your investment limits.',
+  ],
+  'Acceso a la red': ['Acceso a la red', 'Network access'],
+  'Se abre cuando esté definida la ruta regulatoria.': [
+    'Se abre cuando esté definida la ruta regulatoria.',
+    'Opens once the regulatory route is defined.',
+  ],
+  'La red de inversionistas está en formación': [
+    'La red de inversionistas está en formación',
+    'The investor network is still being built',
+  ],
+  'Hoy no presentamos startups a inversionistas ni se realiza ninguna inversión a través de Fondealo. Te avisaremos cuando abramos la verificación de identidad. Mientras tanto, puedes explorar escenarios de prueba con saldos que no son dinero real.':
+    [
+      'Hoy no presentamos startups a inversionistas ni se realiza ninguna inversión a través de Fondealo. Te avisaremos cuando abramos la verificación de identidad. Mientras tanto, puedes explorar escenarios de prueba con saldos que no son dinero real.',
+      'Today we do not introduce startups to investors, and no investment is made through Fondealo. We will let you know when identity verification opens. Meanwhile, you can explore test scenarios with balances that are not real money.',
+    ],
+  'Explorar escenarios de prueba': ['Explorar escenarios de prueba', 'Explore test scenarios'],
+  'Tu espacio de inversionista': ['Tu espacio de inversionista', 'Your investor space'],
+  'Qué existe hoy y qué falta para invertir a través de Fondealo.': [
+    'Qué existe hoy y qué falta para invertir a través de Fondealo.',
+    'What exists today and what is still missing before you can invest through Fondealo.',
+  ],
+  'Tu cartera de prueba': ['Tu cartera de prueba', 'Your test portfolio'],
+  'Escenarios simulados con saldos de prueba en Testnet. No es dinero real ni una inversión, y las tasas no son una oferta ni un rendimiento esperado.':
+    [
+      'Escenarios simulados con saldos de prueba en Testnet. No es dinero real ni una inversión, y las tasas no son una oferta ni un rendimiento esperado.',
+      'Simulated scenarios with Testnet test balances. This is not real money or an investment, and the rates are neither an offer nor an expected return.',
+    ],
+  Bloqueado: ['Bloqueado', 'Locked'],
+  'Saldos de prueba, no es dinero real': [
+    'Saldos de prueba, no es dinero real',
+    'Test balances, not real money',
+  ],
+  'Lo que ves aquí son escenarios simulados en Testnet. Las tasas no son una oferta ni un rendimiento esperado.':
+    [
+      'Lo que ves aquí son escenarios simulados en Testnet. Las tasas no son una oferta ni un rendimiento esperado.',
+      'What you see here are simulated scenarios on Testnet. Rates are not an offer or an expected return.',
+    ],
+  'Se desbloquea al verificar tu identidad. Reúne tu experiencia, el origen de tus fondos y tus límites.':
+    [
+      'Se desbloquea al verificar tu identidad. Reúne tu experiencia, el origen de tus fondos y tus límites.',
+      'Unlocks once your identity is verified. It covers your experience, your source of funds and your limits.',
+    ],
+  'Se desbloquea con tu perfil completo y cuando esté definida la ruta regulatoria.': [
+    'Se desbloquea con tu perfil completo y cuando esté definida la ruta regulatoria.',
+    'Unlocks with a complete profile and once the regulatory route is defined.',
+  ],
+  'Hoy no presentamos startups a inversionistas ni se realiza ninguna inversión a través de Fondealo. Te avisaremos cuando abramos la verificación de identidad. Mientras tanto, puedes practicar con escenarios de prueba.':
+    [
+      'Hoy no presentamos startups a inversionistas ni se realiza ninguna inversión a través de Fondealo. Te avisaremos cuando abramos la verificación de identidad. Mientras tanto, puedes practicar con escenarios de prueba.',
+      'Today we do not introduce startups to investors, and no investment takes place through Fondealo. We will let you know when identity verification opens. Meanwhile, you can practise with test scenarios.',
+    ],
+  'Un entorno de práctica para conocer cómo funcionará la plataforma.': [
+    'Un entorno de práctica para conocer cómo funcionará la plataforma.',
+    'A practice environment to learn how the platform will work.',
+  ],
+  'Saldo de prueba': ['Saldo de prueba', 'Test balance'],
+  'Escenarios en los que participas': [
+    'Escenarios en los que participas',
+    'Scenarios you take part in',
+  ],
+  'No disponible': ['No disponible', 'Unavailable'],
+  'Ver mi cartera de prueba': ['Ver mi cartera de prueba', 'View my test portfolio'],
+  'Cargando tu espacio de inversionista…': [
+    'Cargando tu espacio de inversionista…',
+    'Loading your investor space…',
+  ],
+  'No pudimos cargar esta vista': ['No pudimos cargar esta vista', 'We could not load this view'],
+  'Es un problema nuestro, no de tu cuenta. Tus saldos de prueba no cambiaron. Vuelve a intentarlo en un momento.':
+    [
+      'Es un problema nuestro, no de tu cuenta. Tus saldos de prueba no cambiaron. Vuelve a intentarlo en un momento.',
+      'The problem is on our side, not with your account. Your test balances did not change. Please try again in a moment.',
+    ],
+  'Volver al inicio': ['Volver al inicio', 'Back to home'],
 };

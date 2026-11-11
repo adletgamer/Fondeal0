@@ -1,9 +1,11 @@
 import { getAppTranslator } from '@/lib/app-locale';
 import { redirect } from 'next/navigation';
-import { Badge, Card, Container } from '@fondealo/ui';
+import { Card, Container } from '@fondealo/ui';
 import { DataSourceBadge } from '@/components/data-source-badge';
 import { getInvestorPositions } from '@/lib/data/opportunities';
 import { getSession } from '@/lib/auth/session';
+import { getWalletSummary } from '@/lib/wallet/ledger';
+import { BalanceCard } from '@/components/balance-card';
 
 const STATUS_TONE: Record<string, string> = {
   Open: 'border-brand-300 text-brand-700',
@@ -22,7 +24,10 @@ export default async function PositionsPage() {
     redirect(session.role === 'Business' ? '/business' : '/onboarding');
   const t = await getAppTranslator();
 
-  const { source, positions } = await getInvestorPositions(session.stellarAddress);
+  const [{ source, positions }, wallet] = await Promise.all([
+    getInvestorPositions(session.stellarAddress),
+    getWalletSummary(session.stellarAddress),
+  ]);
 
   return (
     <>
@@ -40,6 +45,8 @@ export default async function PositionsPage() {
             <DataSourceBadge source={source} />
           </div>
 
+          <BalanceCard summary={wallet} className="mb-6" />
+
           <p className="mb-5 text-sm text-ink-muted">
             {t('Estimated totals follow the scenario terms; they are not recorded payouts.')}
           </p>
@@ -54,8 +61,11 @@ export default async function PositionsPage() {
               <p className="max-w-sm text-sm text-slate-500">
                 {t('Nothing funded under this address yet.')}
               </p>
-              <a href="/invest/market">
-                <Badge variant="brand">{t('Browse the market →')}</Badge>
+              <a
+                href="/invest/market"
+                className="mt-2 inline-flex min-h-11 items-center rounded-full bg-brand-fill px-6 text-sm font-semibold text-on-brand hover:bg-brand-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+              >
+                {t('Explorar escenarios de prueba')}
               </a>
             </Card>
           ) : (

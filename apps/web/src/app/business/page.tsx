@@ -2,7 +2,7 @@ import { getAppTranslator } from '@/lib/app-locale';
 import { redirect } from 'next/navigation';
 import { Card, Container } from '@fondealo/ui';
 import { COLLATERAL_CONFIG_V1, RiskBand, requiredCollateral } from '@fondealo/types';
-import { BusinessJourneyView } from '@/components/business-journey';
+import { JourneyView } from '@/components/journey-view';
 import { DataSourceBadge } from '@/components/data-source-badge';
 import { PassportV2 } from '@/components/passport-v2';
 import { getBorrowerPassport, getBusinessOpportunities } from '@/lib/data/opportunities';
@@ -106,7 +106,7 @@ export default async function BusinessDashboard() {
             ) : null}
           </header>
 
-          <BusinessJourneyView journey={journey} t={t} />
+          <JourneyView journey={journey} t={t} />
 
           <p className="mb-10 mt-4 max-w-3xl text-xs leading-relaxed text-ink-faint">
             {t(NOT_A_FINANCING_PROMISE)}

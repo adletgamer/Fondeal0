@@ -14,6 +14,10 @@ vi.mock('next/navigation', () => ({
     throw new Error(`REDIRECT:${path}`);
   },
 }));
+vi.mock('next/headers', () => ({
+  cookies: async () => ({ has: () => true }),
+  headers: async () => ({ get: () => null }),
+}));
 vi.mock('@/lib/auth/session', () => ({ getSession: async () => state.session }));
 vi.mock('@/lib/app-locale', () => ({ getAppLocale: async () => 'es' }));
 vi.mock('@/components/app-shell', () => ({ AppShell: () => null }));
@@ -40,7 +44,10 @@ describe('authenticated layouts', () => {
       children: ReactNode;
     }>;
     expect(shell.props).toMatchObject({ role, address: 'GSTELLAR' });
-    expect(shell.props.children).toBe(content);
+    // The Investor shell also carries the persistent test-balance notice.
+    const inside = [shell.props.children].flat();
+    expect(inside).toContain(content);
+    expect(inside.filter(Boolean)).toHaveLength(role === 'Investor' ? 2 : 1);
   });
 
   it('redirects cross-role access before rendering an app shell', async () => {
