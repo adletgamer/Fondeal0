@@ -1,201 +1,95 @@
-import { getAppTranslator } from '@/lib/app-locale';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { Badge, Card, Container } from '@fondealo/ui';
-import { DataSourceBadge } from '@/components/data-source-badge';
-import { RiskDisclosure } from '@/components/risk-disclosure';
-import { getInvestorPositions, getOnChainTokenBalance } from '@/lib/data/opportunities';
-import { getSession } from '@/lib/auth/session';
-import { getWalletSummary } from '@/lib/wallet/ledger';
-import { BalanceCard } from '@/components/balance-card';
-import { Coins, Landmark, ShieldCheck, TrendingUp } from '@/components/icons';
+import { Container } from '@fondealo/ui';
+import { ArrowRight } from '@/components/icons';
 import { JourneyView } from '@/components/journey-view';
+import { getSession } from '@/lib/auth/session';
+import { getAppTranslator } from '@/lib/app-locale';
+import { getInvestorPositions } from '@/lib/data/opportunities';
 import { investorJourney } from '@/lib/investor-journey';
+import { getWalletSummary } from '@/lib/wallet/ledger';
 
-const DEPLOYED_STATUSES = new Set(['Open', 'Funded', 'Active']);
+const ACTIVE_STATUSES = new Set(['Open', 'Funded', 'Active']);
 export const dynamic = 'force-dynamic';
 
-export default async function InvestDashboard() {
+/**
+ * Investor home: one message (the network is still being built) and one
+ * action (explore test scenarios). The test portfolio is a two-figure summary
+ * that links to its own page; rates and return figures are not shown here, so
+ * the home never reads as a working investment platform.
+ */
+export default async function InvestHome() {
   const session = await getSession();
   if (!session?.stellarAddress) redirect('/onboarding');
   if (session.role !== 'Investor')
     redirect(session.role === 'Business' ? '/business' : '/onboarding');
   const t = await getAppTranslator();
 
-  const [{ source, positions }, wallet, chainBalance] = await Promise.all([
+  const [{ source, positions }, wallet] = await Promise.all([
     getInvestorPositions(session.stellarAddress),
     getWalletSummary(session.stellarAddress),
-    getOnChainTokenBalance(session.stellarAddress),
   ]);
+  const activeCount = positions.filter((p) => ACTIVE_STATUSES.has(p.status)).length;
+  const unavailable = t('No disponible');
 
-  const deployed = positions
-    .filter((p) => DEPLOYED_STATUSES.has(p.status))
-    .reduce((sum, p) => sum + Number(p.investorAmount), 0);
-  const atRisk = positions
-    .filter((p) => p.status === 'Defaulted')
-    .reduce((sum, p) => sum + Number(p.investorAmount), 0);
-  const weightedAprBps = (() => {
-    const deployedPositions = positions.filter((p) => DEPLOYED_STATUSES.has(p.status));
-    const total = deployedPositions.reduce((sum, p) => sum + Number(p.investorAmount), 0);
-    if (total === 0) return 0;
-    const weighted = deployedPositions.reduce(
-      (sum, p) => sum + Number(p.investorAmount) * p.aprBps,
-      0,
-    );
-    return Math.round(weighted / total);
-  })();
-
-  const kpis = [
-    { icon: Coins, label: 'Deployed', value: `${deployed.toLocaleString(t('__locale'))} USDC` },
+  const figures = [
     {
-      icon: Landmark,
-      label: 'Weighted APR',
-      value: `${(weightedAprBps / 100).toLocaleString(t('__locale'), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`,
+      label: 'Saldo de prueba',
+      value: wallet
+        ? `${wallet.balanceUsdc.toLocaleString(t('__locale'), { maximumFractionDigits: 2 })} USDC`
+        : unavailable,
     },
     {
-      icon: ShieldCheck,
-      label: 'At risk (defaulted)',
-      value: `${atRisk.toLocaleString(t('__locale'))} USDC`,
-    },
-    {
-      icon: TrendingUp,
-      label: 'On-chain token balance',
-      value:
-        chainBalance !== null
-          ? chainBalance.toLocaleString(t('__locale'), { maximumFractionDigits: 2 })
-          : '—',
+      label: 'Escenarios en los que participas',
+      value: source === 'unavailable' ? unavailable : activeCount.toLocaleString(t('__locale')),
     },
   ];
 
   return (
-    <>
-      <main className="pb-20">
-        <Container className="py-10">
-          <header className="mb-8">
-            <h1 className="text-balance font-display text-3xl font-semibold tracking-tight text-ink">
-              {t('Tu espacio de inversionista')}
-            </h1>
-            <p className="mt-1 text-ink-muted">
-              {t('Qué existe hoy y qué falta para invertir a través de Fondealo.')}
-            </p>
-          </header>
+    <main className="pb-20">
+      <Container className="py-8 sm:py-10">
+        <header className="mb-6 sm:mb-8">
+          <h1 className="text-balance font-display text-3xl font-semibold tracking-tight text-ink">
+            {t('Tu espacio de inversionista')}
+          </h1>
+          <p className="mt-1 text-ink-muted">
+            {t('Qué existe hoy y qué falta para invertir a través de Fondealo.')}
+          </p>
+        </header>
 
-          <JourneyView journey={investorJourney()} t={t} />
+        <JourneyView journey={investorJourney()} t={t} />
 
-          <section aria-labelledby="test-portfolio" className="mt-14">
-            <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <h2 id="test-portfolio" className="text-xl font-semibold text-ink">
-                  {t('Tu cartera de prueba')}
-                </h2>
-                <p className="mt-1 max-w-2xl text-sm text-ink-muted">
-                  {t(
-                    'Escenarios simulados con saldos de prueba en Testnet. No es dinero real ni una inversión, y las tasas no son una oferta ni un rendimiento esperado.',
-                  )}
-                </p>
-              </div>
-              <DataSourceBadge source={source} />
-            </div>
-
-            <BalanceCard summary={wallet} className="mb-6" />
-
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface-100 px-4 py-3 text-sm text-ink-muted">
-              <p>
-                {t('Active positions: {count}', {
-                  count: positions.filter((p) => DEPLOYED_STATUSES.has(p.status)).length,
-                })}{' '}
-                ·{' '}
-                {t('Past due positions: {count}', {
-                  count: positions.filter((p) => p.status === 'Defaulted').length,
-                })}
+        <section
+          aria-labelledby="test-portfolio"
+          className="mt-10 rounded-[1.5rem] border border-line bg-white p-5 sm:p-7"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-5">
+            <div className="min-w-0">
+              <h2 id="test-portfolio" className="text-lg font-semibold text-ink">
+                {t('Tu cartera de prueba')}
+              </h2>
+              <p className="mt-1 max-w-md text-sm leading-relaxed text-ink-muted">
+                {t('Un entorno de práctica para conocer cómo funcionará la plataforma.')}
               </p>
-              <a href="/invest/market" className="font-semibold text-brand-text hover:underline">
-                {t('Explore test market')} →
-              </a>
             </div>
-
-            <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {kpis.map((k) => (
-                <Card key={k.label} className="flex items-center gap-4 p-5">
-                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600">
-                    <k.icon width={20} height={20} />
-                  </span>
-                  <div>
-                    <div className="font-display text-2xl font-bold text-slate-900">{k.value}</div>
-                    <div className="text-xs text-slate-500">{t(k.label)}</div>
-                  </div>
-                </Card>
+            <dl className="flex flex-wrap gap-x-10 gap-y-4">
+              {figures.map((f) => (
+                <div key={f.label}>
+                  <dt className="text-sm text-ink-muted">{t(f.label)}</dt>
+                  <dd className="mt-1 text-xl font-semibold tabular-nums text-ink">{f.value}</dd>
+                </div>
               ))}
-            </div>
-
-            <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold text-slate-900">{t('Recent positions')}</h2>
-              <a
-                href="/invest/positions"
-                className="text-sm font-medium text-brand-600 hover:underline"
-              >
-                {t('View all')}
-              </a>
-            </div>
-
-            {positions.length === 0 ? (
-              <Card className="flex flex-col items-center gap-2 px-8 py-12 text-center">
-                <span className="text-lg font-semibold text-slate-900">
-                  {t('No positions yet')}
-                </span>
-                <p className="max-w-sm text-sm text-slate-500">
-                  {t('Browse the marketplace and fund your first opportunity to see it here.')}
-                </p>
-                <a href="/invest/market">
-                  <Badge variant="brand">{t('Go to Market →')}</Badge>
-                </a>
-              </Card>
-            ) : (
-              <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-                <table className="w-full min-w-[560px] text-left text-sm">
-                  <thead className="border-b border-slate-100 bg-slate-50 text-xs uppercase tracking-wide text-slate-400">
-                    <tr>
-                      <th className="px-4 py-3 font-semibold">{t('Opportunity')}</th>
-                      <th className="px-4 py-3 font-semibold">{t('Your position')}</th>
-                      <th className="px-4 py-3 font-semibold">{t('APR')}</th>
-                      <th className="px-4 py-3 font-semibold">{t('Status')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {positions.slice(0, 5).map((p) => (
-                      <tr
-                        key={p.opportunityId}
-                        className="border-b border-slate-50 last:border-b-0"
-                      >
-                        <td className="px-4 py-3">
-                          <a
-                            href={`/invest/opportunity/${p.opportunityId}`}
-                            className="font-medium text-slate-800 hover:text-brand-700 hover:underline"
-                          >
-                            {p.title}
-                          </a>
-                        </td>
-                        <td className="px-4 py-3 font-medium text-slate-700">
-                          {Number(p.investorAmount).toLocaleString(t('__locale'))} USDC
-                        </td>
-                        <td className="px-4 py-3 text-slate-600">
-                          {(p.aprBps / 100).toLocaleString(t('__locale'), {
-                            minimumFractionDigits: 1,
-                            maximumFractionDigits: 1,
-                          })}
-                          %
-                        </td>
-                        <td className="px-4 py-3 text-slate-500">{t(p.status)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            <RiskDisclosure className="mt-8" />
-          </section>
-        </Container>
-      </main>
-    </>
+            </dl>
+          </div>
+          <Link
+            href="/invest/positions"
+            className="mt-5 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-ink underline underline-offset-4 hover:text-brand-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+          >
+            {t('Ver mi cartera de prueba')}
+            <ArrowRight width={16} height={16} aria-hidden />
+          </Link>
+        </section>
+      </Container>
+    </main>
   );
 }

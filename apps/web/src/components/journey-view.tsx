@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { appTranslator } from '@/lib/app-copy';
 import type { JourneyStepState } from '@/lib/business-journey';
-import { ArrowRight, Check } from './icons';
+import { ArrowRight, Check, Lock } from './icons';
 
 type Translate = ReturnType<typeof appTranslator>;
 
@@ -29,6 +29,7 @@ const STATE_LABEL: Record<JourneyStepState, string> = {
   current: 'Te toca',
   waiting: 'En revisión',
   attention: 'Requiere tu atención',
+  blocked: 'Bloqueado',
   upcoming: 'Más adelante',
 };
 
@@ -37,6 +38,7 @@ const MARKER: Record<JourneyStepState, string> = {
   current: 'border-ink bg-ink text-surface-0',
   waiting: 'border-info-text bg-info-soft text-info-text',
   attention: 'border-danger-text bg-danger-soft text-danger-text',
+  blocked: 'border-line-strong bg-surface-200 text-ink-muted',
   upcoming: 'border-line-strong bg-surface-0 text-ink-faint',
 };
 
@@ -45,6 +47,7 @@ const STATE_TEXT: Record<JourneyStepState, string> = {
   current: 'text-ink',
   waiting: 'text-info-text',
   attention: 'text-danger-text',
+  blocked: 'text-ink-muted',
   upcoming: 'text-ink-faint',
 };
 
@@ -119,7 +122,13 @@ export function JourneyView({ journey, t }: { journey: Journey; t: Translate }) 
                 aria-hidden
                 className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border text-sm font-semibold tabular-nums ${MARKER[step.state]}`}
               >
-                {step.state === 'done' ? <Check width={14} height={14} /> : i + 1}
+                {step.state === 'done' ? (
+                  <Check width={14} height={14} />
+                ) : step.state === 'blocked' ? (
+                  <Lock width={14} height={14} />
+                ) : (
+                  i + 1
+                )}
               </span>
               <span className="min-w-0">
                 <span

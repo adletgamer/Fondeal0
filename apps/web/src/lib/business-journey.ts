@@ -10,7 +10,14 @@ import type { KybState } from '@/lib/data/kyb';
 export type JourneyTrack = 'startup' | 'sme' | 'unknown';
 export type JourneyStepKey = 'profile' | 'verification' | 'passport' | 'next';
 /** `waiting` = Fondealo has the ball; `attention` = the business must fix something. */
-export type JourneyStepState = 'done' | 'current' | 'waiting' | 'attention' | 'upcoming';
+export type JourneyStepState =
+  | 'done'
+  | 'current'
+  | 'waiting'
+  | 'attention'
+  /** Needs an earlier step first; its detail says which. */
+  | 'blocked'
+  | 'upcoming';
 
 export interface JourneyStep {
   key: JourneyStepKey;

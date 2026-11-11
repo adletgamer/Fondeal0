@@ -1133,4 +1133,50 @@ export const DASHBOARD_MESSAGES: Record<string, readonly [string, string]> = {
       'Escenarios simulados con saldos de prueba en Testnet. No es dinero real ni una inversión, y las tasas no son una oferta ni un rendimiento esperado.',
       'Simulated scenarios with Testnet test balances. This is not real money or an investment, and the rates are neither an offer nor an expected return.',
     ],
+  Bloqueado: ['Bloqueado', 'Locked'],
+  'Saldos de prueba, no es dinero real': [
+    'Saldos de prueba, no es dinero real',
+    'Test balances, not real money',
+  ],
+  'Lo que ves aquí son escenarios simulados en Testnet. Las tasas no son una oferta ni un rendimiento esperado.':
+    [
+      'Lo que ves aquí son escenarios simulados en Testnet. Las tasas no son una oferta ni un rendimiento esperado.',
+      'What you see here are simulated scenarios on Testnet. Rates are not an offer or an expected return.',
+    ],
+  'Se desbloquea al verificar tu identidad. Reúne tu experiencia, el origen de tus fondos y tus límites.':
+    [
+      'Se desbloquea al verificar tu identidad. Reúne tu experiencia, el origen de tus fondos y tus límites.',
+      'Unlocks once your identity is verified. It covers your experience, your source of funds and your limits.',
+    ],
+  'Se desbloquea con tu perfil completo y cuando esté definida la ruta regulatoria.': [
+    'Se desbloquea con tu perfil completo y cuando esté definida la ruta regulatoria.',
+    'Unlocks with a complete profile and once the regulatory route is defined.',
+  ],
+  'Hoy no presentamos startups a inversionistas ni se realiza ninguna inversión a través de Fondealo. Te avisaremos cuando abramos la verificación de identidad. Mientras tanto, puedes practicar con escenarios de prueba.':
+    [
+      'Hoy no presentamos startups a inversionistas ni se realiza ninguna inversión a través de Fondealo. Te avisaremos cuando abramos la verificación de identidad. Mientras tanto, puedes practicar con escenarios de prueba.',
+      'Today we do not introduce startups to investors, and no investment takes place through Fondealo. We will let you know when identity verification opens. Meanwhile, you can practise with test scenarios.',
+    ],
+  'Un entorno de práctica para conocer cómo funcionará la plataforma.': [
+    'Un entorno de práctica para conocer cómo funcionará la plataforma.',
+    'A practice environment to learn how the platform will work.',
+  ],
+  'Saldo de prueba': ['Saldo de prueba', 'Test balance'],
+  'Escenarios en los que participas': [
+    'Escenarios en los que participas',
+    'Scenarios you take part in',
+  ],
+  'No disponible': ['No disponible', 'Unavailable'],
+  'Ver mi cartera de prueba': ['Ver mi cartera de prueba', 'View my test portfolio'],
+  'Cargando tu espacio de inversionista…': [
+    'Cargando tu espacio de inversionista…',
+    'Loading your investor space…',
+  ],
+  'No pudimos cargar esta vista': ['No pudimos cargar esta vista', 'We could not load this view'],
+  'Es un problema nuestro, no de tu cuenta. Tus saldos de prueba no cambiaron. Vuelve a intentarlo en un momento.':
+    [
+      'Es un problema nuestro, no de tu cuenta. Tus saldos de prueba no cambiaron. Vuelve a intentarlo en un momento.',
+      'The problem is on our side, not with your account. Your test balances did not change. Please try again in a moment.',
+    ],
+  'Volver al inicio': ['Volver al inicio', 'Back to home'],
 };

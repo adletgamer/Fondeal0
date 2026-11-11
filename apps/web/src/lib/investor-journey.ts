@@ -25,21 +25,22 @@ export function investorJourney(): Journey {
       {
         key: 'profile',
         title: 'Perfil de inversionista',
-        detail: 'Tu experiencia, el origen de tus fondos y tus límites de inversión.',
-        state: 'upcoming',
+        detail:
+          'Se desbloquea al verificar tu identidad. Reúne tu experiencia, el origen de tus fondos y tus límites.',
+        state: 'blocked',
       },
       {
         key: 'network',
         title: 'Acceso a la red',
-        detail: 'Se abre cuando esté definida la ruta regulatoria.',
-        state: 'upcoming',
+        detail: 'Se desbloquea con tu perfil completo y cuando esté definida la ruta regulatoria.',
+        state: 'blocked',
       },
     ],
     focus: {
       step: 'identity',
       position: 2,
       title: 'La red de inversionistas está en formación',
-      body: 'Hoy no presentamos startups a inversionistas ni se realiza ninguna inversión a través de Fondealo. Te avisaremos cuando abramos la verificación de identidad. Mientras tanto, puedes explorar escenarios de prueba con saldos que no son dinero real.',
+      body: 'Hoy no presentamos startups a inversionistas ni se realiza ninguna inversión a través de Fondealo. Te avisaremos cuando abramos la verificación de identidad. Mientras tanto, puedes practicar con escenarios de prueba.',
       action: { href: '/invest/market', label: 'Explorar escenarios de prueba' },
     },
   };
