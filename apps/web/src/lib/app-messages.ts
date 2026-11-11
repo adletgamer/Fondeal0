@@ -231,6 +231,17 @@ export const DASHBOARD_MESSAGES: Record<string, readonly [string, string]> = {
       'We check the format of your data in test mode. Your company verification is still pending and no Passport has been issued. Verification does not mean you will receive financing.',
     ],
   Referencia: ['Referencia', 'Reference'],
+  'Verifica la identidad del representante legal': [
+    'Verifica la identidad del representante legal',
+    'Verify the legal representative’s identity',
+  ],
+  'Te llevaremos a Didit para validar el documento de identidad con una selfie. El resultado lo revisa una persona de Fondealo; por sí solo no aprueba tu solicitud.':
+    [
+      'Te llevaremos a Didit para validar el documento de identidad con una selfie. El resultado lo revisa una persona de Fondealo; por sí solo no aprueba tu solicitud.',
+      'We will take you to Didit to check the identity document with a selfie. A person at Fondealo reviews the result; on its own it does not approve your application.',
+    ],
+  'Verificar identidad': ['Verificar identidad', 'Verify identity'],
+  'Abriendo la verificación…': ['Abriendo la verificación…', 'Opening the verification…'],
   'Ver el estado de mi solicitud': ['Ver el estado de mi solicitud', 'View my application status'],
   'Tu solicitud anterior no fue aprobada. Corrige tus datos y envíala de nuevo.': [
     'Tu solicitud anterior no fue aprobada. Corrige tus datos y envíala de nuevo.',
