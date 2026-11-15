@@ -5,6 +5,10 @@ import { useActionState, useEffect, useRef, useState } from 'react';
 import { Button, Field, SelectField } from '@fondealo/ui';
 import { joinWaitlist, type WaitlistResult } from '@/lib/actions/waitlist';
 import {
+  WAITLIST_CONSENT_NOTICE,
+  WAITLIST_CONSENT_NOTICE_EN,
+  WAITLIST_CONSENT_REQUIRED_NOTE,
+  WAITLIST_CONSENT_REQUIRED_NOTE_EN,
   WAITLIST_CONSENT_TEXT,
   WAITLIST_CONSENT_TEXT_EN,
   WAITLIST_COUNTRIES,
@@ -63,6 +67,11 @@ const COPY = {
     profiles: WAITLIST_PROFILE_LABELS,
     countries: WAITLIST_COUNTRY_LABELS,
     consentText: WAITLIST_CONSENT_TEXT,
+    consentNotice: WAITLIST_CONSENT_NOTICE,
+    consentRequired: WAITLIST_CONSENT_REQUIRED_NOTE,
+    consentTitle: 'Antes de enviar, revisa cómo usaremos tus datos',
+    privacyHref: '/privacidad',
+    privacyLink: 'Leer la política de privacidad completa (se abre en otra pestaña)',
     disclaimer: WAITLIST_DISCLAIMER,
   },
   en: {
@@ -96,6 +105,11 @@ const COPY = {
     profiles: WAITLIST_PROFILE_LABELS_EN,
     countries: WAITLIST_COUNTRY_LABELS_EN,
     consentText: WAITLIST_CONSENT_TEXT_EN,
+    consentNotice: WAITLIST_CONSENT_NOTICE_EN,
+    consentRequired: WAITLIST_CONSENT_REQUIRED_NOTE_EN,
+    consentTitle: 'Before you submit, see how we will use your data',
+    privacyHref: '/en/privacy',
+    privacyLink: 'Read the full privacy policy (opens in a new tab)',
     disclaimer: WAITLIST_DISCLAIMER_EN,
   },
 } as const;
@@ -345,33 +359,65 @@ export function WaitlistFormView({
         </label>
       </div>
 
-      <div className="space-y-3 rounded-xl bg-surface-200/70 p-4">
-        <label
-          htmlFor={FIELD_ID.consent}
-          className="flex min-h-11 cursor-pointer items-start gap-3 text-sm text-ink"
-        >
-          <input
-            id={FIELD_ID.consent}
-            type="checkbox"
-            name="consent"
-            required
-            aria-required
-            aria-invalid={fieldErrors.consent ? true : undefined}
-            aria-describedby={fieldErrors.consent ? 'waitlist-consent-error' : undefined}
-            checked={values.consent}
-            onChange={(e) => onChange({ consent: e.target.checked })}
-            className="mt-0.5 h-5 w-5 shrink-0 accent-brand-fill"
-          />
-          <span>
-            {t.consentText} <span className="text-ink-muted">({t.required})</span>
-          </span>
-        </label>
-        {fieldErrors.consent ? (
-          <p id="waitlist-consent-error" className="pl-8 text-sm text-danger-text">
-            {fieldErrors.consent}
+      {/* Consent: the notice is read first, then the statement is ticked. */}
+      <section
+        aria-labelledby="waitlist-consent-title"
+        className="overflow-hidden rounded-2xl ring-1 ring-inset ring-line-strong"
+      >
+        <div className="bg-surface-200/70 p-4 sm:p-5">
+          <p id="waitlist-consent-title" className="text-base font-semibold text-ink">
+            {t.consentTitle}
           </p>
-        ) : null}
-      </div>
+          <dl id="waitlist-consent-notice" className="mt-4 space-y-3 text-sm">
+            {t.consentNotice.map((item) => (
+              <div key={item.term}>
+                <dt className="font-medium text-ink">{item.term}</dt>
+                <dd className="mt-0.5 leading-relaxed text-ink-muted">{item.detail}</dd>
+              </div>
+            ))}
+          </dl>
+          <a
+            href={t.privacyHref}
+            target="_blank"
+            rel="noopener"
+            className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-brand-text underline underline-offset-4"
+          >
+            {t.privacyLink}
+          </a>
+        </div>
+        <div className="border-t border-line-strong p-4 sm:p-5">
+          <label
+            htmlFor={FIELD_ID.consent}
+            className="flex min-h-11 cursor-pointer items-start gap-3 text-[15px] font-medium text-ink"
+          >
+            <input
+              id={FIELD_ID.consent}
+              type="checkbox"
+              name="consent"
+              required
+              aria-required
+              aria-invalid={fieldErrors.consent ? true : undefined}
+              aria-describedby={
+                fieldErrors.consent
+                  ? 'waitlist-consent-notice waitlist-consent-error'
+                  : 'waitlist-consent-notice'
+              }
+              checked={values.consent}
+              onChange={(e) => onChange({ consent: e.target.checked })}
+              className="mt-0.5 h-5 w-5 shrink-0 accent-brand-fill"
+            />
+            <span>
+              {t.consentText} <span className="font-normal text-ink-muted">({t.required})</span>
+            </span>
+          </label>
+          {fieldErrors.consent ? (
+            <p id="waitlist-consent-error" className="mt-1 pl-8 text-sm text-danger-text">
+              {fieldErrors.consent}
+            </p>
+          ) : null}
+          <p className="mt-1 pl-8 text-sm text-ink-muted">{t.consentRequired}</p>
+        </div>
+      </section>
 
       <p className="text-sm text-ink-muted">{nextNote}</p>
       <Button

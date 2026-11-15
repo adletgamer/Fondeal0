@@ -48,14 +48,22 @@ export const legal: Record<Locale, Record<LegalKind, LegalDoc> & { back: string 
         {
           heading: 'Con quién se comparten',
           body: [
-            'Solo con los proveedores que nos prestan alojamiento, base de datos y envío de correo, y únicamente para operar la lista.',
+            'Solo con los proveedores que operan la lista por encargo nuestro: Vercel (alojamiento del sitio), Neon (base de datos) y Resend (envío de correos). Sus servidores están en Estados Unidos, por lo que tus datos se transfieren a ese país.',
+            'No vendemos tus datos ni los compartimos con inversionistas, financiadores u otras empresas.',
             'Tus datos personales y tributarios no se registran en blockchain.',
+          ],
+        },
+        {
+          heading: 'Cuánto tiempo los conservamos',
+          body: [
+            'Mientras dure el acceso anticipado o hasta que pidas borrarlos, lo que ocurra primero.',
           ],
         },
         {
           heading: 'Tus derechos',
           body: [
-            'Puedes pedir una copia, una corrección o que borremos tus datos cuando quieras. Para hacerlo, responde a cualquiera de nuestros correos.',
+            'Puedes pedir una copia o una corrección, que borremos tus datos, oponerte a su uso o retirar tu consentimiento cuando quieras. Para hacerlo, responde a cualquiera de nuestros correos.',
+            'Si consideras que no atendimos tu pedido, puedes presentar un reclamo ante la Autoridad Nacional de Protección de Datos Personales del Ministerio de Justicia y Derechos Humanos.',
           ],
         },
         {
@@ -123,14 +131,22 @@ export const legal: Record<Locale, Record<LegalKind, LegalDoc> & { back: string 
         {
           heading: 'Who it is shared with',
           body: [
-            'Only with the providers that give us hosting, database and email delivery, and only to run the list.',
+            'Only with the providers that run the list on our behalf: Vercel (site hosting), Neon (database) and Resend (email delivery). Their servers are in the United States, so your data is transferred there.',
+            'We do not sell your data or share it with investors, funders or other companies.',
             'Your personal and tax data is not recorded on a blockchain.',
+          ],
+        },
+        {
+          heading: 'How long we keep it',
+          body: [
+            'For as long as early access lasts, or until you ask us to delete it, whichever comes first.',
           ],
         },
         {
           heading: 'Your rights',
           body: [
-            'You can ask for a copy, a correction or for us to delete your data at any time. To do so, reply to any of our emails.',
+            'You can ask for a copy or a correction, for us to delete your data, object to its use or withdraw your consent at any time. To do so, reply to any of our emails.',
+            'If you think we did not handle your request, you can file a complaint with Peru’s National Personal Data Protection Authority (Ministry of Justice and Human Rights).',
           ],
         },
         {
