@@ -64,7 +64,7 @@ describe('joinWaitlist', () => {
       country: 'Peru',
       companyName: 'Kallpa Labs',
       interviewOptIn: false,
-      consentVersion: 'waitlist-v2',
+      consentVersion: 'waitlist-v3',
       ipHash: null,
       welcomeEmail: { create: {} },
     });
@@ -86,11 +86,11 @@ describe('joinWaitlist', () => {
     );
   });
 
-  it('records the optional interview opt-in and drops an empty company name', async () => {
+  it('never records an interview opt-in (consent v3) and drops an empty company name', async () => {
     await joinWaitlist(null, form({ ...valid, companyName: '   ', interviewOptIn: 'on' }));
     expect(state.create.mock.calls[0]![0].data).toMatchObject({
       companyName: null,
-      interviewOptIn: true,
+      interviewOptIn: false,
     });
   });
 
@@ -171,7 +171,7 @@ describe('joinWaitlist', () => {
     expect(bad.ok === false && bad.fieldErrors?.email).toMatch(/Check your email/);
     await joinWaitlist(null, form({ ...valid, locale: 'en' }));
     expect(state.create.mock.calls[0]![0].data).toMatchObject({
-      consentVersion: 'waitlist-v2-en',
+      consentVersion: 'waitlist-v3-en',
       locale: 'en',
     });
     const noName = await joinWaitlist(null, form({ ...valid, fullName: '', locale: 'en' }));
@@ -246,5 +246,117 @@ describe('joinWaitlist', () => {
     await joinWaitlist(null, form(valid));
     const { data } = state.create.mock.calls[0]![0];
     expect(JSON.stringify(data)).not.toMatch(/business|kyb|passport|wallet/i);
+  });
+});
+
+describe('joinWaitlist from the Business Readiness Check', () => {
+  const answers = {
+    identity: 'organized',
+    evidence: 'partial',
+    finance: 'not_yet',
+    provenance: 'partial',
+    presentation: 'not_yet',
+    maintenance: 'organized',
+  };
+  const diagnostic = {
+    ...valid,
+    readinessVersion: 'brc-v1',
+    readinessSegment: 'Startup',
+    readinessStage: 'PreSeed',
+    readinessAnswers: JSON.stringify(answers),
+    utmSource: 'linkedin',
+    utmMedium: 'organic',
+    utmCampaign: 'brc_launch',
+    landingPath: '/diagnostico-empresarial',
+  };
+
+  it('stores the answers with a band recomputed on the server, plus attribution', async () => {
+    expect(await joinWaitlist(null, form(diagnostic))).toEqual({ ok: true, name: 'Ana' });
+    const { data } = state.create.mock.calls[0]![0];
+    expect(data).toMatchObject({
+      readinessSegment: 'Startup',
+      readinessStartupStage: 'PreSeed',
+      readinessAnswers: answers,
+      readinessBand: 'Consolidating',
+      readinessVersion: 'brc-v1',
+      utmSource: 'linkedin',
+      utmMedium: 'organic',
+      utmCampaign: 'brc_launch',
+      landingPath: '/diagnostico-empresarial',
+      interviewOptIn: false,
+      consentVersion: 'waitlist-v3',
+    });
+    expect(data).not.toHaveProperty('utmContent');
+  });
+
+  it('ignores a band sent by the browser', async () => {
+    await joinWaitlist(null, form({ ...diagnostic, readinessBand: 'Structured' }));
+    expect(state.create.mock.calls[0]![0].data.readinessBand).toBe('Consolidating');
+  });
+
+  it.each([
+    [
+      'tampered answers',
+      { readinessAnswers: JSON.stringify({ ...answers, finance: 'excellent' }) },
+    ],
+    ['a missing answer', { readinessAnswers: JSON.stringify({ ...answers, finance: undefined }) }],
+    ['broken JSON', { readinessAnswers: '{not json' }],
+    ['oversized answers', { readinessAnswers: 'x'.repeat(1001) }],
+    ['an invalid segment', { readinessSegment: 'Investor' }],
+    ['a stale version', { readinessVersion: 'brc-v0' }],
+    ['a startup without stage', { readinessStage: '' }],
+  ])('rejects %s without writing', async (_label, patch) => {
+    const result = await joinWaitlist(null, form({ ...diagnostic, ...patch }));
+    expect(result).toMatchObject({ ok: false, fieldErrors: { readiness: expect.any(String) } });
+    expect(state.create).not.toHaveBeenCalled();
+  });
+
+  it('still requires consent', async () => {
+    const { consent: _consent, ...withoutConsent } = diagnostic;
+    const result = await joinWaitlist(null, form(withoutConsent));
+    expect(result).toMatchObject({ ok: false, fieldErrors: { consent: expect.any(String) } });
+    expect(state.create).not.toHaveBeenCalled();
+  });
+
+  it('drops unsafe attribution labels instead of rejecting the lead', async () => {
+    await joinWaitlist(
+      null,
+      form({ ...diagnostic, utmCampaign: 'ana@startup.pe', landingPath: '//evil' }),
+    );
+    const { data } = state.create.mock.calls[0]![0];
+    expect(data).not.toHaveProperty('utmCampaign');
+    expect(data).not.toHaveProperty('landingPath');
+    expect(data.utmSource).toBe('linkedin');
+  });
+
+  it('never overwrites or links an existing address', async () => {
+    state.findUnique.mockResolvedValue({ id: 'existing' });
+    expect(await joinWaitlist(null, form(diagnostic))).toEqual({ ok: true, name: 'Ana' });
+    expect(state.create).not.toHaveBeenCalled();
+  });
+
+  it('honours the honeypot and the rate limit', async () => {
+    expect(await joinWaitlist(null, form({ ...diagnostic, website: 'x' }))).toMatchObject({
+      ok: true,
+    });
+    vi.stubEnv('WAITLIST_IP_SECRET', 's'.repeat(32));
+    state.count.mockResolvedValue(5);
+    expect(await joinWaitlist(null, form(diagnostic))).toMatchObject({ ok: false });
+    expect(state.create).not.toHaveBeenCalled();
+  });
+
+  it('reports a database failure without claiming success', async () => {
+    state.create.mockRejectedValue(new Error('ECONNREFUSED'));
+    expect(await joinWaitlist(null, form(diagnostic))).toMatchObject({ ok: false });
+  });
+
+  it('writes only to the waitlist: no Business, KYB, wallet or Passport fields', async () => {
+    await joinWaitlist(
+      null,
+      form({ ...diagnostic, readinessSegment: 'Business', readinessStage: '' }),
+    );
+    const keys = Object.keys(state.create.mock.calls[0]![0].data);
+    expect(keys.filter((k) => /business|kyb|passport|wallet|stellar|address/i.test(k))).toEqual([]);
+    expect(state.create.mock.calls[0]![0].data.readinessSegment).toBe('Business');
   });
 });

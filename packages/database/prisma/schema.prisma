@@ -673,9 +673,47 @@ model WaitlistEntry {
   updatedAt      DateTime        @updatedAt
   welcomeEmail   WaitlistEmail?
 
+  /// Business Readiness Check (/diagnostico-empresarial). Set only when the
+  /// visitor registers from the diagnostic with consent; null otherwise. A
+  /// self-assessment, never a verification, score or eligibility decision.
+  readinessSegment      ReadinessSegment?
+  readinessStartupStage ReadinessStartupStage?
+  /// Categorical answer codes only, keyed by dimension (see apps/web
+  /// src/lib/readiness). Recomputed on the server before it is stored.
+  readinessAnswers      Json?
+  readinessBand         ReadinessBand?
+  readinessVersion      String?
+
+  /// Campaign labels from the landing URL, validated and capped server-side.
+  utmSource   String?
+  utmMedium   String?
+  utmCampaign String?
+  utmContent  String?
+  utmTerm     String?
+  /// Path only (no query string or host).
+  landingPath String?
+
   @@index([ipHash, createdAt])
   @@index([profile])
   @@index([createdAt])
+  @@index([utmCampaign])
+}
+
+enum ReadinessSegment {
+  Startup
+  Business
+}
+
+enum ReadinessStartupStage {
+  PreIncorporation
+  PreSeed
+  Revenue
+}
+
+enum ReadinessBand {
+  ToOrganize
+  Consolidating
+  Structured
 }
 
 /// Where a transactional email stands. `Sent` means the provider accepted it;

@@ -12,7 +12,6 @@ const values = {
   country: 'Peru',
   companyName: 'Kallpa',
   consent: false,
-  interviewOptIn: false,
 };
 const render = (
   result: Parameters<typeof WaitlistFormView>[0]['result'],

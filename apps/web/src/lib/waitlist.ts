@@ -40,12 +40,17 @@ export const WAITLIST_COUNTRY_LABELS: Record<WaitlistCountry, string> = {
 /**
  * Bump whenever WAITLIST_CONSENT_TEXT changes; stored with every entry.
  * v2 (2026-11-08): adds the contact's name and the one acknowledgement email.
+ * v3 (2026-11-15): drops interview invitations; covers the Business Readiness
+ * Check answers and result.
  */
-export const WAITLIST_CONSENT_VERSION = 'waitlist-v2';
+export const WAITLIST_CONSENT_VERSION = 'waitlist-v3';
 
-/** Pending legal review (plan §7, §11). Shown next to the required checkbox. */
+/**
+ * PENDING LEGAL REVIEW before public launch: not approved by counsel (plan §7,
+ * §11; readiness brief §6). Shown next to the required checkbox.
+ */
 export const WAITLIST_CONSENT_TEXT =
-  'Acepto que Fondealo use mi nombre, correo, perfil y país de constitución para confirmar mi registro con un correo de bienvenida, avisarme del acceso anticipado y, si lo marco abajo, invitarme a una entrevista. Puedo pedir que borren mis datos cuando quiera.';
+  'Acepto que Fondealo use mi nombre, correo, perfil, país de constitución y, si hice el diagnóstico empresarial, mis respuestas y su resultado, para confirmar mi registro con un correo de bienvenida, enviarme novedades sobre Business Passport y el desarrollo de Fondealo, y entender mejor qué necesitan las empresas que se registran. Puedo pedir que borren mis datos cuando quiera.';
 
 export const WAITLIST_DISCLAIMER =
   'Unirte a la lista no es una solicitud de financiamiento. Fondealo no presta, no invierte ni intermedia inversiones.';
@@ -54,7 +59,7 @@ export const WAITLIST_DISCLAIMER =
 export const WAITLIST_HONEYPOT_FIELD = 'website';
 
 export type WaitlistField =
-  'fullName' | 'email' | 'profile' | 'country' | 'companyName' | 'consent';
+  'fullName' | 'email' | 'profile' | 'country' | 'companyName' | 'consent' | 'readiness';
 
 /** Limits for the contact's name (a person, not the company). */
 export const FULL_NAME_MIN = 2;
@@ -98,7 +103,7 @@ export const WAITLIST_COUNTRY_LABELS_EN: Record<WaitlistCountry, string> = {
 
 /** English consent copy is a different text, so it carries its own version. */
 export const WAITLIST_CONSENT_TEXT_EN =
-  'I agree that Fondealo may use my name, email, profile and country of incorporation to confirm my registration with a welcome email, tell me about early access and, if I tick the box below, invite me to an interview. I can ask for my data to be deleted at any time.';
+  'I agree that Fondealo may use my name, email, profile, country of incorporation and, if I took the business diagnostic, my answers and result, to confirm my registration with a welcome email, send me news about Business Passport and how Fondealo is developing, and better understand what registering businesses need. I can ask for my data to be deleted at any time.';
 
 export const WAITLIST_DISCLAIMER_EN =
   'Joining the list is not a financing application. Fondealo does not lend, invest or intermediate investments.';
@@ -117,6 +122,7 @@ export type WaitlistMessageKey =
   | 'country'
   | 'companyName.long'
   | 'consent'
+  | 'readiness'
   | 'summary'
   | 'rateLimited'
   | 'unavailable';
@@ -133,6 +139,8 @@ export const WAITLIST_MESSAGES: Record<WaitlistLocale, Record<WaitlistMessageKey
     country: 'Elige dónde está constituida tu empresa.',
     'companyName.long': 'Usa como máximo 120 caracteres.',
     consent: 'Para unirte, marca la casilla de consentimiento.',
+    readiness:
+      'No pudimos leer las respuestas de tu diagnóstico. Vuelve a hacerlo e inténtalo de nuevo.',
     summary: 'Revisa los campos marcados.',
     rateLimited: 'Recibimos varios intentos seguidos. Espera unos minutos e inténtalo otra vez.',
     unavailable: 'No pudimos guardar tus datos. Revisa tu conexión e inténtalo de nuevo.',
@@ -148,6 +156,7 @@ export const WAITLIST_MESSAGES: Record<WaitlistLocale, Record<WaitlistMessageKey
     country: 'Choose where your company is incorporated.',
     'companyName.long': 'Use 120 characters at most.',
     consent: 'To join, tick the consent box.',
+    readiness: 'We could not read your diagnostic answers. Take it again and retry.',
     summary: 'Check the highlighted fields.',
     rateLimited: 'We received several attempts in a row. Wait a few minutes and try again.',
     unavailable: 'We could not save your details. Check your connection and try again.',
