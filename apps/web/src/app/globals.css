@@ -744,3 +744,16 @@ html {
     transform: none;
   }
 }
+
+/* Consent notice dialog: rises from the bottom on phones, fades in on larger
+   screens. Used only behind Tailwind's motion-safe:. */
+@keyframes consent-sheet {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

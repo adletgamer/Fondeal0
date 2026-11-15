@@ -1,4 +1,4 @@
-# Revisión del consentimiento de la lista de espera (`waitlist-v3`)
+# Revisión del consentimiento de la lista de espera (`waitlist-v4`)
 
 **Fecha:** 2026-11-15 · **Alcance:** formulario de acceso anticipado de la home y del Business Readiness Check, y la página `/privacidad`.
 
@@ -36,9 +36,16 @@ El consentimiento debe ser libre, previo, expreso, inequívoco e informado. El d
 | Identidad y domicilio del responsable | ❌ ⚖️  | Solo la marca "Fondealo"                                                                              |
 | Presentación                          | 🟡     | Un párrafo largo junto a la casilla: difícil de leer, lo que debilita el carácter informado           |
 
-## Qué cambia
+## Qué cambia (v4, aviso por capas)
 
-**El aviso se lee antes de aceptar.** Un panel en el formulario, titulado "Antes de enviar, revisa cómo usaremos tus datos", muestra seis bloques cortos:
+La v3 mostraba los seis bloques dentro del formulario. En el celular eso ocupaba casi una pantalla completa y competía con el botón de envío. La v4 usa un **aviso por capas**, el formato habitual de las grandes plataformas, compatible con el deber de información siempre que la primera capa diga lo esencial y la segunda esté a un toque.
+
+**Primera capa, junto a la casilla:**
+
+> Acepto que Fondealo use mis datos para registrarme y enviarme novedades del acceso anticipado. (obligatorio)
+> [Cómo usamos tus datos]
+
+**Segunda capa, una ventana** (una hoja inferior en el celular) titulada "Cómo usamos tus datos", con seis bloques:
 
 - quién trata los datos;
 - qué guardamos (incluido lo que _nunca_ guardamos);
@@ -47,14 +54,15 @@ El consentimiento debe ser libre, previo, expreso, inequívoco e informado. El d
 - cuánto tiempo;
 - tus derechos, con el reclamo ante la ANPD.
 
-Debajo hay un enlace a la política completa, que se abre en otra pestaña para no perder el formulario.
+La ventana incluye además:
 
-**La casilla es una declaración breve:** "He leído esta información y acepto que Fondealo trate mis datos para estos fines." Debajo, la consecuencia: sin consentimiento no hay registro, y se puede retirar cuando se quiera.
+- la consecuencia de no aceptar y que el consentimiento se puede retirar;
+- un enlace a la política completa, que se abre en otra pestaña;
+- los botones **Aceptar** (marca la casilla) y **Cerrar**.
 
-**Otros cambios:**
+La casilla nunca viene marcada: marcarla o pulsar "Aceptar" es siempre una acción de la persona.
 
-- `/privacidad` (ES y EN) dice lo mismo: encargados con nombre, transferencia, conservación, derechos completos y reclamo ante la ANPD.
-- El aviso y la casilla juntos forman el texto que identifica `waitlist-v3`. La v3 nunca se usó en producción; solo existe un registro de prueba en la base de Preview, así que no hace falta otra versión.
+`/privacidad` (ES y EN) dice lo mismo que la ventana. Como cambió el texto que la persona acepta, la versión sube a `waitlist-v4`; los registros con v3 conservan su versión.
 
 ## Pendiente antes del lanzamiento público
 

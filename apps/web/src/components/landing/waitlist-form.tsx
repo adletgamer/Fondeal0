@@ -5,6 +5,8 @@ import { useActionState, useEffect, useRef, useState } from 'react';
 import { Button, Field, SelectField } from '@fondealo/ui';
 import { joinWaitlist, type WaitlistResult } from '@/lib/actions/waitlist';
 import {
+  WAITLIST_CONSENT_LINK,
+  WAITLIST_CONSENT_LINK_EN,
   WAITLIST_CONSENT_NOTICE,
   WAITLIST_CONSENT_NOTICE_EN,
   WAITLIST_CONSENT_REQUIRED_NOTE,
@@ -50,7 +52,7 @@ const COPY = {
     optional: 'opcional',
     nameHint: 'Tu nombre, no el de tu empresa.',
     emailHint: 'Te enviaremos un correo de bienvenida y novedades del acceso anticipado.',
-    next: 'Al unirte recibirás un correo de bienvenida del equipo fundador. Unirte no da acceso inmediato ni es una solicitud de financiamiento.',
+    next: 'Al unirte recibirás un correo de bienvenida del equipo fundador. El acceso no es inmediato.',
     choose: 'Elige una opción…',
     honeypot: 'No completes este campo',
     submit: 'Unirme a la lista de espera',
@@ -69,9 +71,13 @@ const COPY = {
     consentText: WAITLIST_CONSENT_TEXT,
     consentNotice: WAITLIST_CONSENT_NOTICE,
     consentRequired: WAITLIST_CONSENT_REQUIRED_NOTE,
-    consentTitle: 'Antes de enviar, revisa cómo usaremos tus datos',
+    consentLink: WAITLIST_CONSENT_LINK,
+    consentTitle: 'Cómo usamos tus datos',
+    consentIntro: 'Lo esencial, antes de aceptar.',
+    consentAccept: 'Aceptar',
+    consentClose: 'Cerrar',
     privacyHref: '/privacidad',
-    privacyLink: 'Leer la política de privacidad completa (se abre en otra pestaña)',
+    privacyLink: 'Política de privacidad completa',
     disclaimer: WAITLIST_DISCLAIMER,
   },
   en: {
@@ -88,7 +94,7 @@ const COPY = {
     optional: 'optional',
     nameHint: 'Your own name, not your company’s.',
     emailHint: 'We will send you a welcome email and early-access updates.',
-    next: 'After joining you will get a welcome email from the founding team. Joining does not grant immediate access and is not a financing application.',
+    next: 'After joining you will get a welcome email from the founding team. Access is not immediate.',
     choose: 'Choose an option…',
     honeypot: 'Leave this field empty',
     submit: 'Join the waitlist',
@@ -107,9 +113,13 @@ const COPY = {
     consentText: WAITLIST_CONSENT_TEXT_EN,
     consentNotice: WAITLIST_CONSENT_NOTICE_EN,
     consentRequired: WAITLIST_CONSENT_REQUIRED_NOTE_EN,
-    consentTitle: 'Before you submit, see how we will use your data',
+    consentLink: WAITLIST_CONSENT_LINK_EN,
+    consentTitle: 'How we use your data',
+    consentIntro: 'The essentials, before you agree.',
+    consentAccept: 'Accept',
+    consentClose: 'Close',
     privacyHref: '/en/privacy',
-    privacyLink: 'Read the full privacy policy (opens in a new tab)',
+    privacyLink: 'Full privacy policy',
     disclaimer: WAITLIST_DISCLAIMER_EN,
   },
 } as const;
@@ -175,6 +185,8 @@ export function WaitlistFormView({
   const back = copy?.successBack ?? { href: '/', label: t.successBack };
   const summaryRef = useRef<HTMLDivElement>(null);
   const successRef = useRef<HTMLHeadingElement>(null);
+  const noticeRef = useRef<HTMLDialogElement>(null);
+  const closeNotice = () => noticeRef.current?.close();
   const fieldErrors = result && !result.ok ? (result.fieldErrors ?? {}) : {};
 
   // Move focus to whatever the submit produced: the error summary or the success heading.
@@ -359,65 +371,130 @@ export function WaitlistFormView({
         </label>
       </div>
 
-      {/* Consent: the notice is read first, then the statement is ticked. */}
-      <section
+      {/*
+        Layered consent: the checkbox states the purpose; the full notice
+        (Ley 29733, art. 18) opens in a dialog, a bottom sheet on phones.
+      */}
+      <div className="rounded-2xl bg-surface-200/70 p-4">
+        <div className="flex items-start gap-3">
+          <input
+            id={FIELD_ID.consent}
+            type="checkbox"
+            name="consent"
+            required
+            aria-required
+            aria-invalid={fieldErrors.consent ? true : undefined}
+            aria-describedby={fieldErrors.consent ? 'waitlist-consent-error' : undefined}
+            checked={values.consent}
+            onChange={(e) => onChange({ consent: e.target.checked })}
+            className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-brand-fill"
+          />
+          <div className="min-w-0 text-sm leading-relaxed">
+            <label htmlFor={FIELD_ID.consent} className="cursor-pointer text-ink">
+              {t.consentText} <span className="text-ink-muted">({t.required})</span>
+            </label>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => noticeRef.current?.showModal()}
+              className="mt-1 flex min-h-11 items-center gap-1.5 font-semibold text-brand-text underline underline-offset-4"
+            >
+              {t.consentLink}
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden>
+                <path
+                  d="M6 3.5 10.5 8 6 12.5"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+            {fieldErrors.consent ? (
+              <p id="waitlist-consent-error" className="text-sm text-danger-text">
+                {fieldErrors.consent}
+              </p>
+            ) : null}
+          </div>
+        </div>
+      </div>
+
+      <dialog
+        ref={noticeRef}
         aria-labelledby="waitlist-consent-title"
-        className="overflow-hidden rounded-2xl ring-1 ring-inset ring-line-strong"
+        onClick={(e) => {
+          // A tap on the backdrop (the dialog element itself) closes it.
+          if (e.target === e.currentTarget) closeNotice();
+        }}
+        className="fixed inset-x-0 bottom-0 top-auto m-0 w-full max-w-none overflow-hidden rounded-t-3xl border-0 bg-transparent p-0 text-ink backdrop:bg-black/70 motion-safe:open:animate-[consent-sheet_220ms_ease-out] sm:inset-0 sm:m-auto sm:w-[min(34rem,calc(100%-2rem))] sm:rounded-3xl"
       >
-        <div className="bg-surface-200/70 p-4 sm:p-5">
-          <p id="waitlist-consent-title" className="text-base font-semibold text-ink">
-            {t.consentTitle}
-          </p>
-          <dl id="waitlist-consent-notice" className="mt-4 space-y-3 text-sm">
-            {t.consentNotice.map((item) => (
-              <div key={item.term}>
-                <dt className="font-medium text-ink">{item.term}</dt>
-                <dd className="mt-0.5 leading-relaxed text-ink-muted">{item.detail}</dd>
-              </div>
-            ))}
-          </dl>
-          <a
-            href={t.privacyHref}
-            target="_blank"
-            rel="noopener"
-            className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-brand-text underline underline-offset-4"
-          >
-            {t.privacyLink}
-          </a>
+        <div className="flex max-h-[88dvh] flex-col bg-surface-0 ring-1 ring-inset ring-line-strong sm:max-h-[80vh] sm:rounded-3xl">
+          <div className="flex items-start justify-between gap-4 border-b border-line px-5 pb-4 pt-5 sm:px-6">
+            <div>
+              <h2 id="waitlist-consent-title" className="text-lg font-semibold text-ink">
+                {t.consentTitle}
+              </h2>
+              <p className="mt-0.5 text-sm text-ink-muted">{t.consentIntro}</p>
+            </div>
+            <button
+              type="button"
+              onClick={closeNotice}
+              aria-label={t.consentClose}
+              className="-mr-2 -mt-1 grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-muted hover:bg-surface-200 hover:text-ink"
+            >
+              <svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden>
+                <path
+                  d="m4 4 8 8M12 4l-8 8"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
+          </div>
+          <div className="overflow-y-auto overscroll-contain px-5 py-4 sm:px-6">
+            <dl id="waitlist-consent-notice" className="divide-y divide-line">
+              {t.consentNotice.map((item) => (
+                <div key={item.term} className="py-3 first:pt-0">
+                  <dt className="text-sm font-semibold text-ink">{item.term}</dt>
+                  <dd className="mt-1 text-sm leading-relaxed text-ink-muted">{item.detail}</dd>
+                </div>
+              ))}
+            </dl>
+            <a
+              href={t.privacyHref}
+              target="_blank"
+              rel="noopener"
+              className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-brand-text underline underline-offset-4"
+            >
+              {t.privacyLink}
+            </a>
+          </div>
+          <div className="border-t border-line px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:px-6">
+            <p className="text-sm text-ink-muted">{t.consentRequired}</p>
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row-reverse">
+              <Button
+                type="button"
+                size="lg"
+                className="h-12 w-full sm:w-auto"
+                onClick={() => {
+                  onChange({ consent: true });
+                  closeNotice();
+                }}
+              >
+                {t.consentAccept}
+              </Button>
+              <button
+                type="button"
+                onClick={closeNotice}
+                className="h-12 rounded-xl px-5 text-sm font-semibold text-ink ring-1 ring-inset ring-line-strong hover:bg-surface-200"
+              >
+                {t.consentClose}
+              </button>
+            </div>
+          </div>
         </div>
-        <div className="border-t border-line-strong p-4 sm:p-5">
-          <label
-            htmlFor={FIELD_ID.consent}
-            className="flex min-h-11 cursor-pointer items-start gap-3 text-[15px] font-medium text-ink"
-          >
-            <input
-              id={FIELD_ID.consent}
-              type="checkbox"
-              name="consent"
-              required
-              aria-required
-              aria-invalid={fieldErrors.consent ? true : undefined}
-              aria-describedby={
-                fieldErrors.consent
-                  ? 'waitlist-consent-notice waitlist-consent-error'
-                  : 'waitlist-consent-notice'
-              }
-              checked={values.consent}
-              onChange={(e) => onChange({ consent: e.target.checked })}
-              className="mt-0.5 h-5 w-5 shrink-0 accent-brand-fill"
-            />
-            <span>
-              {t.consentText} <span className="font-normal text-ink-muted">({t.required})</span>
-            </span>
-          </label>
-          {fieldErrors.consent ? (
-            <p id="waitlist-consent-error" className="mt-1 pl-8 text-sm text-danger-text">
-              {fieldErrors.consent}
-            </p>
-          ) : null}
-          <p className="mt-1 pl-8 text-sm text-ink-muted">{t.consentRequired}</p>
-        </div>
-      </section>
+      </dialog>
 
       <p className="text-sm text-ink-muted">{nextNote}</p>
       <Button

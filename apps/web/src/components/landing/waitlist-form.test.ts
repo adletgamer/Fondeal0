@@ -98,18 +98,27 @@ describe('waitlist form', () => {
     expect(render({ ok: true, name: 'Ana' }, false, 'en')).toContain('Thank you for joining, Ana!');
   });
 
-  it('shows the consent notice before the checkbox and ties the checkbox to it', () => {
+  it('keeps the consent short and puts the full notice in a dialog', () => {
     const html = render(null);
-    expect(html).toContain('Antes de enviar, revisa cómo usaremos tus datos');
-    expect(html.match(/<dt/g)).toHaveLength(6);
-    expect(html).toContain('Quién más los procesa');
-    expect(html.indexOf('id="waitlist-consent-notice"')).toBeLessThan(
-      html.indexOf('id="waitlist-consent"'),
+    // First layer: purpose next to the checkbox, plus the link to the notice.
+    expect(html).toContain(
+      'Acepto que Fondealo use mis datos para registrarme y enviarme novedades del acceso anticipado.',
     );
-    expect(html).toMatch(/id="waitlist-consent"[^>]*aria-describedby="waitlist-consent-notice"/);
-    expect(html).toContain('He leído esta información y acepto');
-    expect(html).toMatch(/href="\/privacidad" target="_blank" rel="noopener"/);
+    expect(html).toMatch(/<button[^>]*aria-haspopup="dialog"[^>]*>Cómo usamos tus datos/);
+    // Second layer: the six Ley 29733 blocks live in a closed dialog.
+    const dialog = html.slice(html.indexOf('<dialog'), html.indexOf('</dialog>'));
+    expect(dialog).toContain('aria-labelledby="waitlist-consent-title"');
+    expect(dialog.match(/<dt/g)).toHaveLength(6);
+    expect(dialog).toContain('Quién más los procesa');
+    expect(dialog).toContain('Sin tu consentimiento no podemos registrarte');
+    expect(dialog).toMatch(/href="\/privacidad" target="_blank" rel="noopener"/);
+    expect(html).not.toMatch(/<dialog[^>]*\sopen/);
+    // Nothing of the notice sits in the form outside the dialog.
+    const outside = html.replace(dialog, '');
+    expect(outside).not.toContain('Quién más los procesa');
     expect(html).not.toMatch(/entrevista/i);
-    expect(render(null, false, 'en')).toMatch(/href="\/en\/privacy"/);
+    const en = render(null, false, 'en');
+    expect(en).toContain('How we use your data');
+    expect(en).toMatch(/href="\/en\/privacy"/);
   });
 });

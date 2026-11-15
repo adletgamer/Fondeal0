@@ -64,7 +64,7 @@ describe('joinWaitlist', () => {
       country: 'Peru',
       companyName: 'Kallpa Labs',
       interviewOptIn: false,
-      consentVersion: 'waitlist-v3',
+      consentVersion: 'waitlist-v4',
       ipHash: null,
       welcomeEmail: { create: {} },
     });
@@ -86,7 +86,7 @@ describe('joinWaitlist', () => {
     );
   });
 
-  it('never records an interview opt-in (consent v3) and drops an empty company name', async () => {
+  it('never records an interview opt-in (consent v4) and drops an empty company name', async () => {
     await joinWaitlist(null, form({ ...valid, companyName: '   ', interviewOptIn: 'on' }));
     expect(state.create.mock.calls[0]![0].data).toMatchObject({
       companyName: null,
@@ -171,7 +171,7 @@ describe('joinWaitlist', () => {
     expect(bad.ok === false && bad.fieldErrors?.email).toMatch(/Check your email/);
     await joinWaitlist(null, form({ ...valid, locale: 'en' }));
     expect(state.create.mock.calls[0]![0].data).toMatchObject({
-      consentVersion: 'waitlist-v3-en',
+      consentVersion: 'waitlist-v4-en',
       locale: 'en',
     });
     const noName = await joinWaitlist(null, form({ ...valid, fullName: '', locale: 'en' }));
@@ -284,7 +284,7 @@ describe('joinWaitlist from the Business Readiness Check', () => {
       utmCampaign: 'brc_launch',
       landingPath: '/diagnostico-empresarial',
       interviewOptIn: false,
-      consentVersion: 'waitlist-v3',
+      consentVersion: 'waitlist-v4',
     });
     expect(data).not.toHaveProperty('utmContent');
   });

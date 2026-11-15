@@ -543,7 +543,7 @@ export function ReadinessCheckView({
               hiddenFields={hiddenFields}
               copy={{
                 submit: 'Solicitar Early Access',
-                next: 'Al solicitar acceso anticipado, podrás recibir novedades sobre Business Passport y el desarrollo de Fondealo. El acceso no es inmediato y registrarte no es una solicitud de financiamiento.',
+                next: 'Recibirás novedades sobre Business Passport. El acceso no es inmediato.',
                 successTitle: (name) =>
                   name ? `Recibimos tu solicitud, ${name}.` : 'Recibimos tu solicitud.',
                 successBody:
