@@ -42,8 +42,10 @@ export const WAITLIST_COUNTRY_LABELS: Record<WaitlistCountry, string> = {
  * v2 (2026-11-08): adds the contact's name and the one acknowledgement email.
  * v3 (2026-11-15): drops interview invitations; covers the Business Readiness
  * Check answers and result.
+ * v4 (2026-11-15): layered notice. The checkbox states the purpose and links
+ * to the full notice, which opens in a dialog.
  */
-export const WAITLIST_CONSENT_VERSION = 'waitlist-v3';
+export const WAITLIST_CONSENT_VERSION = 'waitlist-v4';
 
 /**
  * What the visitor reads before consenting: the information Ley 29733 (art. 18)
@@ -91,11 +93,14 @@ export const WAITLIST_CONSENT_NOTICE: readonly ConsentNoticeItem[] = [
   },
 ];
 
-/** The statement next to the required checkbox. */
+/** First layer: the statement next to the required checkbox. */
 export const WAITLIST_CONSENT_TEXT =
-  'He leído esta información y acepto que Fondealo trate mis datos para estos fines.';
+  'Acepto que Fondealo use mis datos para registrarme y enviarme novedades del acceso anticipado.';
 
-/** Shown under the checkbox: what happens without consent. */
+/** Second layer: opens WAITLIST_CONSENT_NOTICE in a dialog. */
+export const WAITLIST_CONSENT_LINK = 'Cómo usamos tus datos';
+
+/** Shown in the dialog: what happens without consent. */
 export const WAITLIST_CONSENT_REQUIRED_NOTE =
   'Sin tu consentimiento no podemos registrarte. Puedes retirarlo cuando quieras.';
 
@@ -182,7 +187,9 @@ export const WAITLIST_CONSENT_NOTICE_EN: readonly ConsentNoticeItem[] = [
 ];
 
 export const WAITLIST_CONSENT_TEXT_EN =
-  'I have read this information and agree that Fondealo may process my data for these purposes.';
+  'I agree that Fondealo may use my data to register me and send me early-access news.';
+
+export const WAITLIST_CONSENT_LINK_EN = 'How we use your data';
 
 export const WAITLIST_CONSENT_REQUIRED_NOTE_EN =
   'Without your consent we cannot register you. You can withdraw it at any time.';
