@@ -19,6 +19,13 @@ import {
   type WaitlistMessageKey,
 } from '@/lib/waitlist';
 import { deliverWelcomeEmail } from '@/lib/waitlist-email/deliver';
+import {
+  parseReadinessSubmission,
+  scoreAssessment,
+  type ReadinessResult,
+  type ReadinessSubmission,
+} from '@/lib/readiness/assessment';
+import { cleanAttribution } from '@/lib/readiness/attribution';
 
 /** `name` is the visitor's own first name, echoed back for the thank-you screen. */
 export type WaitlistResult =
@@ -58,9 +65,40 @@ const waitlistSchema = z.object({
     .max(120, 'companyName.long')
     .optional()
     .transform((v) => (v ? v : undefined)),
-  interviewOptIn: z.literal('on').optional(),
   consent: z.literal('on', { message: 'consent' }),
 });
+
+/** Upper bound for the serialized answers; six short codes fit in far less. */
+const READINESS_ANSWERS_MAX = 1000;
+
+/**
+ * The diagnostic part of a submission, when there is one. `undefined` means
+ * the visitor did not come from the diagnostic; `null` means the payload was
+ * present but invalid (tampered, stale version or incomplete).
+ */
+function readReadiness(
+  formData: FormData,
+): { submission: ReadinessSubmission; result: ReadinessResult } | null | undefined {
+  const version = formData.get('readinessVersion');
+  if (version === null || version === '') return undefined;
+  const rawAnswers = String(formData.get('readinessAnswers') ?? '');
+  if (rawAnswers.length > READINESS_ANSWERS_MAX) return null;
+  let answers: unknown;
+  try {
+    answers = JSON.parse(rawAnswers);
+  } catch {
+    return null;
+  }
+  const submission = parseReadinessSubmission({
+    version,
+    segment: formData.get('readinessSegment'),
+    stage: formData.get('readinessStage'),
+    answers,
+  });
+  if (!submission) return null;
+  // Never trust a band from the browser: recompute it from the answers.
+  return { submission, result: scoreAssessment(submission.segment, submission.answers) };
+}
 
 /**
  * HMAC of the caller's IP with a server secret. A plain hash of an IPv4
@@ -77,8 +115,10 @@ async function clientIpHash(): Promise<string | null> {
 }
 
 /**
- * Public action behind the landing's early-access form. Creates a
- * WaitlistEntry and nothing else — no account, wallet or KYB record.
+ * Public action behind the landing's early-access form and the Business
+ * Readiness Check. Creates a WaitlistEntry and nothing else — no account,
+ * wallet, Business, KYB or Passport record. Diagnostic answers are stored
+ * only here, with consent, after the server recomputes their result.
  *
  * Privacy: an address that is already on the list gets the same success
  * answer and its row is left untouched, so the form can't be used to learn
@@ -103,7 +143,6 @@ export async function joinWaitlist(
     profile: formData.get('profile') ?? undefined,
     country: formData.get('country') ?? undefined,
     companyName: formData.get('companyName') ?? undefined,
-    interviewOptIn: formData.get('interviewOptIn') ?? undefined,
     consent: formData.get('consent') ?? undefined,
   });
   if (!parsed.success) {
@@ -115,6 +154,19 @@ export async function joinWaitlist(
     return { ok: false, error: t.summary, fieldErrors };
   }
   const d = parsed.data;
+  const readiness = readReadiness(formData);
+  if (readiness === null) {
+    return { ok: false, error: t.summary, fieldErrors: { readiness: t.readiness } };
+  }
+  // Invalid campaign labels are dropped, never rejected: attribution is optional.
+  const attribution = cleanAttribution({
+    utmSource: formData.get('utmSource'),
+    utmMedium: formData.get('utmMedium'),
+    utmCampaign: formData.get('utmCampaign'),
+    utmContent: formData.get('utmContent'),
+    utmTerm: formData.get('utmTerm'),
+    landingPath: formData.get('landingPath'),
+  });
   const success: WaitlistResult = { ok: true, name: firstName(d.fullName) ?? d.fullName };
 
   try {
@@ -143,10 +195,23 @@ export async function joinWaitlist(
           profile: d.profile,
           country: d.country,
           companyName: d.companyName ?? null,
-          interviewOptIn: d.interviewOptIn === 'on',
+          // Interviews are no longer offered (consent v3); the column stays
+          // for historical rows.
+          interviewOptIn: false,
           consentVersion: waitlistConsentVersion(locale),
           consentAt: new Date(),
           ipHash,
+          ...(readiness
+            ? {
+                readinessSegment: readiness.submission.segment,
+                readinessStartupStage: readiness.submission.stage,
+                readinessAnswers: readiness.submission.answers,
+                readinessBand: readiness.result.band,
+                readinessVersion: readiness.result.version,
+              }
+            : {}),
+          // Only labels that survived validation; a plain landing visit stores none.
+          ...Object.fromEntries(Object.entries(attribution).filter(([, v]) => v !== null)),
           welcomeEmail: { create: {} },
         },
         select: { welcomeEmail: { select: { id: true } } },

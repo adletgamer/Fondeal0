@@ -12,7 +12,6 @@ const values = {
   country: 'Peru',
   companyName: 'Kallpa',
   consent: false,
-  interviewOptIn: false,
 };
 const render = (
   result: Parameters<typeof WaitlistFormView>[0]['result'],
@@ -97,5 +96,20 @@ describe('waitlist form', () => {
   it('speaks English when asked', () => {
     expect(render(null, false, 'en')).toContain('What is your name?');
     expect(render({ ok: true, name: 'Ana' }, false, 'en')).toContain('Thank you for joining, Ana!');
+  });
+
+  it('shows the consent notice before the checkbox and ties the checkbox to it', () => {
+    const html = render(null);
+    expect(html).toContain('Antes de enviar, revisa cómo usaremos tus datos');
+    expect(html.match(/<dt/g)).toHaveLength(6);
+    expect(html).toContain('Quién más los procesa');
+    expect(html.indexOf('id="waitlist-consent-notice"')).toBeLessThan(
+      html.indexOf('id="waitlist-consent"'),
+    );
+    expect(html).toMatch(/id="waitlist-consent"[^>]*aria-describedby="waitlist-consent-notice"/);
+    expect(html).toContain('He leído esta información y acepto');
+    expect(html).toMatch(/href="\/privacidad" target="_blank" rel="noopener"/);
+    expect(html).not.toMatch(/entrevista/i);
+    expect(render(null, false, 'en')).toMatch(/href="\/en\/privacy"/);
   });
 });

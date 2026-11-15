@@ -1,6 +1,8 @@
 import { WaitlistCountry, WaitlistProfile } from '@fondealo/database';
 import { describe, expect, it } from 'vitest';
 import {
+  WAITLIST_CONSENT_NOTICE,
+  WAITLIST_CONSENT_NOTICE_EN,
   WAITLIST_CONSENT_TEXT,
   WAITLIST_COUNTRIES,
   WAITLIST_COUNTRY_LABELS,
@@ -24,11 +26,25 @@ describe('waitlist options', () => {
       ...Object.values(WAITLIST_PROFILE_LABELS),
       ...Object.values(WAITLIST_COUNTRY_LABELS),
       WAITLIST_CONSENT_TEXT,
+      ...WAITLIST_CONSENT_NOTICE.map((i) => i.detail),
     ]
       .join(' ')
       .toLowerCase();
     for (const banned of ['invertir', 'inversión', 'retorno', 'rentabilidad', 'garantiz']) {
       expect(copy).not.toContain(banned);
     }
+  });
+
+  it('inform what Ley 29733 asks for before consent, in both languages', () => {
+    for (const notice of [WAITLIST_CONSENT_NOTICE, WAITLIST_CONSENT_NOTICE_EN]) {
+      expect(notice).toHaveLength(6);
+      const text = notice.map((i) => i.detail).join(' ');
+      for (const processor of ['Vercel', 'Neon', 'Resend']) expect(text).toContain(processor);
+    }
+    const es = WAITLIST_CONSENT_NOTICE.map((i) => i.detail).join(' ');
+    expect(es).toContain('Estados Unidos');
+    expect(es).toContain('Autoridad Nacional de Protección de Datos Personales');
+    expect(es).toMatch(/hasta que pidas borrarlos/);
+    expect(es).toMatch(/Nunca documentos, RUC, DNI/);
   });
 });

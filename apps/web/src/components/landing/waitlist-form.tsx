@@ -5,6 +5,10 @@ import { useActionState, useEffect, useRef, useState } from 'react';
 import { Button, Field, SelectField } from '@fondealo/ui';
 import { joinWaitlist, type WaitlistResult } from '@/lib/actions/waitlist';
 import {
+  WAITLIST_CONSENT_NOTICE,
+  WAITLIST_CONSENT_NOTICE_EN,
+  WAITLIST_CONSENT_REQUIRED_NOTE,
+  WAITLIST_CONSENT_REQUIRED_NOTE_EN,
   WAITLIST_CONSENT_TEXT,
   WAITLIST_CONSENT_TEXT_EN,
   WAITLIST_COUNTRIES,
@@ -28,6 +32,7 @@ const FIELD_ID: Record<WaitlistField, string> = {
   country: 'waitlist-country',
   companyName: 'waitlist-company',
   consent: 'waitlist-consent',
+  readiness: 'waitlist-readiness',
 };
 
 const COPY = {
@@ -39,6 +44,7 @@ const COPY = {
       country: '¿Dónde está constituida tu empresa?',
       companyName: 'Nombre de tu empresa o startup',
       consent: 'Consentimiento',
+      readiness: 'Diagnóstico',
     },
     required: 'obligatorio',
     optional: 'opcional',
@@ -47,8 +53,6 @@ const COPY = {
     next: 'Al unirte recibirás un correo de bienvenida del equipo fundador. Unirte no da acceso inmediato ni es una solicitud de financiamiento.',
     choose: 'Elige una opción…',
     honeypot: 'No completes este campo',
-    interview:
-      'Acepto que me inviten a una entrevista de 30 minutos para mejorar Fondealo (opcional).',
     submit: 'Unirme a la lista de espera',
     sending: 'Enviando…',
     successTitle: (name: string) =>
@@ -63,6 +67,11 @@ const COPY = {
     profiles: WAITLIST_PROFILE_LABELS,
     countries: WAITLIST_COUNTRY_LABELS,
     consentText: WAITLIST_CONSENT_TEXT,
+    consentNotice: WAITLIST_CONSENT_NOTICE,
+    consentRequired: WAITLIST_CONSENT_REQUIRED_NOTE,
+    consentTitle: 'Antes de enviar, revisa cómo usaremos tus datos',
+    privacyHref: '/privacidad',
+    privacyLink: 'Leer la política de privacidad completa (se abre en otra pestaña)',
     disclaimer: WAITLIST_DISCLAIMER,
   },
   en: {
@@ -73,6 +82,7 @@ const COPY = {
       country: 'Where is your company incorporated?',
       companyName: 'Company or startup name',
       consent: 'Consent',
+      readiness: 'Diagnostic',
     },
     required: 'required',
     optional: 'optional',
@@ -81,7 +91,6 @@ const COPY = {
     next: 'After joining you will get a welcome email from the founding team. Joining does not grant immediate access and is not a financing application.',
     choose: 'Choose an option…',
     honeypot: 'Leave this field empty',
-    interview: 'I agree to be invited to a 30-minute interview to improve Fondealo (optional).',
     submit: 'Join the waitlist',
     sending: 'Sending…',
     successTitle: (name: string) =>
@@ -96,6 +105,11 @@ const COPY = {
     profiles: WAITLIST_PROFILE_LABELS_EN,
     countries: WAITLIST_COUNTRY_LABELS_EN,
     consentText: WAITLIST_CONSENT_TEXT_EN,
+    consentNotice: WAITLIST_CONSENT_NOTICE_EN,
+    consentRequired: WAITLIST_CONSENT_REQUIRED_NOTE_EN,
+    consentTitle: 'Before you submit, see how we will use your data',
+    privacyHref: '/en/privacy',
+    privacyLink: 'Read the full privacy policy (opens in a new tab)',
     disclaimer: WAITLIST_DISCLAIMER_EN,
   },
 } as const;
@@ -107,7 +121,6 @@ export interface WaitlistValues {
   country: string;
   companyName: string;
   consent: boolean;
-  interviewOptIn: boolean;
 }
 
 const EMPTY: WaitlistValues = {
@@ -117,8 +130,16 @@ const EMPTY: WaitlistValues = {
   country: '',
   companyName: '',
   consent: false,
-  interviewOptIn: false,
 };
+
+/** Copy a host page can replace; everything else stays shared. */
+export interface WaitlistCopyOverrides {
+  submit?: string;
+  next?: string;
+  successTitle?: (name: string) => string;
+  successBody?: string;
+  successBack?: { href: string; label: string };
+}
 
 const control = '[&_input]:h-12 [&_select]:h-12';
 
@@ -133,6 +154,9 @@ export function WaitlistFormView({
   values,
   onChange,
   formAction,
+  hiddenFields,
+  copy,
+  onSubmit,
 }: {
   locale?: WaitlistLocale;
   result: WaitlistResult | null;
@@ -140,8 +164,15 @@ export function WaitlistFormView({
   values: WaitlistValues;
   onChange: (patch: Partial<WaitlistValues>) => void;
   formAction?: (formData: FormData) => void;
+  /** Extra name/value pairs posted with the form (e.g. the diagnostic). */
+  hiddenFields?: Record<string, string>;
+  copy?: WaitlistCopyOverrides;
+  onSubmit?: () => void;
 }) {
   const t = COPY[locale];
+  const submitLabel = copy?.submit ?? t.submit;
+  const nextNote = copy?.next ?? t.next;
+  const back = copy?.successBack ?? { href: '/', label: t.successBack };
   const summaryRef = useRef<HTMLDivElement>(null);
   const successRef = useRef<HTMLHeadingElement>(null);
   const fieldErrors = result && !result.ok ? (result.fieldErrors ?? {}) : {};
@@ -175,19 +206,19 @@ export function WaitlistFormView({
           tabIndex={-1}
           className="mt-5 text-balance text-2xl font-semibold tracking-tight text-ink focus:outline-none"
         >
-          {t.successTitle(result.name)}
+          {(copy?.successTitle ?? t.successTitle)(result.name)}
         </h3>
         <div className="mx-auto mt-4 max-w-md space-y-3 text-base leading-relaxed text-ink-muted">
-          <p>{t.successBody}</p>
+          <p>{copy?.successBody ?? t.successBody}</p>
           <p>{t.successEmail}</p>
           <p className="text-ink">{t.successThanks}</p>
         </div>
         <p className="mt-5 text-sm font-medium text-ink">{t.successSignature}</p>
         <Link
-          href="/"
+          href={back.href}
           className="mt-6 inline-flex min-h-11 items-center text-sm font-medium text-brand-text underline underline-offset-4"
         >
-          {t.successBack}
+          {back.label}
         </Link>
       </div>
     );
@@ -197,8 +228,17 @@ export function WaitlistFormView({
   const req = (label: string) => `${label} (${t.required})`;
 
   return (
-    <form action={formAction} noValidate className="space-y-5" aria-describedby="waitlist-note">
+    <form
+      action={formAction}
+      onSubmit={onSubmit}
+      noValidate
+      className="space-y-5"
+      aria-describedby="waitlist-note"
+    >
       <input type="hidden" name="locale" value={locale} />
+      {Object.entries(hiddenFields ?? {}).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
       {result && !result.ok ? (
         <div
           ref={summaryRef}
@@ -211,9 +251,13 @@ export function WaitlistFormView({
             <ul className="mt-2 list-disc space-y-1 pl-5">
               {errorEntries.map(([field, message]) => (
                 <li key={field}>
-                  <a href={`#${FIELD_ID[field]}`} className="underline">
-                    {t.labels[field]}: {message}
-                  </a>
+                  {field === 'readiness' ? (
+                    <span id={FIELD_ID.readiness}>{message}</span>
+                  ) : (
+                    <a href={`#${FIELD_ID[field]}`} className="underline">
+                      {t.labels[field]}: {message}
+                    </a>
+                  )}
                 </li>
               ))}
             </ul>
@@ -315,46 +359,67 @@ export function WaitlistFormView({
         </label>
       </div>
 
-      <div className="space-y-3 rounded-xl bg-surface-200/70 p-4">
-        <label
-          htmlFor={FIELD_ID.consent}
-          className="flex min-h-11 cursor-pointer items-start gap-3 text-sm text-ink"
-        >
-          <input
-            id={FIELD_ID.consent}
-            type="checkbox"
-            name="consent"
-            required
-            aria-required
-            aria-invalid={fieldErrors.consent ? true : undefined}
-            aria-describedby={fieldErrors.consent ? 'waitlist-consent-error' : undefined}
-            checked={values.consent}
-            onChange={(e) => onChange({ consent: e.target.checked })}
-            className="mt-0.5 h-5 w-5 shrink-0 accent-brand-fill"
-          />
-          <span>
-            {t.consentText} <span className="text-ink-muted">({t.required})</span>
-          </span>
-        </label>
-        {fieldErrors.consent ? (
-          <p id="waitlist-consent-error" className="pl-8 text-sm text-danger-text">
-            {fieldErrors.consent}
+      {/* Consent: the notice is read first, then the statement is ticked. */}
+      <section
+        aria-labelledby="waitlist-consent-title"
+        className="overflow-hidden rounded-2xl ring-1 ring-inset ring-line-strong"
+      >
+        <div className="bg-surface-200/70 p-4 sm:p-5">
+          <p id="waitlist-consent-title" className="text-base font-semibold text-ink">
+            {t.consentTitle}
           </p>
-        ) : null}
+          <dl id="waitlist-consent-notice" className="mt-4 space-y-3 text-sm">
+            {t.consentNotice.map((item) => (
+              <div key={item.term}>
+                <dt className="font-medium text-ink">{item.term}</dt>
+                <dd className="mt-0.5 leading-relaxed text-ink-muted">{item.detail}</dd>
+              </div>
+            ))}
+          </dl>
+          <a
+            href={t.privacyHref}
+            target="_blank"
+            rel="noopener"
+            className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-brand-text underline underline-offset-4"
+          >
+            {t.privacyLink}
+          </a>
+        </div>
+        <div className="border-t border-line-strong p-4 sm:p-5">
+          <label
+            htmlFor={FIELD_ID.consent}
+            className="flex min-h-11 cursor-pointer items-start gap-3 text-[15px] font-medium text-ink"
+          >
+            <input
+              id={FIELD_ID.consent}
+              type="checkbox"
+              name="consent"
+              required
+              aria-required
+              aria-invalid={fieldErrors.consent ? true : undefined}
+              aria-describedby={
+                fieldErrors.consent
+                  ? 'waitlist-consent-notice waitlist-consent-error'
+                  : 'waitlist-consent-notice'
+              }
+              checked={values.consent}
+              onChange={(e) => onChange({ consent: e.target.checked })}
+              className="mt-0.5 h-5 w-5 shrink-0 accent-brand-fill"
+            />
+            <span>
+              {t.consentText} <span className="font-normal text-ink-muted">({t.required})</span>
+            </span>
+          </label>
+          {fieldErrors.consent ? (
+            <p id="waitlist-consent-error" className="mt-1 pl-8 text-sm text-danger-text">
+              {fieldErrors.consent}
+            </p>
+          ) : null}
+          <p className="mt-1 pl-8 text-sm text-ink-muted">{t.consentRequired}</p>
+        </div>
+      </section>
 
-        <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm text-ink">
-          <input
-            type="checkbox"
-            name="interviewOptIn"
-            checked={values.interviewOptIn}
-            onChange={(e) => onChange({ interviewOptIn: e.target.checked })}
-            className="mt-0.5 h-5 w-5 shrink-0 accent-brand-fill"
-          />
-          <span>{t.interview}</span>
-        </label>
-      </div>
-
-      <p className="text-sm text-ink-muted">{t.next}</p>
+      <p className="text-sm text-ink-muted">{nextNote}</p>
       <Button
         type="submit"
         size="lg"
@@ -362,7 +427,7 @@ export function WaitlistFormView({
         disabled={pending}
         className="h-[52px] w-full"
       >
-        {pending ? t.sending : t.submit}
+        {pending ? t.sending : submitLabel}
       </Button>
       <p id="waitlist-note" className="text-sm text-ink-muted">
         {t.disclaimer}
@@ -371,10 +436,34 @@ export function WaitlistFormView({
   );
 }
 
-/** The landing's single conversion. Values survive an error response. */
-export function WaitlistForm({ locale = 'es' }: { locale?: WaitlistLocale }) {
+/**
+ * The site's early-access conversion: the landing and the readiness
+ * diagnostic share it. Values survive an error response.
+ */
+export function WaitlistForm({
+  locale = 'es',
+  initialValues,
+  hiddenFields,
+  copy,
+  onSubmit,
+  onResult,
+}: {
+  locale?: WaitlistLocale;
+  initialValues?: Partial<WaitlistValues>;
+  hiddenFields?: Record<string, string>;
+  copy?: WaitlistCopyOverrides;
+  onSubmit?: () => void;
+  onResult?: (result: WaitlistResult) => void;
+}) {
   const [result, formAction, pending] = useActionState(joinWaitlist, null);
-  const [values, setValues] = useState<WaitlistValues>(EMPTY);
+  const [values, setValues] = useState<WaitlistValues>({ ...EMPTY, ...initialValues });
+  // Only a new server answer notifies the host; the latest callback is read
+  // from a ref so a re-rendered parent does not re-fire it.
+  const onResultRef = useRef(onResult);
+  onResultRef.current = onResult;
+  useEffect(() => {
+    if (result) onResultRef.current?.(result);
+  }, [result]);
   return (
     <WaitlistFormView
       locale={locale}
@@ -383,6 +472,9 @@ export function WaitlistForm({ locale = 'es' }: { locale?: WaitlistLocale }) {
       values={values}
       onChange={(patch) => setValues((v) => ({ ...v, ...patch }))}
       formAction={formAction}
+      hiddenFields={hiddenFields}
+      copy={copy}
+      onSubmit={onSubmit}
     />
   );
 }

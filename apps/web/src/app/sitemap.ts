@@ -13,5 +13,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...pair('/', '/en'),
     ...pair('/privacidad', '/en/privacy'),
     ...pair('/aviso-legal', '/en/legal'),
+    // Spanish only: the diagnostic has no English version yet.
+    { url: `${SITE}/diagnostico-empresarial` },
   ];
 }
