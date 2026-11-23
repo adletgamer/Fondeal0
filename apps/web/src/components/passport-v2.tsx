@@ -1,5 +1,4 @@
 'use client';
-import { useAppTranslation } from './app-locale-provider';
 
 import {
   useEffect,
@@ -18,6 +17,7 @@ import {
 import { DEFAULT_PASSPORT_THEME, themeStyleVars, type PassportTheme } from '@/lib/passport-theme';
 import { passportTrustCopy } from '@/lib/passport-trust';
 import type { DataSource } from '@/lib/data/opportunities';
+import { useAppTranslation } from './app-locale-provider';
 import { ScoreRing } from './score-ring';
 import { Sparkle } from './icons';
 
@@ -37,11 +37,11 @@ import { Sparkle } from './icons';
  */
 
 const BAND_META: Record<RiskBand, { label: string; from: string; to: string }> = {
-  A: { label: 'Prime', from: '#6ee7b7', to: '#059669' },
-  B: { label: 'Strong', from: '#34d399', to: '#047857' },
-  C: { label: 'Building', from: '#fcd34d', to: '#d97706' },
-  D: { label: 'Watch', from: '#fdba74', to: '#ea580c' },
-  E: { label: 'High risk', from: '#fca5a5', to: '#dc2626' },
+  A: { label: 'Excelente', from: '#6ee7b7', to: '#059669' },
+  B: { label: 'Sólida', from: '#34d399', to: '#047857' },
+  C: { label: 'En construcción', from: '#fcd34d', to: '#d97706' },
+  D: { label: 'En observación', from: '#fdba74', to: '#ea580c' },
+  E: { label: 'Riesgo alto', from: '#fca5a5', to: '#dc2626' },
 };
 
 export interface PassportV2Props {
@@ -74,14 +74,13 @@ export function PassportV2({
   className,
 }: PassportV2Props) {
   const t = useAppTranslation();
-
   const band = BAND_META[passport.riskBand];
   const status = passport.status ?? PassportStatus.Active;
   const trust = passportTrustCopy(source, passport.kybStatus, status);
   const statList = stats ?? [
-    { k: 'Repaid', v: `${passport.loansRepaid}/${passport.loansTotal}` },
-    { k: 'Streak', v: String(passport.onTimeStreak) },
-    { k: 'History', v: `${passportHistoryMonths(passport)} ${t('months')}` },
+    { k: 'Pagados', v: `${passport.loansRepaid}/${passport.loansTotal}` },
+    { k: 'Racha', v: String(passport.onTimeStreak) },
+    { k: 'Historial', v: t('{p0} meses', { p0: passportHistoryMonths(passport) }) },
   ];
 
   const cardRef = useRef<HTMLDivElement>(null);
@@ -142,15 +141,15 @@ export function PassportV2({
           {/* ============ IDENTITY LAYER — the owner's look ============ */}
           <section
             key={themeKey}
-            aria-label={t('Business identity')}
+            aria-label={t('Identidad de la empresa')}
             className={`fdo-id fdo-id--${theme.pattern} fdo-id__pulse`}
           >
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5 font-display text-[12px] font-bold uppercase tracking-[0.24em] text-white">
+              <div className="flex items-center gap-1.5 font-display text-xs font-semibold uppercase tracking-[0.2em] text-white">
                 <Sparkle width={12} height={12} style={{ color: 'var(--t-a)' }} />
                 Fondealo
               </div>
-              <div className="flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[0.22em] text-white/70">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-white/75">
                 {t(trust.sourceLabel)}
                 <span
                   className="h-2 w-2 rounded-full"
@@ -161,35 +160,35 @@ export function PassportV2({
             </div>
 
             <div className="mt-6 text-center">
-              <div className="fdo-id__name text-[1.45rem] leading-tight text-white">
+              <div className="fdo-id__name text-2xl text-white">
                 {holder?.name ?? shortAddr(passport.business)}
               </div>
-              <div className="mt-2 text-[10px] font-medium uppercase tracking-[0.42em] text-white/60">
-                {t('Business Passport')}
+              <div className="mt-2 text-xs font-medium uppercase tracking-[0.24em] text-white/65">
+                {t('Pasaporte Empresarial')}
               </div>
               {holder?.place ? (
-                <div className="mt-2 text-[11px] text-white/55">{holder.place}</div>
+                <div className="mt-2 text-xs text-white/65">{holder.place}</div>
               ) : null}
             </div>
           </section>
 
           {/* ============ RECORDED DATA AND ITS PROVENANCE ============ */}
-          <section aria-label={t('Passport data and provenance')} className="fdo-trust">
-            <div className="flex items-center justify-between">
+          <section aria-label={t('Datos del Pasaporte y su origen')} className="fdo-trust">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <StatusPill label={t(trust.statusLabel)} />
-              <span className="text-[9px] font-semibold uppercase tracking-[0.2em] text-white/35">
-                {t(source === 'demo' ? 'Illustrative data' : 'Recorded data')}
+              <span className="whitespace-nowrap text-xs text-white/55">
+                {t(source === 'demo' ? 'Datos ilustrativos' : 'Datos registrados')}
               </span>
             </div>
 
             <div className="relative -mb-3 mt-3 grid place-items-center">
               <ScoreRing score={passport.score} band={passport.riskBand} size={176} label={false} />
               <div className="pointer-events-none absolute flex flex-col items-center">
-                <span className="font-display text-[2.6rem] font-bold leading-none tabular-nums text-white">
+                <span className="font-display text-4xl font-semibold leading-none tabular-nums text-white">
                   {displayScore}
                 </span>
-                <span className="mt-1 text-[9px] font-medium uppercase tracking-[0.24em] text-white/45">
-                  {t(source === 'demo' ? 'Sample score' : 'Recorded score')} / {SCORE_MAX}
+                <span className="mt-1 text-xs text-white/60">
+                  {t(source === 'demo' ? 'Puntaje de ejemplo' : 'Puntaje registrado')} / {SCORE_MAX}
                 </span>
                 <RiskBadge band={passport.riskBand} label={t(band.label)} />
               </div>
@@ -203,12 +202,10 @@ export function PassportV2({
 
             {signals?.length ? (
               <div className="mt-4">
-                <div className="text-[9px] font-semibold uppercase tracking-[0.24em] text-white/35">
-                  {t('Credit signals')}
-                </div>
+                <div className="text-xs font-medium text-white/55">{t('Señales de crédito')}</div>
                 <ul className="mt-2 space-y-1.5">
                   {signals.map((sig) => (
-                    <li key={sig.k} className="flex items-center gap-2 text-[12px]">
+                    <li key={sig.k} className="flex items-center gap-2 text-xs">
                       <span className="h-1.5 w-1.5 rounded-full bg-brand-400" aria-hidden />
                       <span className="flex-1 text-white/65">{t(sig.k)}</span>
                       <span className="font-display font-semibold text-white">{sig.v}</span>
@@ -219,11 +216,9 @@ export function PassportV2({
             ) : null}
 
             <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3">
-              <span className="text-[10px] font-semibold text-white/65">
-                {t(trust.recordLabel)}
-              </span>
+              <span className="text-xs font-medium text-white/70">{t(trust.recordLabel)}</span>
               <span className="flex items-center gap-2">
-                <span className="font-mono text-[10.5px] tracking-wide text-white/55">
+                <span className="font-mono text-xs text-white/60">
                   {passport.passportId !== undefined
                     ? `#${passport.passportId}`
                     : shortAddr(passport.business)}
@@ -233,14 +228,14 @@ export function PassportV2({
                     href={explorerUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-[10px] font-semibold uppercase tracking-wider text-white/60 transition-colors hover:text-white"
+                    className="text-xs font-medium text-white/70 underline-offset-2 transition-colors duration-300 hover:text-white hover:underline"
                   >
-                    {t('View ↗')}
+                    {t('Ver en el explorador ↗')}
                   </a>
                 ) : null}
               </span>
             </div>
-            <p className="mt-2 text-[10px] leading-relaxed text-white/50">{t(trust.detail)}</p>
+            <p className="mt-2 text-xs text-white/60">{t(trust.detail)}</p>
           </section>
         </div>
       </div>
@@ -252,7 +247,7 @@ export function PassportV2({
 
 function StatusPill({ label }: { label: string }) {
   return (
-    <span className="inline-flex items-center rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-white/75">
+    <span className="inline-flex items-center rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-xs font-medium text-white/80">
       {label}
     </span>
   );
@@ -270,8 +265,8 @@ function RiskBadge({ band, label }: { band: RiskBand; label: string }) {
 function Stat({ k, v, border = false }: { k: string; v: string; border?: boolean }) {
   return (
     <div className={`py-2.5 ${border ? 'border-x border-white/10' : ''}`}>
-      <dt className="text-[9px] uppercase tracking-[0.18em] text-white/40">{k}</dt>
-      <dd className="mt-0.5 font-display text-[13px] font-semibold text-white">{v}</dd>
+      <dt className="text-xs text-white/55">{k}</dt>
+      <dd className="mt-0.5 font-display text-sm font-semibold text-white">{v}</dd>
     </div>
   );
 }

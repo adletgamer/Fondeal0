@@ -27,10 +27,10 @@ export async function savePassportTheme(
 ): Promise<ThemeResult> {
   const session = await getSession();
   if (!session?.stellarAddress) {
-    return { ok: false, error: 'Your session expired. Refresh the page and log in again.' };
+    return { ok: false, error: 'Tu sesión expiró. Recarga la página e inicia sesión de nuevo.' };
   }
   if (session.role !== 'Business') {
-    return { ok: false, error: 'Only business accounts can style a Passport.' };
+    return { ok: false, error: 'Solo las cuentas de empresa pueden personalizar un Pasaporte.' };
   }
 
   const preset = String(formData.get('preset') ?? '');
@@ -38,13 +38,13 @@ export async function savePassportTheme(
   const accent = String(formData.get('accent') ?? '');
 
   if (!PASSPORT_PRESET_IDS.includes(preset as PassportPresetId)) {
-    return { ok: false, error: 'Pick one of the available colour themes.' };
+    return { ok: false, error: 'Elige uno de los temas de color disponibles.' };
   }
   if (!PASSPORT_PATTERNS.includes(pattern as PassportPattern)) {
-    return { ok: false, error: 'Pick one of the available patterns.' };
+    return { ok: false, error: 'Elige uno de los patrones disponibles.' };
   }
   if (preset === 'custom' && !isHexColor(accent)) {
-    return { ok: false, error: 'Enter a valid colour, like #22d3ee.' };
+    return { ok: false, error: 'Ingresa un color válido, como #22d3ee.' };
   }
 
   const theme = parseTheme({ preset, accent, pattern });
@@ -60,13 +60,16 @@ export async function savePassportTheme(
     });
   } catch (err) {
     if ((err as { code?: string }).code === 'P2025') {
-      return { ok: false, error: 'Verify your business first — then you can style its Passport.' };
+      return {
+        ok: false,
+        error: 'Primero verifica tu empresa; luego podrás personalizar su Pasaporte.',
+      };
     }
     console.error('[savePassportTheme] failed:', describeError(err));
-    return { ok: false, error: 'We could not save your theme. Try again in a moment.' };
+    return { ok: false, error: 'No pudimos guardar el tema. Inténtalo de nuevo en un momento.' };
   }
 
   revalidatePath('/business', 'layout');
   revalidatePath('/invest', 'layout');
-  return { ok: true, message: 'Passport look saved.', theme };
+  return { ok: true, message: 'Apariencia del Pasaporte guardada.', theme };
 }

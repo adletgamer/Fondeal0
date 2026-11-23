@@ -1,4 +1,5 @@
 import { DASHBOARD_MESSAGES } from './app-messages';
+import { PASSPORT_MESSAGES } from './passport-messages';
 
 export type AppLocale = 'es' | 'en';
 export const APP_LOCALE_COOKIE = 'fondealo_locale';
@@ -6,6 +7,7 @@ export const intlLocale = (locale: AppLocale) => (locale === 'es' ? 'es-PE' : 'e
 
 /** Source text is a stable lookup key; user-authored business data is never translated. */
 export const APP_MESSAGES: Record<string, readonly [string, string]> = {
+  ...PASSPORT_MESSAGES,
   ...DASHBOARD_MESSAGES,
   'No pudimos guardar tu solicitud. Inténtalo de nuevo en un momento.': [
     'No pudimos guardar tu solicitud. Inténtalo de nuevo en un momento.',
