@@ -7,38 +7,38 @@ type PassportSource = Exclude<DataSource, 'unavailable'>;
 export function passportTrustCopy(source: PassportSource, kyb: KybStatus, status: PassportStatus) {
   if (source === 'demo') {
     return {
-      sourceLabel: 'Sample',
-      statusLabel: 'Sample · not verified',
-      recordLabel: 'Synthetic example',
+      sourceLabel: 'Ejemplo',
+      statusLabel: 'Ejemplo · sin verificar',
+      recordLabel: 'Ejemplo sintético',
       detail:
-        'Illustrative identity, score and activity. No KYB review or on-chain Passport is evidenced.',
+        'Identidad, puntaje y actividad ilustrativos. No hay revisión KYB ni Pasaporte on-chain que lo respalde.',
     };
   }
 
   const statusLabel =
     status === PassportStatus.Revoked
-      ? 'Passport revoked'
+      ? 'Pasaporte revocado'
       : status === PassportStatus.Frozen
-        ? 'Passport frozen'
+        ? 'Pasaporte congelado'
         : kyb === KybStatus.Accepted
-          ? 'KYB acceptance recorded'
+          ? 'Aceptación KYB registrada'
           : kyb === KybStatus.Processing
-            ? 'KYB pending'
+            ? 'KYB pendiente'
             : kyb === KybStatus.Rejected
-              ? 'KYB rejected'
-              : 'KYB not verified';
+              ? 'KYB rechazado'
+              : 'KYB sin verificar';
 
   return source === 'chain'
     ? {
         sourceLabel: 'Stellar Testnet',
         statusLabel,
-        recordLabel: 'Passport record on Testnet',
-        detail: 'An on-chain record alone does not prove an independent KYB review.',
+        recordLabel: 'Registro del Pasaporte en Testnet',
+        detail: 'Un registro on-chain por sí solo no prueba una revisión KYB independiente.',
       }
     : {
-        sourceLabel: 'Stored record',
+        sourceLabel: 'Registro guardado',
         statusLabel,
-        recordLabel: 'Database Passport record',
-        detail: 'This is stored data; live chain verification is not shown.',
+        recordLabel: 'Pasaporte en base de datos',
+        detail: 'Son datos guardados; no se muestra una verificación en vivo en la cadena.',
       };
 }

@@ -57,12 +57,12 @@ interface PresetDef {
 export const PASSPORT_PRESETS: PresetDef[] = [
   {
     id: 'emerald',
-    label: 'Emerald',
+    label: 'Esmeralda',
     palette: { a: '#34d399', b: '#10b981', c: '#064e3b', glow: '#10b981' },
   },
   {
     id: 'cyan',
-    label: 'Electric cyan',
+    label: 'Cian eléctrico',
     palette: { a: '#67e8f9', b: '#06b6d4', c: '#164e63', glow: '#22d3ee' },
   },
   {
@@ -72,12 +72,12 @@ export const PASSPORT_PRESETS: PresetDef[] = [
   },
   {
     id: 'violet',
-    label: 'Violet',
+    label: 'Violeta',
     palette: { a: '#c4b5fd', b: '#8b5cf6', c: '#4c1d95', glow: '#8b5cf6' },
   },
   {
     id: 'gold',
-    label: 'Midnight gold',
+    label: 'Oro nocturno',
     palette: { a: '#fde68a', b: '#f59e0b', c: '#3b2a0a', glow: '#f59e0b' },
   },
 ];
