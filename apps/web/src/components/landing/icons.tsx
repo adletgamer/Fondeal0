@@ -1,4 +1,4 @@
-import type { LayerId, SignalState, TrustId } from './content';
+import { LEVELS, type LayerId, type SignalState, type TrustId } from './content';
 
 type IconProps = { className?: string; size?: number };
 
@@ -9,7 +9,7 @@ const stroke = {
   strokeLinejoin: 'round' as const,
 };
 
-/** One glyph per passport layer, drawn on a 24 grid. */
+/** One glyph per passport dimension, drawn on a 24 grid. */
 export function LayerIcon({ id, className, size = 22 }: IconProps & { id: LayerId }) {
   return (
     <svg
@@ -26,25 +26,62 @@ export function LayerIcon({ id, className, size = 22 }: IconProps & { id: LayerI
           <circle cx="9" cy="11" r="2.2" {...stroke} />
           <path d="M6 16c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4M14.5 10h3M14.5 13.5h3" {...stroke} />
         </>
-      ) : id === 'activity' ? (
-        <path d="M4 19.5h16M7 16v-4M12 16V8M17 16V5" {...stroke} />
-      ) : id === 'evidence' ? (
-        <>
-          <path d="M7 3.5h7l4 4v13H7a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 7 3.5Z" {...stroke} />
-          <path d="M14 3.5V8h4M9 12.5h6M9 16h4" {...stroke} />
-        </>
-      ) : (
+      ) : id === 'compliance' ? (
         <>
           <path d="M12 3.5 5 6.5v5c0 4.2 3 7.6 7 9 4-1.4 7-4.8 7-9v-5l-7-3Z" {...stroke} />
           <path d="m9 12 2.2 2.2L15.5 10" {...stroke} />
+        </>
+      ) : id === 'financial' ? (
+        <>
+          <circle cx="12" cy="12" r="8.5" {...stroke} />
+          <path
+            d="M14.5 9.2c-.5-.8-1.4-1.2-2.5-1.2-1.4 0-2.5.8-2.5 2s1.1 1.6 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1.1 0-2-.4-2.5-1.2M12 6.5V8M12 16v1.5"
+            {...stroke}
+          />
+        </>
+      ) : id === 'operations' ? (
+        <path d="M4 19.5h16M7 16v-4M12 16V8M17 16V5" {...stroke} />
+      ) : (
+        <>
+          <path d="M4.5 18.5 10 13l3.5 3.5 6-6.5" {...stroke} />
+          <path d="M15 10h4.5v4.5" {...stroke} />
         </>
       )}
     </svg>
   );
 }
 
-/** State marks differ by shape, not colour alone. */
+/**
+ * Level marks differ by shape, not colour alone: a dashed ring when there is
+ * no data yet, otherwise five bars with as many filled as the level reached.
+ */
 export function StateMark({ state, size = 14 }: { state: SignalState; size?: number }) {
+  if (state !== 'pending') {
+    const filled = LEVELS.indexOf(state) + 1;
+    return (
+      <svg
+        aria-hidden
+        viewBox="0 0 22 12"
+        width={Math.round(size * 1.6)}
+        height={size}
+        fill="none"
+        className="shrink-0"
+      >
+        {LEVELS.map((l, i) => (
+          <rect
+            key={l}
+            x={i * 4.5}
+            y={10 - (i + 1) * 2}
+            width="3"
+            height={(i + 1) * 2}
+            rx="1"
+            fill="currentColor"
+            opacity={i < filled ? 1 : 0.28}
+          />
+        ))}
+      </svg>
+    );
+  }
   return (
     <svg
       aria-hidden
@@ -54,32 +91,14 @@ export function StateMark({ state, size = 14 }: { state: SignalState; size?: num
       fill="none"
       className="shrink-0"
     >
-      {state === 'verified' ? (
-        <>
-          <circle cx="8" cy="8" r="7" fill="currentColor" />
-          <path
-            d="m4.8 8.2 2.1 2.1 4.3-4.6"
-            stroke="rgb(var(--l-midnight))"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </>
-      ) : state === 'declared' ? (
-        <>
-          <circle cx="8" cy="8" r="6.2" stroke="currentColor" strokeWidth="1.6" />
-          <circle cx="8" cy="8" r="2.2" fill="currentColor" />
-        </>
-      ) : (
-        <circle
-          cx="8"
-          cy="8"
-          r="6.2"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeDasharray="2.6 2.4"
-        />
-      )}
+      <circle
+        cx="8"
+        cy="8"
+        r="6.2"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeDasharray="2.6 2.4"
+      />
     </svg>
   );
 }

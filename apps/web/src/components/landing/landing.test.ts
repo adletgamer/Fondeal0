@@ -77,11 +77,13 @@ describe.each([
     expect(page.html).not.toMatch(/name="consent"[^>]*checked=""/);
   });
 
-  it('labels the hero passport as illustrative and shows all three states', () => {
+  it('labels the hero passport as illustrative and shows the levels of backing', () => {
     expect(page.html).toMatch(/<figure[^>]*aria-label="[^"]*(ilustrativa|illustrative)/i);
     expect(page.text).toMatch(/vista ilustrativa del producto|illustrative product view/);
     const states =
-      page === es ? ['verificado', 'declarado', 'pendiente'] : ['verified', 'declared', 'pending'];
+      page === es
+        ? ['declarado', 'documento', 'en la fuente', 'pendiente', 'cinco dimensiones']
+        : ['declared', 'document', 'at the source', 'pending', 'five dimensions'];
     for (const s of states) expect(page.text).toContain(s);
   });
 
@@ -96,7 +98,7 @@ describe.each([
     expect(page.html).toContain('id="por-que"');
     expect(page.html.match(/class="why-card/g)).toHaveLength(4);
     // Passport layers and audience switch are tabs; startups come first.
-    expect(page.html.match(/role="tab"/g)?.length).toBe(7);
+    expect(page.html.match(/role="tab"/g)?.length).toBe(8);
     expect(page.html).toMatch(/role="tab"[^>]*>(Inversionistas|Investors)</);
     expect(page.html).toMatch(/aria-selected="true"[^>]*>Startups</);
   });

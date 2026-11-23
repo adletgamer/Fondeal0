@@ -6,8 +6,10 @@
  * - Present tense only for what works today (the early-access list, the
  *   welcome email, the initial registration). Everything else is future tense
  *   or marked "Próxima etapa".
- * - "Verificado" only means a named source checked it. The hero passport is an
- *   illustrative view of the product, labelled as such, about "Tu empresa".
+ * - The passport uses the product's model (ADR-0013): five dimensions and
+ *   five levels of backing. "Comprobado en la fuente" only means the issuing
+ *   source checked it. The sample is an illustrative view, labelled as such,
+ *   about "Tu empresa", and never shows a level the product cannot reach today.
  * - Fondealo brings startups, businesses and investors onto one platform,
  *   each with their own onboarding and wallet. Structuring and tokenizing
  *   rounds through SPVs is the goal, and is always written as conditional on
@@ -17,8 +19,13 @@
  */
 
 export type Locale = 'es' | 'en';
-export type LayerId = 'identity' | 'activity' | 'evidence' | 'finance';
-export type SignalState = 'verified' | 'declared' | 'pending';
+/** The five dimensions of the passport (ADR-0013). */
+export type LayerId = 'identity' | 'compliance' | 'financial' | 'operations' | 'growth';
+/** Levels of backing, weakest first (ADR-0013). */
+export type Level = 'declared' | 'document' | 'source' | 'third_party' | 'recorded';
+export type SignalState = Level | 'pending';
+
+export const LEVELS: Level[] = ['declared', 'document', 'source', 'third_party', 'recorded'];
 export type WhyArtId = 'record' | 'states' | 'round' | 'access';
 export type TrustId = 'permission' | 'revocable' | 'offchain' | 'states';
 
@@ -160,30 +167,43 @@ const es: LandingContent = {
   },
   layerNames: {
     identity: 'Identidad',
-    activity: 'Actividad',
-    evidence: 'Evidencia',
-    finance: 'Reputación financiera',
+    compliance: 'Cumplimiento',
+    financial: 'Salud financiera',
+    operations: 'Operación y tracción',
+    growth: 'Preparación para crecer',
   },
   states: {
     declared: {
       label: 'Declarado',
       text: 'Lo aportó tu empresa. Es tu palabra, todavía sin contrastar.',
     },
+    document: {
+      label: 'Documento',
+      text: 'Adjuntaste un documento que lo respalda.',
+    },
+    source: {
+      label: 'En la fuente',
+      text: 'Se comprobó con la fuente que lo emite, y el pasaporte dice cuál.',
+    },
+    third_party: {
+      label: 'Por un tercero',
+      text: 'Un tercero con nombre lo certificó.',
+    },
+    recorded: {
+      label: 'Pagos registrados',
+      text: 'Tu historial de pagos quedó registrado.',
+    },
     pending: {
       label: 'Pendiente',
       text: 'Falta el dato o su respaldo. El pasaporte te indica qué completar.',
-    },
-    verified: {
-      label: 'Verificado',
-      text: 'Se contrastó con una fuente documental o un tercero, y el pasaporte dice cuál.',
     },
   },
   hero: {
     eyebrow: 'Para startups, empresas e inversionistas de Latinoamérica',
     lines: ['Tu empresa tiene potencial.', 'Hazlo visible.'],
-    lead: 'Fondealo reúne la identidad, la tracción y la evidencia de tu startup en un Business Passport: un registro claro que genera confianza y te conectará con los inversionistas que se unan a la red Fondealo para tu próxima ronda, para buscar financiamiento o, cuando contemos con la autorización, para tokenizar tu capital.',
+    lead: 'Ordena tu empresa en un Business Passport y mira qué te falta para tu próxima ronda o financiamiento. Lo compartirás con los inversionistas de la red Fondealo solo si tú lo autorizas.',
     cta: 'Solicitar acceso anticipado',
-    secondary: 'Descubre Fondealo',
+    secondary: 'Haz tu diagnóstico gratis',
     note: 'Unirte es gratis y no es una solicitud de financiamiento.',
     globe:
       'Globo terráqueo de puntos con Latinoamérica resaltada y Perú marcado. Puedes arrastrarlo para girarlo.',
@@ -201,8 +221,8 @@ const es: LandingContent = {
       },
       {
         id: 'states',
-        title: 'Cada dato con su estado',
-        text: 'Declarado, pendiente o verificado. Quien lo lee sabe qué está respaldado y de dónde viene.',
+        title: 'Cada dato con su respaldo',
+        text: 'De lo que declaras a lo comprobado en la fuente. Quien lo lee sabe cuánto pesa cada dato y de dónde viene.',
       },
       {
         id: 'round',
@@ -218,47 +238,54 @@ const es: LandingContent = {
   },
   platform: {
     heading: 'Un registro de tu empresa que se lee de un vistazo.',
-    lead: 'El Business Passport ordena lo que tu empresa es y lo que ha hecho en cuatro partes. Elige una para ver qué datos reúne.',
-    statesTitle: 'Tres estados, sin zonas grises',
-    tabsAria: 'Partes del Business Passport',
+    lead: 'El Business Passport ordena tu empresa en cinco dimensiones y muestra cuánto respalda cada dato. Lo que falta se vuelve tu siguiente paso. Elige una dimensión para ver qué reúne.',
+    statesTitle: 'Cinco niveles de respaldo, de menor a mayor',
+    tabsAria: 'Dimensiones del Business Passport',
     preview: {
-      aria: 'Vista ilustrativa del Business Passport de una empresa: ocho datos agrupados en identidad, actividad, evidencia y reputación financiera, cada uno con su estado (verificado, declarado o pendiente).',
+      aria: 'Vista ilustrativa del Business Passport de una empresa: diez datos agrupados en cinco dimensiones, cada uno con su nivel de respaldo (declarado, documento o pendiente).',
       caption: 'Vista ilustrativa del producto',
       title: 'Business Passport',
       company: 'Tu empresa S.A.C.',
       companyId: 'RUC 20•• ••• •••',
       rows: [
-        { layer: 'identity', name: 'Razón social y RUC', state: 'verified' },
+        { layer: 'identity', name: 'Razón social y RUC', state: 'document' },
         { layer: 'identity', name: 'Equipo fundador', state: 'declared' },
-        { layer: 'activity', name: 'Ingresos mensuales recurrentes', state: 'declared' },
-        { layer: 'activity', name: 'Clientes activos', state: 'pending' },
-        { layer: 'evidence', name: 'Facturas emitidas', state: 'verified' },
-        { layer: 'evidence', name: 'Contratos con clientes', state: 'pending' },
-        { layer: 'finance', name: 'Pagos a proveedores', state: 'pending' },
-        { layer: 'finance', name: 'Situación tributaria', state: 'declared' },
+        { layer: 'compliance', name: 'Situación tributaria', state: 'declared' },
+        { layer: 'compliance', name: 'Licencia de funcionamiento', state: 'pending' },
+        { layer: 'financial', name: 'Ingresos mensuales', state: 'declared' },
+        { layer: 'financial', name: 'Estados financieros', state: 'document' },
+        { layer: 'operations', name: 'Facturas emitidas', state: 'document' },
+        { layer: 'operations', name: 'Clientes activos', state: 'pending' },
+        { layer: 'growth', name: 'Uso de los fondos', state: 'declared' },
+        { layer: 'growth', name: 'Plan a 12 meses', state: 'pending' },
       ],
-      footer: 'Cada dato muestra su estado y su fuente.',
+      footer: 'Cada dato muestra su nivel de respaldo.',
     },
     layers: [
       {
         id: 'identity',
         text: 'Quién es tu empresa.',
-        examples: 'Razón social, RUC, equipo fundador y estructura.',
+        examples: 'Razón social, RUC, equipo fundador y quién la controla.',
       },
       {
-        id: 'activity',
+        id: 'compliance',
+        text: 'Si está al día.',
+        examples: 'Situación tributaria, licencias y estructura societaria.',
+      },
+      {
+        id: 'financial',
+        text: 'Si puede pagar o sostenerse.',
+        examples: 'Ingresos, márgenes, deuda y estados financieros.',
+      },
+      {
+        id: 'operations',
         text: 'Qué hace y cómo avanza.',
-        examples: 'Ingresos, clientes, equipo y métricas del negocio.',
+        examples: 'Facturación, clientes, equipo y métricas del negocio.',
       },
       {
-        id: 'evidence',
-        text: 'Lo que respalda cada dato.',
-        examples: 'Facturas, contratos, estados financieros y documentos.',
-      },
-      {
-        id: 'finance',
-        text: 'Cómo cumple tu empresa.',
-        examples: 'Pagos a proveedores, situación tributaria e historial con financiadores.',
+        id: 'growth',
+        text: 'Si está lista para el siguiente paso.',
+        examples: 'Uso de fondos, plan e hitos para una ronda o un financiamiento.',
       },
     ],
   },
@@ -317,7 +344,7 @@ const es: LandingContent = {
       },
       {
         title: 'Respáldalo con evidencia',
-        text: 'Adjunta documentos y fuentes para que tus datos puedan pasar a verificado.',
+        text: 'Adjunta documentos y fuentes para subir el nivel de respaldo de cada dato.',
         status: 'Próxima etapa',
         live: false,
       },
@@ -340,9 +367,9 @@ const es: LandingContent = {
     sees: 'Puede ver',
     hidden: 'No puede ver',
     recipients: [
-      { kind: 'Fondo de inversión', layers: ['identity', 'activity', 'evidence'] },
-      { kind: 'Entidad financiera', layers: ['identity', 'evidence', 'finance'] },
-      { kind: 'Aceleradora', layers: ['identity', 'activity'] },
+      { kind: 'Fondo de inversión', layers: ['identity', 'operations', 'growth'] },
+      { kind: 'Entidad financiera', layers: ['identity', 'compliance', 'financial'] },
+      { kind: 'Aceleradora', layers: ['identity', 'operations'] },
     ],
     principles: [
       {
@@ -362,8 +389,8 @@ const es: LandingContent = {
       },
       {
         id: 'states',
-        title: 'Nada verificado sin fuente',
-        text: 'Un dato solo figura como verificado si se contrastó con una fuente, y el pasaporte dice cuál.',
+        title: 'Nada comprobado sin fuente',
+        text: 'Un dato solo figura como comprobado si se contrastó con la fuente que lo emite, y el pasaporte dice cuál.',
       },
     ],
     stellar: 'Construido sobre Stellar · piloto',
@@ -395,11 +422,11 @@ const es: LandingContent = {
     items: [
       {
         q: '¿Qué es Fondealo?',
-        a: 'Una plataforma para construir el Business Passport de tu empresa: un registro de su identidad, actividad, evidencia y reputación financiera que podrás compartir con quien elijas. Hoy estamos en acceso anticipado.',
+        a: 'Una plataforma para construir el Business Passport de tu empresa: un registro ordenado en cinco dimensiones que muestra qué respalda cada dato y qué te falta, y que podrás compartir con quien elijas. Hoy estamos en acceso anticipado.',
       },
       {
         q: '¿Qué es el Business Passport?',
-        a: 'Es el pasaporte de tu empresa. Agrupa sus datos en cuatro partes y muestra el estado de cada uno: declarado, pendiente o verificado, junto con su fuente.',
+        a: 'Es el pasaporte de tu empresa. Agrupa sus datos en cinco dimensiones (identidad, cumplimiento, salud financiera, operación y tracción, y preparación para crecer) y muestra el nivel de respaldo de cada uno, de lo declarado a lo comprobado en la fuente.',
       },
       {
         q: '¿Sirve para startups, empresas e inversionistas?',
@@ -414,8 +441,8 @@ const es: LandingContent = {
         a: 'Es representar participaciones o instrumentos de una empresa como registros digitales, por ejemplo a través de un SPV (una sociedad creada solo para ese fin). Es una actividad regulada: Fondealo trabaja para obtener la autorización que le permita estructurarla y acompañarte en el proceso. Mientras tanto, te ayudamos a preparar la información.',
       },
       {
-        q: '¿Qué significa que un dato esté verificado?',
-        a: 'Que se contrastó con una fuente documental o un tercero, y el pasaporte indica cuál. Si lo aportó tu empresa, figura como declarado; si falta, como pendiente. La verificación se habilitará por etapas durante el acceso anticipado.',
+        q: '¿Qué significan los niveles de respaldo?',
+        a: 'Dicen cuánto puedes confiar en cada dato. Si lo aportó tu empresa, figura como declarado; si adjuntaste un documento, como documento; si se contrastó con la fuente que lo emite o lo certificó un tercero, el pasaporte dice cuál. Si falta, figura como pendiente. Los niveles más altos se habilitarán por etapas durante el acceso anticipado.',
       },
       {
         q: '¿Cuánto cuesta y cómo accedo?',
@@ -438,7 +465,7 @@ const es: LandingContent = {
   },
   footer: {
     tagline:
-      'Fondealo construye el Business Passport: la identidad, la actividad y la evidencia de tu empresa en un solo registro.',
+      'Fondealo construye el Business Passport: tu empresa en cinco dimensiones, cada dato con su nivel de respaldo.',
     aria: 'Enlaces del pie de página',
     columns: [
       {
@@ -496,30 +523,43 @@ const en: LandingContent = {
   },
   layerNames: {
     identity: 'Identity',
-    activity: 'Activity',
-    evidence: 'Evidence',
-    finance: 'Financial reputation',
+    compliance: 'Compliance',
+    financial: 'Financial health',
+    operations: 'Operations and traction',
+    growth: 'Readiness to grow',
   },
   states: {
     declared: {
       label: 'Declared',
-      text: 'Supplied by your company. Your word, not yet checked.',
+      text: 'Your company supplied it. It is your word, not yet checked.',
+    },
+    document: {
+      label: 'Document',
+      text: 'You attached a document that backs it up.',
+    },
+    source: {
+      label: 'At the source',
+      text: 'It was checked with the source that issues it, and the passport names it.',
+    },
+    third_party: {
+      label: 'By a third party',
+      text: 'A named third party certified it.',
+    },
+    recorded: {
+      label: 'Recorded payments',
+      text: 'Your repayment history was recorded.',
     },
     pending: {
       label: 'Pending',
-      text: 'The data or its backing is missing. The passport tells you what to complete.',
-    },
-    verified: {
-      label: 'Verified',
-      text: 'Checked against a document or a third party, and the passport names which.',
+      text: 'The data point or its backing is missing. The passport tells you what to complete.',
     },
   },
   hero: {
     eyebrow: 'For startups, companies and investors in Latin America',
     lines: ['Your company has potential.', 'Make it visible.'],
-    lead: 'Fondealo brings your startup’s identity, traction and evidence together in a Business Passport: a clear record that builds trust and will connect you with investors who join the Fondealo network for your next round, for financing or, once we hold the authorisation, for tokenizing your capital.',
+    lead: 'Organise your company in a Business Passport and see what you still need for your next round or financing. You will share it with investors in the Fondealo network only if you allow it.',
     cta: 'Request early access',
-    secondary: 'Discover Fondealo',
+    secondary: 'Take the free readiness check (in Spanish)',
     note: 'Joining is free and is not a financing application.',
     globe:
       'Dotted globe with Latin America highlighted and Peru marked. You can drag it to turn it.',
@@ -537,8 +577,8 @@ const en: LandingContent = {
       },
       {
         id: 'states',
-        title: 'Every data point has a state',
-        text: 'Declared, pending or verified. Whoever reads it knows what is backed up and where it comes from.',
+        title: 'Every data point has its backing',
+        text: 'From what you declare to what is checked at the source. Whoever reads it knows how much each data point weighs and where it comes from.',
       },
       {
         id: 'round',
@@ -554,47 +594,54 @@ const en: LandingContent = {
   },
   platform: {
     heading: 'A record of your company you can read at a glance.',
-    lead: 'The Business Passport organises what your company is and what it has done into four parts. Pick one to see the data it holds.',
-    statesTitle: 'Three states, no grey areas',
-    tabsAria: 'Parts of the Business Passport',
+    lead: 'The Business Passport organises your company into five dimensions and shows how well each data point is backed. What is missing becomes your next step. Pick a dimension to see what it holds.',
+    statesTitle: 'Five levels of backing, weakest first',
+    tabsAria: 'Business Passport dimensions',
     preview: {
-      aria: 'Illustrative view of a company’s Business Passport: eight data points grouped into identity, activity, evidence and financial reputation, each with its state (verified, declared or pending).',
+      aria: 'Illustrative view of a company’s Business Passport: ten data points grouped into five dimensions, each with its level of backing (declared, document or pending).',
       caption: 'Illustrative product view',
       title: 'Business Passport',
-      company: 'Your Company Ltd.',
-      companyId: 'Tax ID 20•• ••• •••',
+      company: 'Your company S.A.C.',
+      companyId: 'RUC 20•• ••• •••',
       rows: [
-        { layer: 'identity', name: 'Legal name and tax ID', state: 'verified' },
+        { layer: 'identity', name: 'Legal name and tax ID', state: 'document' },
         { layer: 'identity', name: 'Founding team', state: 'declared' },
-        { layer: 'activity', name: 'Monthly recurring revenue', state: 'declared' },
-        { layer: 'activity', name: 'Active customers', state: 'pending' },
-        { layer: 'evidence', name: 'Invoices issued', state: 'verified' },
-        { layer: 'evidence', name: 'Customer contracts', state: 'pending' },
-        { layer: 'finance', name: 'Supplier payments', state: 'pending' },
-        { layer: 'finance', name: 'Tax standing', state: 'declared' },
+        { layer: 'compliance', name: 'Tax standing', state: 'declared' },
+        { layer: 'compliance', name: 'Operating licence', state: 'pending' },
+        { layer: 'financial', name: 'Monthly revenue', state: 'declared' },
+        { layer: 'financial', name: 'Financial statements', state: 'document' },
+        { layer: 'operations', name: 'Invoices issued', state: 'document' },
+        { layer: 'operations', name: 'Active customers', state: 'pending' },
+        { layer: 'growth', name: 'Use of funds', state: 'declared' },
+        { layer: 'growth', name: '12-month plan', state: 'pending' },
       ],
-      footer: 'Every data point shows its state and its source.',
+      footer: 'Each data point shows its level of backing.',
     },
     layers: [
       {
         id: 'identity',
         text: 'Who your company is.',
-        examples: 'Legal name, tax ID, founding team and structure.',
+        examples: 'Legal name, tax ID, founding team and who controls it.',
       },
       {
-        id: 'activity',
-        text: 'What it does and how it is growing.',
-        examples: 'Revenue, customers, team and business metrics.',
+        id: 'compliance',
+        text: 'Whether it is up to date.',
+        examples: 'Tax standing, licences and corporate structure.',
       },
       {
-        id: 'evidence',
-        text: 'What backs up each data point.',
-        examples: 'Invoices, contracts, financial statements and documents.',
+        id: 'financial',
+        text: 'Whether it can repay or sustain itself.',
+        examples: 'Revenue, margins, debt and financial statements.',
       },
       {
-        id: 'finance',
-        text: 'How your company meets its obligations.',
-        examples: 'Supplier payments, tax standing and history with lenders.',
+        id: 'operations',
+        text: 'What it does and how it is moving.',
+        examples: 'Invoicing, customers, team and business metrics.',
+      },
+      {
+        id: 'growth',
+        text: 'Whether it is ready for the next step.',
+        examples: 'Use of funds, plan and milestones for a round or financing.',
       },
     ],
   },
@@ -653,7 +700,7 @@ const en: LandingContent = {
       },
       {
         title: 'Back it up with evidence',
-        text: 'Attach documents and sources so your data can move to verified.',
+        text: 'Attach documents and sources to raise the backing of each data point.',
         status: 'Next stage',
         live: false,
       },
@@ -676,9 +723,9 @@ const en: LandingContent = {
     sees: 'Can see',
     hidden: 'Cannot see',
     recipients: [
-      { kind: 'Investment fund', layers: ['identity', 'activity', 'evidence'] },
-      { kind: 'Financial institution', layers: ['identity', 'evidence', 'finance'] },
-      { kind: 'Accelerator', layers: ['identity', 'activity'] },
+      { kind: 'Investment fund', layers: ['identity', 'operations', 'growth'] },
+      { kind: 'Financial institution', layers: ['identity', 'compliance', 'financial'] },
+      { kind: 'Accelerator', layers: ['identity', 'operations'] },
     ],
     principles: [
       {
@@ -698,8 +745,8 @@ const en: LandingContent = {
       },
       {
         id: 'states',
-        title: 'Nothing verified without a source',
-        text: 'A data point only shows as verified if it was checked against a source, and the passport names it.',
+        title: 'Nothing checked without a source',
+        text: 'A data point only shows as checked if it was checked with the source that issues it, and the passport names it.',
       },
     ],
     stellar: 'Built on Stellar · pilot',
@@ -731,11 +778,11 @@ const en: LandingContent = {
     items: [
       {
         q: 'What is Fondealo?',
-        a: 'A platform to build your company’s Business Passport: a record of its identity, activity, evidence and financial reputation that you will be able to share with whoever you choose. We are in early access today.',
+        a: 'A platform to build your company’s Business Passport: a record organised into five dimensions that shows what backs each data point and what is missing, and that you will be able to share with whoever you choose. We are in early access today.',
       },
       {
         q: 'What is the Business Passport?',
-        a: 'It is your company’s passport. It groups its data into four parts and shows the state of each one: declared, pending or verified, together with its source.',
+        a: 'It is your company’s passport. It groups its data into five dimensions (identity, compliance, financial health, operations and traction, and readiness to grow) and shows the level of backing of each one, from declared to checked at the source.',
       },
       {
         q: 'Is it for startups, businesses and investors?',
@@ -750,8 +797,8 @@ const en: LandingContent = {
         a: 'It means representing a company’s shares or instruments as digital records, for example through an SPV (a company set up only for that purpose). It is a regulated activity: Fondealo is working to obtain the authorisation to structure it and guide you through the process. In the meantime, we help you prepare the information.',
       },
       {
-        q: 'What does it mean for data to be verified?',
-        a: 'That it was checked against a document or a third party, and the passport names which. If your company supplied it, it shows as declared; if it is missing, as pending. Verification will be enabled in stages during early access.',
+        q: 'What do the levels of backing mean?',
+        a: 'They tell you how far you can rely on each data point. If your company supplied it, it shows as declared; if you attached a document, as document; if it was checked with the source that issues it or certified by a third party, the passport names which. If it is missing, it shows as pending. The higher levels will be enabled in stages during early access.',
       },
       {
         q: 'How much does it cost, and how do I get access?',
@@ -774,7 +821,7 @@ const en: LandingContent = {
   },
   footer: {
     tagline:
-      'Fondealo builds the Business Passport: your company’s identity, activity and evidence in a single record.',
+      'Fondealo builds the Business Passport: your company in five dimensions, each data point with its level of backing.',
     aria: 'Footer links',
     columns: [
       {

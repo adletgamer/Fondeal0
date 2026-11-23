@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { cn } from '@fondealo/ui';
 import { FondealoLogo } from '@/components/brand/mark';
 import { AudienceSwitch } from './audience-switch';
-import { content, type LayerId, type Locale } from './content';
+import { content, LEVELS, type LayerId, type Locale } from './content';
 import { DotGlobe } from './dot-globe';
 import { ArrowIcon, CheckIcon, CrossIcon, LayerIcon, LockIcon, PlusIcon } from './icons';
 import { MobileNav } from './mobile-nav';
@@ -24,7 +24,7 @@ const stagger = (i: number) => ({ '--i': i }) as CSSProperties;
  */
 const at = (base: string, href: string) => (href.startsWith('#') ? `${base}${href}` : href);
 
-const LAYERS: LayerId[] = ['identity', 'activity', 'evidence', 'finance'];
+const LAYERS: LayerId[] = ['identity', 'compliance', 'financial', 'operations', 'growth'];
 
 /** Primary action: a light button on the dark page. */
 const primary =
@@ -145,7 +145,11 @@ export function Hero({ locale }: { locale: Locale }) {
             {t.cta}
             <ArrowIcon className="transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none" />
           </a>
-          <a href="#por-que" className={cn(secondary, 'h-14 px-7 text-base')}>
+          <a
+            href="/diagnostico-empresarial"
+            hrefLang={locale === 'en' ? 'es' : undefined}
+            className={cn(secondary, 'h-14 px-7 text-base')}
+          >
             {t.secondary}
           </a>
         </div>
@@ -209,8 +213,8 @@ export function Platform({ locale }: { locale: Locale }) {
         </div>
         <div data-reveal className="mt-16 border-t border-line pt-10">
           <h3 className="text-sm font-semibold text-l-ink">{p.statesTitle}</h3>
-          <dl className="mt-6 grid gap-8 md:grid-cols-3">
-            {(['declared', 'pending', 'verified'] as const).map((s) => (
+          <dl className="mt-6 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
+            {[...LEVELS, 'pending' as const].map((s) => (
               <div key={s}>
                 <dt>
                   <StatusChip state={s} label={t.states[s].label} />
