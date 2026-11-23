@@ -3,12 +3,15 @@ import type { SignalState } from './content';
 import { StateMark } from './icons';
 
 const TONE: Record<SignalState, string> = {
-  verified: 'border-l-electric/60 bg-l-electric/15 text-l-aqua',
   declared: 'border-l-blue/45 bg-l-blue/10 text-l-blue',
+  document: 'border-l-blue/60 bg-l-blue/15 text-l-blue',
+  source: 'border-l-electric/60 bg-l-electric/15 text-l-aqua',
+  third_party: 'border-l-electric/60 bg-l-electric/15 text-l-aqua',
+  recorded: 'border-l-electric/70 bg-l-electric/20 text-l-aqua',
   pending: 'border-dashed border-l-mist/60 bg-transparent text-l-mist',
 };
 
-/** Declarado / Pendiente / Verificado, the passport's only three states. */
+/** One of the five levels of backing (ADR-0013), or "pending" when there is no data. */
 export function StatusChip({
   state,
   label,

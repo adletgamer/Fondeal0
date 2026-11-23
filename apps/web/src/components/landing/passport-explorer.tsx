@@ -9,8 +9,8 @@ import { StatusChip } from './status-chip';
 type Platform = LandingContent['platform'];
 
 /**
- * The four passport layers as tabs; the illustrative passport beside them
- * lights up the rows of the chosen layer. Every row stays in the page, so the
+ * The five passport dimensions as tabs; the illustrative passport beside them
+ * lights up the rows of the chosen dimension. Every row stays in the page, so the
  * view reads fine without JavaScript.
  */
 export function PassportExplorer({
