@@ -1,5 +1,21 @@
 use fondealo_soroban_shared::RiskBand;
-use soroban_sdk::{contracterror, contracttype, Address};
+use soroban_sdk::{contracterror, contracttype, Address, BytesN};
+
+/// One underwriting decision, bound to a single opportunity. No KYB PII is stored.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FinancingAuthorization {
+    pub business: Address,
+    pub decision_hash: BytesN<32>,
+    pub policy_hash: BytesN<32>,
+    pub nonce: BytesN<32>,
+    pub max_principal: i128,
+    pub max_term_days: u32,
+    pub max_apr_bps: u32,
+    pub expires_at: u64,
+    pub consumed: bool,
+    pub revoked: bool,
+}
 
 /// Reputation-adjusted collateral ratio, in basis points of principal.
 /// MUST match `COLLATERAL_CONFIG_V1` in `packages/types/src/collateral.ts` and
@@ -53,6 +69,18 @@ pub struct Opportunity {
     pub due_at: u64,
 }
 
+/// The settlement facts are fixed when funds move. A keeper may retry only these facts.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReputationOutcome {
+    pub business: Address,
+    pub defaulted: bool,
+    pub on_time: bool,
+    pub external: bool,
+    pub settled_at: u64,
+    pub reported: bool,
+}
+
 /// Storage keys. Roles live in instance storage; each opportunity and its
 /// investor shares are persistent entries keyed by the caller-supplied id.
 #[contracttype]
@@ -72,9 +100,13 @@ pub enum DataKey {
     Token,
     /// Address allowed to call `default` after due + grace.
     Keeper,
+    Authorizer,
+    Authorization(u64),
+    UsedNonce(BytesN<32>),
     Opportunity(u64),
     /// Per-opportunity map of investor address -> amount funded.
     Shares(u64),
+    Reputation(u64),
 }
 
 #[contracterror]
@@ -108,4 +140,15 @@ pub enum Error {
     NoPendingAdmin = 16,
     /// The keeper may only unwind an opportunity whose business is no longer eligible.
     StillEligible = 17,
+    AuthorizationMissing = 18,
+    AuthorizationExpired = 19,
+    AuthorizationRevoked = 20,
+    AuthorizationConsumed = 21,
+    AuthorizationMismatch = 22,
+    TermsExceedApproval = 23,
+    NonceAlreadyUsed = 24,
+    ArithmeticOverflow = 25,
+    NonceMarkerMissing = 26,
+    ReputationNotReady = 27,
+    ReputationAlreadyReported = 28,
 }

@@ -1,18 +1,17 @@
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { STAFF_COOKIE_NAME } from '@/lib/auth/session-cookie';
+import { STAFF_COOKIE_NAMES } from '@/lib/auth/session-cookie';
 import { middleware } from './middleware';
 
 afterEach(() => vi.unstubAllEnvs());
 
 const req = (path: string, cookie?: string) =>
   new NextRequest(`https://admin.example${path}`, {
-    headers: cookie ? { cookie: `${STAFF_COOKIE_NAME}=${cookie}` } : {},
+    headers: cookie ? { cookie: `${STAFF_COOKIE_NAMES[0]}=${cookie}` } : {},
   });
 
 describe('middleware', () => {
   it('sends a visitor without a session cookie to /sign-in', () => {
-    vi.stubEnv('ADMIN_PREVIEW_FIXTURES', '0');
     const res = middleware(req('/cases/anything'));
     expect(res.status).toBe(307);
     expect(new URL(res.headers.get('location')!).pathname).toBe('/sign-in');
@@ -23,22 +22,36 @@ describe('middleware', () => {
     expect(res.headers.get('location')).toBeNull();
   });
 
-  it('lets everyone in while the preview is on', () => {
-    vi.stubEnv('ADMIN_PREVIEW_FIXTURES', '');
+  it('lets auth and activation endpoints validate their own credentials', () => {
+    for (const path of [
+      '/api/auth/sign-in/email',
+      '/api/admin-activation',
+      '/activate',
+      '/api/internal/stellar-indexer',
+    ]) {
+      expect(middleware(req(path)).headers.get('location')).toBeNull();
+    }
+  });
+
+  it('does not open private pages in Preview', () => {
+    vi.stubEnv('VERCEL_ENV', 'preview');
     vi.stubEnv('NODE_ENV', 'development');
-    expect(middleware(req('/cases/anything')).headers.get('location')).toBeNull();
+    expect(middleware(req('/cases/anything')).status).toBe(307);
   });
 
   it('keeps production closed to everyone without a cookie', () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('ADMIN_ENV', 'production');
-    vi.stubEnv('ADMIN_PREVIEW_FIXTURES', '1');
     expect(middleware(req('/')).status).toBe(307);
   });
 
   it('lets a request with the cookie through (the page still verifies it)', () => {
     const res = middleware(req('/', 'x'));
     expect(res.headers.get('location')).toBeNull();
+  });
+
+  it('rejects anonymous API requests without redirecting', () => {
+    expect(middleware(req('/api/private')).status).toBe(401);
   });
 
   it('puts the security headers on every response, redirects included', () => {

@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { Card, Container } from '@fondealo/ui';
 import type { KybStatus } from '@fondealo/types';
@@ -9,9 +8,13 @@ import { getKybState } from '@/lib/data/kyb';
 import { getPassportTheme } from '@/lib/data/passport-theme';
 import { getEvidenceRecords } from '@/lib/data/passport-readiness';
 import { buildPassportReadiness } from '@/lib/passport-readiness';
+import { getAppTranslator } from '@/lib/app-locale';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Tu Pasaporte Empresarial — Fondealo' };
+export async function generateMetadata() {
+  const t = await getAppTranslator();
+  return { title: t('Tu Pasaporte Empresarial — Fondealo') };
+}
 
 export default async function BusinessPassportPage() {
   const session = await getSession();
@@ -27,11 +30,12 @@ export default async function BusinessPassportPage() {
     getEvidenceRecords(address),
   ]);
   if (!passport) {
+    const t = await getAppTranslator();
     return (
       <main className="bg-surface-0 pb-20">
         <Container className="py-10">
           <Card className="p-6" role="status">
-            El Pasaporte no está disponible en este momento. Vuelve a intentarlo más tarde.
+            {t('El Pasaporte no está disponible en este momento. Vuelve a intentarlo más tarde.')}
           </Card>
         </Container>
       </main>

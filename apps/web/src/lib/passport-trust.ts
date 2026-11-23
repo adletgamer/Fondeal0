@@ -7,38 +7,38 @@ type PassportSource = Exclude<DataSource, 'unavailable'>;
 export function passportTrustCopy(source: PassportSource, kyb: KybStatus, status: PassportStatus) {
   if (source === 'demo') {
     return {
-      sourceLabel: 'Ejemplo',
-      statusLabel: 'Ejemplo · sin verificar',
-      recordLabel: 'Ejemplo sintético',
+      sourceLabel: 'Sample',
+      statusLabel: 'Sample · not verified',
+      recordLabel: 'Synthetic example',
       detail:
-        'Identidad, puntaje y actividad ilustrativos. No hay revisión KYB ni Pasaporte on-chain que lo respalde.',
+        'Illustrative identity, score and activity. No KYB review or on-chain Passport is evidenced.',
     };
   }
 
   const statusLabel =
     status === PassportStatus.Revoked
-      ? 'Pasaporte revocado'
+      ? 'Passport revoked'
       : status === PassportStatus.Frozen
-        ? 'Pasaporte congelado'
+        ? 'Passport frozen'
         : kyb === KybStatus.Accepted
-          ? 'Aceptación KYB registrada'
+          ? 'KYB acceptance recorded'
           : kyb === KybStatus.Processing
-            ? 'KYB pendiente'
+            ? 'KYB pending'
             : kyb === KybStatus.Rejected
-              ? 'KYB rechazado'
-              : 'KYB sin verificar';
+              ? 'KYB rejected'
+              : 'KYB not verified';
 
   return source === 'chain'
     ? {
         sourceLabel: 'Stellar Testnet',
         statusLabel,
-        recordLabel: 'Registro del Pasaporte en Testnet',
-        detail: 'Un registro on-chain por sí solo no prueba una revisión KYB independiente.',
+        recordLabel: 'Passport record on Testnet',
+        detail: 'An on-chain record alone does not prove an independent KYB review.',
       }
     : {
-        sourceLabel: 'Registro guardado',
+        sourceLabel: 'Stored record',
         statusLabel,
-        recordLabel: 'Pasaporte en base de datos',
-        detail: 'Son datos guardados; no se muestra una verificación en vivo en la cadena.',
+        recordLabel: 'Database Passport record',
+        detail: 'This is stored data; live chain verification is not shown.',
       };
 }

@@ -18,6 +18,7 @@ struct Fixture {
     token_admin: StellarAssetClient<'static>,
     admin: Address,
     keeper: Address,
+    authorizer: Address,
     business: Address,
 }
 
@@ -31,6 +32,7 @@ fn setup(start_score: u32) -> Fixture {
     let admin = Address::generate(&env);
     let issuer = Address::generate(&env);
     let keeper = Address::generate(&env);
+    let authorizer = Address::generate(&env);
 
     let token_admin_addr = Address::generate(&env);
     let token_contract = env.register_stellar_asset_contract_v2(token_admin_addr.clone());
@@ -51,6 +53,7 @@ fn setup(start_score: u32) -> Fixture {
             score_id.clone(),
             token_address.clone(),
             keeper.clone(),
+            authorizer.clone(),
         ),
     );
     let escrow = LoanEscrowContractClient::new(&env, &escrow_id);
@@ -62,6 +65,24 @@ fn setup(start_score: u32) -> Fixture {
     let business = Address::generate(&env);
     let data_hash = BytesN::from_array(&env, &[9u8; 32]);
     passport.issue(&business, &KybStatus::Accepted, &start_score, &data_hash);
+    passport.add_credential(&business, &symbol_short!("KYB"), &data_hash, &u64::MAX);
+    for id in 1..=20u64 {
+        escrow.authorize_financing(
+            &id,
+            &FinancingAuthorization {
+                business: business.clone(),
+                decision_hash: BytesN::from_array(&env, &[id as u8; 32]),
+                policy_hash: BytesN::from_array(&env, &[42u8; 32]),
+                nonce: BytesN::from_array(&env, &[id as u8; 32]),
+                max_principal: 1_000_000 * ONE_USDC,
+                max_term_days: 720,
+                max_apr_bps: 6000,
+                expires_at: u64::MAX,
+                consumed: false,
+                revoked: false,
+            },
+        );
+    }
 
     // Fund the business with plenty of USDC to post collateral / repay from.
     token_admin.mint(&business, &(1_000_000 * ONE_USDC));
@@ -75,6 +96,7 @@ fn setup(start_score: u32) -> Fixture {
         token_admin,
         admin,
         keeper,
+        authorizer,
         business,
     }
 }
@@ -109,6 +131,80 @@ impl Fixture {
 fn escrow_is_wired_as_the_score_reporter() {
     let f = setup(500);
     assert_eq!(f.score.reporter(), f.escrow.address);
+}
+
+#[test]
+fn one_settled_loan_reports_reputation_only_once() {
+    let f = setup(500);
+    let investor = f.investor_with(100 * ONE_USDC);
+    f.open_and_release(1, &[(&investor, 100 * ONE_USDC)]);
+    let due = 100 * ONE_USDC + (100 * ONE_USDC * 1800 * 90) / (10_000 * 365);
+    f.escrow.repay(&1, &due);
+    let outcome = f.escrow.get_reputation(&1).unwrap();
+    assert!(outcome.reported);
+    assert!(!outcome.defaulted);
+    assert!(outcome.on_time);
+    assert!(outcome.external);
+    assert!(f.score.was_loan_reported(&f.escrow.address, &1));
+    let before = f.passport.get(&f.business).unwrap();
+    assert_eq!(
+        f.escrow.try_retry_reputation(&1),
+        Err(Ok(Error::ReputationAlreadyReported))
+    );
+    assert_eq!(
+        f.passport.get(&f.business).unwrap().loans_total,
+        before.loans_total
+    );
+}
+
+#[test]
+fn frozen_passport_does_not_reverse_settlement_and_keeper_can_retry_original_outcome() {
+    let f = setup(500);
+    let investor = f.investor_with(100 * ONE_USDC);
+    f.open_and_release(1, &[(&investor, 100 * ONE_USDC)]);
+    f.passport.freeze(&f.business);
+    let due = 100 * ONE_USDC + (100 * ONE_USDC * 1800 * 90) / (10_000 * 365);
+    f.escrow.repay(&1, &due);
+    assert_eq!(f.token.balance(&investor), due);
+    assert_eq!(
+        f.escrow.get_opportunity(&1).unwrap().status,
+        OpportunityStatus::Repaid
+    );
+    assert!(!f.escrow.get_reputation(&1).unwrap().reported);
+    assert!(!f.score.was_loan_reported(&f.escrow.address, &1));
+    assert_eq!(
+        f.escrow.try_retry_reputation(&1),
+        Err(Ok(Error::ReputationNotReady))
+    );
+    f.passport.unfreeze(&f.business);
+    f.escrow.retry_reputation(&1);
+    assert!(f.escrow.get_reputation(&1).unwrap().reported);
+    assert!(f.score.was_loan_reported(&f.escrow.address, &1));
+    assert_eq!(f.passport.get(&f.business).unwrap().loans_total, 1);
+    assert_eq!(
+        f.escrow.try_retry_reputation(&1),
+        Err(Ok(Error::ReputationAlreadyReported))
+    );
+}
+
+#[test]
+fn default_while_frozen_retries_the_original_default_once() {
+    let f = setup(500);
+    let investor = f.investor_with(100 * ONE_USDC);
+    f.open_and_release(1, &[(&investor, 100 * ONE_USDC)]);
+    f.passport.freeze(&f.business);
+    f.env
+        .ledger()
+        .set_timestamp(f.env.ledger().timestamp() + 98 * 86_400);
+    f.escrow.default(&1);
+    let outcome = f.escrow.get_reputation(&1).unwrap();
+    assert!(outcome.defaulted);
+    assert!(!outcome.reported);
+    f.passport.unfreeze(&f.business);
+    f.escrow.retry_reputation(&1);
+    assert_eq!(f.passport.get(&f.business).unwrap().score, 350);
+    assert_eq!(f.passport.get(&f.business).unwrap().loans_total, 1);
+    assert!(f.score.was_loan_reported(&f.escrow.address, &1));
 }
 
 #[test]
@@ -159,6 +255,187 @@ fn create_fails_without_a_passport() {
         &2000,
     );
     assert_eq!(res, Err(Ok(Error::PassportNotFound)));
+}
+
+fn sample_authorization(f: &Fixture, nonce_byte: u8) -> FinancingAuthorization {
+    FinancingAuthorization {
+        business: f.business.clone(),
+        decision_hash: BytesN::from_array(&f.env, &[nonce_byte; 32]),
+        policy_hash: BytesN::from_array(&f.env, &[42; 32]),
+        nonce: BytesN::from_array(&f.env, &[nonce_byte; 32]),
+        max_principal: 100 * ONE_USDC,
+        max_term_days: 90,
+        max_apr_bps: 1800,
+        expires_at: f.env.ledger().timestamp() + 1000,
+        consumed: false,
+        revoked: false,
+    }
+}
+
+#[test]
+fn direct_create_requires_underwriting_authorization() {
+    let f = setup(500);
+    assert_eq!(
+        f.escrow.try_create(
+            &99,
+            &f.business,
+            &(100 * ONE_USDC),
+            &90,
+            &(50 * ONE_USDC),
+            &1800
+        ),
+        Err(Ok(Error::AuthorizationMissing))
+    );
+}
+
+#[test]
+fn authorization_is_single_use_and_nonce_cannot_be_reissued() {
+    let f = setup(500);
+    let auth = sample_authorization(&f, 99);
+    f.escrow.authorize_financing(&99, &auth);
+    f.escrow.create(
+        &99,
+        &f.business,
+        &(100 * ONE_USDC),
+        &90,
+        &(50 * ONE_USDC),
+        &1800,
+    );
+    assert!(f.escrow.get_authorization(&99).unwrap().consumed);
+    assert_eq!(
+        f.escrow.try_authorize_financing(&100, &auth),
+        Err(Ok(Error::NonceAlreadyUsed))
+    );
+    assert_eq!(
+        f.escrow.try_create(
+            &99,
+            &f.business,
+            &(100 * ONE_USDC),
+            &90,
+            &(50 * ONE_USDC),
+            &1800
+        ),
+        Err(Ok(Error::OpportunityAlreadyExists))
+    );
+}
+
+#[test]
+fn a_direct_caller_cannot_bypass_a_missing_or_revoked_kyb_credential() {
+    let f = setup(500);
+    f.passport
+        .revoke_credential(&f.business, &symbol_short!("KYB"));
+    assert_eq!(
+        f.escrow.try_create(
+            &1,
+            &f.business,
+            &(100 * ONE_USDC),
+            &90,
+            &(50 * ONE_USDC),
+            &1800
+        ),
+        Err(Ok(Error::KybNotAccepted))
+    );
+}
+
+#[test]
+fn a_stranger_cannot_issue_a_financing_authorization() {
+    let f = setup(500);
+    let stranger = Address::generate(&f.env);
+    let auth = sample_authorization(&f, 90);
+    f.env.mock_auths(&[MockAuth {
+        address: &stranger,
+        invoke: &MockAuthInvoke {
+            contract: &f.escrow.address,
+            fn_name: "authorize_financing",
+            args: (90u64, auth.clone()).into_val(&f.env),
+            sub_invokes: &[],
+        },
+    }]);
+    assert!(f.escrow.try_authorize_financing(&90, &auth).is_err());
+    assert!(f.escrow.get_authorization(&90).is_none());
+}
+
+#[test]
+fn revoked_authorization_stops_funding_and_keeper_can_unwind() {
+    let f = setup(500);
+    f.open(1);
+    f.escrow.revoke_financing(&1);
+    let investor = f.investor_with(100 * ONE_USDC);
+    assert_eq!(
+        f.escrow.try_fund(&1, &investor, &(10 * ONE_USDC)),
+        Err(Ok(Error::AuthorizationRevoked))
+    );
+    f.escrow.force_cancel(&1);
+    assert_eq!(
+        f.escrow.get_opportunity(&1).unwrap().status,
+        OpportunityStatus::Cancelled
+    );
+}
+
+#[test]
+fn authorization_expiry_revocation_and_limits_are_enforced() {
+    let f = setup(500);
+    let auth = sample_authorization(&f, 101);
+    f.escrow.authorize_financing(&101, &auth);
+    assert_eq!(
+        f.escrow.try_create(
+            &101,
+            &f.business,
+            &(101 * ONE_USDC),
+            &90,
+            &(50 * ONE_USDC),
+            &1800
+        ),
+        Err(Ok(Error::TermsExceedApproval))
+    );
+    assert_eq!(
+        f.escrow.try_create(
+            &101,
+            &f.business,
+            &(100 * ONE_USDC),
+            &91,
+            &(50 * ONE_USDC),
+            &1800
+        ),
+        Err(Ok(Error::TermsExceedApproval))
+    );
+    assert_eq!(
+        f.escrow.try_create(
+            &101,
+            &f.business,
+            &(100 * ONE_USDC),
+            &90,
+            &(50 * ONE_USDC),
+            &1801
+        ),
+        Err(Ok(Error::TermsExceedApproval))
+    );
+    f.escrow.revoke_financing(&101);
+    assert_eq!(
+        f.escrow.try_create(
+            &101,
+            &f.business,
+            &(100 * ONE_USDC),
+            &90,
+            &(50 * ONE_USDC),
+            &1800
+        ),
+        Err(Ok(Error::AuthorizationRevoked))
+    );
+    let expiring = sample_authorization(&f, 102);
+    f.escrow.authorize_financing(&102, &expiring);
+    f.env.ledger().set_timestamp(expiring.expires_at);
+    assert_eq!(
+        f.escrow.try_create(
+            &102,
+            &f.business,
+            &(100 * ONE_USDC),
+            &90,
+            &(50 * ONE_USDC),
+            &1800
+        ),
+        Err(Ok(Error::AuthorizationExpired))
+    );
 }
 
 #[test]
@@ -502,7 +779,14 @@ fn admin_cannot_also_be_the_keeper() {
     let other = Address::generate(&env);
     env.register(
         LoanEscrowContract,
-        (same.clone(), other.clone(), other.clone(), other, same),
+        (
+            same.clone(),
+            other.clone(),
+            other.clone(),
+            other,
+            same,
+            Address::generate(&env),
+        ),
     );
 }
 
@@ -511,6 +795,7 @@ fn constructor_records_every_address() {
     let f = setup(500);
     assert_eq!(f.escrow.admin(), f.admin);
     assert_eq!(f.escrow.keeper(), f.keeper);
+    assert_eq!(f.escrow.authorizer(), f.authorizer);
     assert_eq!(f.escrow.passport(), f.passport.address);
     assert_eq!(f.escrow.score(), f.score.address);
     assert_eq!(f.escrow.token(), f.token.address);

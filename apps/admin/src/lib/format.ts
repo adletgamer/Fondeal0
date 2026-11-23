@@ -2,6 +2,7 @@ const DAY_MS = 86_400_000;
 
 /** `20612345678` becomes `206••••5678`; short values are fully hidden. */
 export function maskTaxId(taxId: string): string {
+  if (taxId.includes('•')) return taxId;
   if (taxId.length < 8) return '•'.repeat(taxId.length);
   return `${taxId.slice(0, 3)}${'•'.repeat(taxId.length - 7)}${taxId.slice(-4)}`;
 }

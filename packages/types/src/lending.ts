@@ -35,6 +35,8 @@ export const opportunitySchema = z.object({
   riskBand: riskBandSchema,
   status: opportunityStatusSchema,
   createdAt: z.number().int().nonnegative(),
+  /** Escrow repayment deadline (Unix seconds), present only after release. */
+  dueAt: z.number().int().nonnegative().optional(),
 });
 export type Opportunity = z.infer<typeof opportunitySchema>;
 

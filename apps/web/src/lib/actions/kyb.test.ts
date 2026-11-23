@@ -77,6 +77,30 @@ beforeEach(() => {
   );
 });
 
+describe('bilingual consent provenance', () => {
+  it('records the English consent version without changing the pending trust state', async () => {
+    const data = form();
+    data.set('locale', 'en');
+    expect(await submitKyb(null, data)).toMatchObject({ ok: true, status: 'Processing' });
+    expect(state.submissionCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          consentVersion: 'kyb-intake-v1-en',
+          status: 'Processing',
+          reviewedAt: null,
+        }),
+      }),
+    );
+    expect(state.passportUpsert).not.toHaveBeenCalled();
+  });
+  it('rejects an unknown consent locale before persistence', async () => {
+    const data = form();
+    data.set('locale', 'invalid');
+    expect(await submitKyb(null, data)).toMatchObject({ ok: false });
+    expect(state.transaction).not.toHaveBeenCalled();
+  });
+});
+
 describe('sandbox KYB', () => {
   it('rejects anonymous and investor requests before reading business data', async () => {
     state.session = null;
@@ -212,6 +236,22 @@ describe('sandbox KYB', () => {
       providerRef: 'sbx_committed',
     });
   });
+
+  it.each(['P1001', 'P1002', 'P2024', 'P2021', 'P2022'])(
+    'reports persistence failure %s without claiming a successful submission',
+    async (code) => {
+      state.transaction.mockRejectedValueOnce({ code });
+      const result = await submitKyb(null, form());
+      expect(result).toMatchObject({ ok: false });
+      if (!result.ok) {
+        const { appTranslator } = await import('@/lib/app-copy');
+        const translated = appTranslator('en').error(result.error);
+        expect(translated).toContain('Your application was not saved.');
+        expect(translated).not.toContain('Could not complete the operation');
+      }
+      expect(state.passportUpsert).not.toHaveBeenCalled();
+    },
+  );
 
   it('fails closed when the database is unavailable', async () => {
     state.transaction.mockRejectedValue(new Error('database unavailable'));

@@ -5,7 +5,16 @@ const checkSchema = z.object({
   providerId: z.string().min(1),
   sourceType: z.enum(['synthetic', 'official-registry', 'third-party']),
   checkType: z.string().min(1),
-  result: z.enum(['SyntheticPass', 'SyntheticFail', 'Unavailable', 'NeedsReview']),
+  // `ProviderPass`/`ProviderFail` come from a contracted provider (Didit). Like
+  // every other result they are evidence for a reviewer, never a KYB decision.
+  result: z.enum([
+    'SyntheticPass',
+    'SyntheticFail',
+    'ProviderPass',
+    'ProviderFail',
+    'Unavailable',
+    'NeedsReview',
+  ]),
   checkedAt: z.date(),
   expiresAt: z.date().nullable(),
   reasonCodes: z.array(z.string().min(1)).max(10),

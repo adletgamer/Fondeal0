@@ -17,6 +17,7 @@ import {
 import { DEFAULT_PASSPORT_THEME, themeStyleVars, type PassportTheme } from '@/lib/passport-theme';
 import { passportTrustCopy } from '@/lib/passport-trust';
 import type { DataSource } from '@/lib/data/opportunities';
+import { useAppTranslation } from './app-locale-provider';
 import { ScoreRing } from './score-ring';
 import { Sparkle } from './icons';
 
@@ -72,13 +73,14 @@ export function PassportV2({
   explorerUrl,
   className,
 }: PassportV2Props) {
+  const t = useAppTranslation();
   const band = BAND_META[passport.riskBand];
   const status = passport.status ?? PassportStatus.Active;
   const trust = passportTrustCopy(source, passport.kybStatus, status);
   const statList = stats ?? [
     { k: 'Pagados', v: `${passport.loansRepaid}/${passport.loansTotal}` },
     { k: 'Racha', v: String(passport.onTimeStreak) },
-    { k: 'Historial', v: `${passportHistoryMonths(passport)} meses` },
+    { k: 'Historial', v: t('{p0} meses', { p0: passportHistoryMonths(passport) }) },
   ];
 
   const cardRef = useRef<HTMLDivElement>(null);
@@ -139,7 +141,7 @@ export function PassportV2({
           {/* ============ IDENTITY LAYER — the owner's look ============ */}
           <section
             key={themeKey}
-            aria-label="Identidad de la empresa"
+            aria-label={t('Identidad de la empresa')}
             className={`fdo-id fdo-id--${theme.pattern} fdo-id__pulse`}
           >
             <div className="flex items-center justify-between">
@@ -148,7 +150,7 @@ export function PassportV2({
                 Fondealo
               </div>
               <div className="flex items-center gap-1.5 text-xs font-medium text-white/75">
-                {trust.sourceLabel}
+                {t(trust.sourceLabel)}
                 <span
                   className="h-2 w-2 rounded-full"
                   style={{ background: 'var(--t-a)', boxShadow: '0 0 8px var(--t-a)' }}
@@ -162,7 +164,7 @@ export function PassportV2({
                 {holder?.name ?? shortAddr(passport.business)}
               </div>
               <div className="mt-2 text-xs font-medium uppercase tracking-[0.24em] text-white/65">
-                Pasaporte Empresarial
+                {t('Pasaporte Empresarial')}
               </div>
               {holder?.place ? (
                 <div className="mt-2 text-xs text-white/65">{holder.place}</div>
@@ -171,11 +173,11 @@ export function PassportV2({
           </section>
 
           {/* ============ RECORDED DATA AND ITS PROVENANCE ============ */}
-          <section aria-label="Datos del Pasaporte y su origen" className="fdo-trust">
+          <section aria-label={t('Datos del Pasaporte y su origen')} className="fdo-trust">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <StatusPill label={trust.statusLabel} />
+              <StatusPill label={t(trust.statusLabel)} />
               <span className="whitespace-nowrap text-xs text-white/55">
-                {source === 'demo' ? 'Datos ilustrativos' : 'Datos registrados'}
+                {t(source === 'demo' ? 'Datos ilustrativos' : 'Datos registrados')}
               </span>
             </div>
 
@@ -186,26 +188,26 @@ export function PassportV2({
                   {displayScore}
                 </span>
                 <span className="mt-1 text-xs text-white/60">
-                  {source === 'demo' ? 'Puntaje de ejemplo' : 'Puntaje registrado'} / {SCORE_MAX}
+                  {t(source === 'demo' ? 'Puntaje de ejemplo' : 'Puntaje registrado')} / {SCORE_MAX}
                 </span>
-                <RiskBadge band={passport.riskBand} label={band.label} />
+                <RiskBadge band={passport.riskBand} label={t(band.label)} />
               </div>
             </div>
 
             <dl className="mt-4 grid grid-cols-3 overflow-hidden rounded-xl border border-white/10 bg-white/[0.03] text-center">
               {statList.map((st, i) => (
-                <Stat key={st.k} k={st.k} v={st.v} border={i === 1} />
+                <Stat key={st.k} k={t(st.k)} v={st.v} border={i === 1} />
               ))}
             </dl>
 
             {signals?.length ? (
               <div className="mt-4">
-                <div className="text-xs font-medium text-white/55">Señales de crédito</div>
+                <div className="text-xs font-medium text-white/55">{t('Señales de crédito')}</div>
                 <ul className="mt-2 space-y-1.5">
                   {signals.map((sig) => (
                     <li key={sig.k} className="flex items-center gap-2 text-xs">
                       <span className="h-1.5 w-1.5 rounded-full bg-brand-400" aria-hidden />
-                      <span className="flex-1 text-white/65">{sig.k}</span>
+                      <span className="flex-1 text-white/65">{t(sig.k)}</span>
                       <span className="font-display font-semibold text-white">{sig.v}</span>
                     </li>
                   ))}
@@ -214,7 +216,7 @@ export function PassportV2({
             ) : null}
 
             <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3">
-              <span className="text-xs font-medium text-white/70">{trust.recordLabel}</span>
+              <span className="text-xs font-medium text-white/70">{t(trust.recordLabel)}</span>
               <span className="flex items-center gap-2">
                 <span className="font-mono text-xs text-white/60">
                   {passport.passportId !== undefined
@@ -228,12 +230,12 @@ export function PassportV2({
                     rel="noreferrer"
                     className="text-xs font-medium text-white/70 underline-offset-2 transition-colors duration-300 hover:text-white hover:underline"
                   >
-                    Ver en el explorador ↗
+                    {t('Ver en el explorador ↗')}
                   </a>
                 ) : null}
               </span>
             </div>
-            <p className="mt-2 text-xs text-white/60">{trust.detail}</p>
+            <p className="mt-2 text-xs text-white/60">{t(trust.detail)}</p>
           </section>
         </div>
       </div>

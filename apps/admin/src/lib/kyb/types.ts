@@ -5,7 +5,7 @@ export type CaseStatus =
 export type DecisionKind = 'Claim' | 'RequestInformation' | 'Approve' | 'Reject' | 'Reopen';
 
 /** A person may hold several roles; the database decides which (docs/adr/0011). */
-export type StaffRole = 'Reviewer' | 'Approver' | 'Admin';
+export type StaffRole = 'Owner' | 'Reviewer' | 'Approver' | 'Admin';
 
 export type StaffStatus = 'Active' | 'Suspended' | 'Revoked';
 
@@ -28,6 +28,7 @@ export interface ChecklistAnswer {
 /** Who acts. Identity comes from the verified session, roles from `StaffMember`. */
 export interface Actor {
   id: string;
+  personId?: string | null;
   roles: readonly StaffRole[];
   status: StaffStatus;
 }

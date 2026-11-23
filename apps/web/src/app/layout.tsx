@@ -28,9 +28,9 @@ const jetbrainsMono = JetBrains_Mono({
   display: 'swap',
 });
 
-const title = 'Fondealo — El pasaporte verificable de tu empresa';
+const title = 'Fondealo — Tu empresa tiene potencial. Hazlo visible.';
 const description =
-  'Crea un pasaporte portable de tu empresa con tu identidad, tu actividad y tu reputación financiera, y compártelo solo con quien tú elijas. Acceso anticipado gratuito. Fondealo no presta ni invierte.';
+  'Construye el Business Passport de tu empresa: identidad, actividad y evidencia en un solo registro. Solicita acceso anticipado.';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.fondealo.xyz'),
@@ -39,10 +39,10 @@ export const metadata: Metadata = {
   keywords: [
     'startups Perú',
     'MYPE',
+    'Business Passport',
     'pasaporte de empresa',
-    'señales de confianza',
     'financiamiento para empresas',
-    'Pasaporte de Empresa',
+    'ronda de inversión',
   ],
   openGraph: {
     title,

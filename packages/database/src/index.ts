@@ -11,7 +11,9 @@ const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 export const prisma: PrismaClient =
   globalForPrisma.prisma ??
   new PrismaClient({
-    log: process.env.NODE_ENV === 'development' ? ['query', 'error', 'warn'] : ['error'],
+    // PostgreSQL errors can contain rejected row values, including KYB PII.
+    // Callers log stable error codes at their own boundary instead.
+    log: [],
   });
 
 if (process.env.NODE_ENV !== 'production') {

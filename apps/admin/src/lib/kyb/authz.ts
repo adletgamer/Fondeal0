@@ -1,8 +1,8 @@
 import type { Actor, DecisionKind, StaffRole } from './types';
 
 /**
- * Privy authenticates; Fondealo authorizes. A verified Privy session is only a
- * claim of identity. What that person may do comes from their active
+ * Better Auth authenticates Admin staff; Fondealo authorizes. A verified session
+ * establishes identity. What that person may do comes from their active
  * `StaffMember` row and this table, nothing else.
  */
 export type Action =
@@ -13,7 +13,9 @@ export type Action =
   | 'case.reject'
   | 'case.reopen'
   | 'taxId.reveal'
-  | 'staff.manage';
+  | 'staff.manage'
+  /** Early-access contacts (growth/research intake, not businesses or KYB). */
+  | 'waitlist.read';
 
 const REVIEWER: readonly Action[] = [
   'case.read',
@@ -23,6 +25,15 @@ const REVIEWER: readonly Action[] = [
 ];
 
 export const GRANTS: Record<StaffRole, readonly Action[]> = {
+  // Contact data is not implied by case access: only Owners read the waitlist.
+  Owner: [
+    ...REVIEWER,
+    'case.approve',
+    'case.reject',
+    'case.reopen',
+    'staff.manage',
+    'waitlist.read',
+  ],
   Reviewer: REVIEWER,
   Approver: [...REVIEWER, 'case.approve', 'case.reject', 'case.reopen'],
   // Least privilege: managing people does not open anyone's case data. A
@@ -31,6 +42,7 @@ export const GRANTS: Record<StaffRole, readonly Action[]> = {
 };
 
 export const ROLE_LABEL: Record<StaffRole, string> = {
+  Owner: 'Owner',
   Reviewer: 'Revisor',
   Approver: 'Aprobador',
   Admin: 'Administrador',
@@ -68,17 +80,20 @@ export function validateStaffChange(
   actor: Actor,
   change: StaffChange,
   target: Actor,
-  activeAdmins: number,
+  activeAdminPersons: number,
 ): string[] {
   const errors: string[] = [];
   if (!can(actor, 'staff.manage')) errors.push('Solo un Administrador puede cambiar al personal.');
-  if (actor.id === change.targetId) errors.push('Nadie puede cambiar su propio acceso.');
+  if (actor.id === change.targetId || (actor.personId && actor.personId === target.personId)) {
+    errors.push('Nadie puede cambiar su propio acceso.');
+  }
   if (change.roles && change.roles.length === 0) errors.push('Asigna al menos un rol.');
   const loses =
     target.status === 'Active' &&
-    target.roles.includes('Admin') &&
-    ((change.roles && !change.roles.includes('Admin')) ||
+    target.roles.some((role) => role === 'Admin' || role === 'Owner') &&
+    ((change.roles && !change.roles.some((role) => role === 'Admin' || role === 'Owner')) ||
       (change.status !== undefined && change.status !== 'Active'));
-  if (loses && activeAdmins <= 1) errors.push('No se puede quitar al último Administrador activo.');
+  if (loses && activeAdminPersons <= 1)
+    errors.push('No se puede quitar al último Administrador activo.');
   return errors;
 }

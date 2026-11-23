@@ -20,14 +20,17 @@ mod types;
 #[cfg(test)]
 mod test;
 
-pub use types::{collateral_ratio_bps, DataKey, Error, Opportunity, OpportunityStatus};
+pub use types::{
+    collateral_ratio_bps, DataKey, Error, FinancingAuthorization, Opportunity, OpportunityStatus,
+    ReputationOutcome,
+};
 
 use fondealo_soroban_shared::{
     BusinessPassportClient, CreditScoreClient, KybStatus, Passport, PassportStatus, RiskBand,
 };
 use soroban_sdk::{
-    contract, contractevent, contractimpl, panic_with_error, symbol_short, token, Address, Env,
-    Map, Symbol,
+    contract, contractevent, contractimpl, panic_with_error, symbol_short, token, Address, BytesN,
+    Env, Map, Symbol,
 };
 
 // --- Grace + TTL policy (ledgers/seconds). Testnet ~5s/ledger => ~17,280 ledgers/day. ---
@@ -36,6 +39,25 @@ const GRACE_PERIOD_SECONDS: u64 = 7 * 86_400;
 const SECONDS_PER_DAY: u64 = 86_400;
 const TTL_BUMP_THRESHOLD: u32 = 30 * 17_280;
 const TTL_EXTEND_TO: u32 = 90 * 17_280;
+const MAX_TERM_DAYS: u32 = 720;
+const MAX_APR_BPS: u32 = 6000;
+const MAX_PRINCIPAL_STROOPS: i128 = 1_000_000 * 10_000_000;
+
+#[contractevent]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AuthorizationGranted {
+    #[topic]
+    pub opportunity_id: u64,
+    pub business: Address,
+    pub nonce: BytesN<32>,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AuthorizationRevoked {
+    #[topic]
+    pub opportunity_id: u64,
+}
 
 /// Emitted when a business opens a funding opportunity. Topic: `created`.
 #[contractevent]
@@ -46,6 +68,8 @@ pub struct Created {
     pub business: Address,
     pub principal: i128,
     pub collateral_amount: i128,
+    pub apr_bps: u32,
+    pub term_days: u32,
 }
 
 /// Emitted on each investor contribution. Topic: `funded`.
@@ -66,6 +90,7 @@ pub struct Released {
     pub opportunity_id: u64,
     pub business: Address,
     pub principal: i128,
+    pub due_at: u64,
 }
 
 /// Emitted on each repayment. `final_payment` is true iff this call brought
@@ -111,6 +136,15 @@ pub struct ReputationNotReported {
     pub business: Address,
 }
 
+#[contractevent]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReputationReported {
+    #[topic]
+    pub opportunity_id: u64,
+    pub business: Address,
+    pub defaulted: bool,
+}
+
 /// Emitted when the admin pauses or resumes new activity. Topic: `pause_changed`.
 #[contractevent]
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -152,8 +186,9 @@ impl LoanEscrowContract {
         score: Address,
         token: Address,
         keeper: Address,
+        authorizer: Address,
     ) {
-        if admin == keeper {
+        if admin == keeper || admin == authorizer || keeper == authorizer {
             panic_with_error!(&env, Error::RolesMustDiffer);
         }
         env.storage().instance().set(&DataKey::Admin, &admin);
@@ -161,6 +196,9 @@ impl LoanEscrowContract {
         env.storage().instance().set(&DataKey::Score, &score);
         env.storage().instance().set(&DataKey::Token, &token);
         env.storage().instance().set(&DataKey::Keeper, &keeper);
+        env.storage()
+            .instance()
+            .set(&DataKey::Authorizer, &authorizer);
         env.storage()
             .instance()
             .extend_ttl(TTL_BUMP_THRESHOLD, TTL_EXTEND_TO);
@@ -174,6 +212,116 @@ impl LoanEscrowContract {
             address: keeper,
         }
         .publish(&env);
+        RoleChanged {
+            role: symbol_short!("authz"),
+            address: authorizer,
+        }
+        .publish(&env);
+    }
+
+    /// Register one off-chain underwriting decision without publishing case data.
+    pub fn authorize_financing(
+        env: Env,
+        opportunity_id: u64,
+        authorization: FinancingAuthorization,
+    ) -> Result<(), Error> {
+        Self::require_authorizer(&env)?;
+        if env
+            .storage()
+            .persistent()
+            .has(&DataKey::Authorization(opportunity_id))
+        {
+            return Err(Error::AuthorizationConsumed);
+        }
+        if env
+            .storage()
+            .persistent()
+            .has(&DataKey::UsedNonce(authorization.nonce.clone()))
+        {
+            return Err(Error::NonceAlreadyUsed);
+        }
+        if authorization.max_principal <= 0
+            || authorization.max_principal > MAX_PRINCIPAL_STROOPS
+            || authorization.max_term_days == 0
+            || authorization.max_term_days > MAX_TERM_DAYS
+            || authorization.max_apr_bps > MAX_APR_BPS
+            || authorization.expires_at <= env.ledger().timestamp()
+            || authorization.consumed
+            || authorization.revoked
+        {
+            return Err(Error::AuthorizationMismatch);
+        }
+        env.storage()
+            .persistent()
+            .set(&DataKey::Authorization(opportunity_id), &authorization);
+        env.storage()
+            .persistent()
+            .set(&DataKey::UsedNonce(authorization.nonce.clone()), &true);
+        env.storage().persistent().extend_ttl(
+            &DataKey::Authorization(opportunity_id),
+            TTL_BUMP_THRESHOLD,
+            TTL_EXTEND_TO,
+        );
+        env.storage().persistent().extend_ttl(
+            &DataKey::UsedNonce(authorization.nonce.clone()),
+            TTL_BUMP_THRESHOLD,
+            TTL_EXTEND_TO,
+        );
+        AuthorizationGranted {
+            opportunity_id,
+            business: authorization.business,
+            nonce: authorization.nonce,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
+    pub fn revoke_financing(env: Env, opportunity_id: u64) -> Result<(), Error> {
+        Self::require_authorizer(&env)?;
+        let key = DataKey::Authorization(opportunity_id);
+        let mut auth: FinancingAuthorization = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .ok_or(Error::AuthorizationMissing)?;
+        auth.revoked = true;
+        env.storage().persistent().set(&key, &auth);
+        Self::bump_authorization(&env, opportunity_id, &auth.nonce);
+        AuthorizationRevoked { opportunity_id }.publish(&env);
+        Ok(())
+    }
+
+    pub fn get_authorization(env: Env, opportunity_id: u64) -> Option<FinancingAuthorization> {
+        env.storage()
+            .persistent()
+            .get(&DataKey::Authorization(opportunity_id))
+    }
+
+    /// Keeper maintenance for long-lived loans and replay markers. Must run
+    /// before any key archives; an archived key requires a separate restore.
+    pub fn maintain_opportunity(env: Env, opportunity_id: u64) -> Result<(), Error> {
+        Self::require_keeper(&env)?;
+        let authorization: FinancingAuthorization = env
+            .storage()
+            .persistent()
+            .get(&DataKey::Authorization(opportunity_id))
+            .ok_or(Error::AuthorizationMissing)?;
+        if !env
+            .storage()
+            .persistent()
+            .has(&DataKey::UsedNonce(authorization.nonce.clone()))
+        {
+            return Err(Error::NonceMarkerMissing);
+        }
+        Self::bump_authorization(&env, opportunity_id, &authorization.nonce);
+        if env
+            .storage()
+            .persistent()
+            .has(&DataKey::Opportunity(opportunity_id))
+        {
+            Self::bump(&env, opportunity_id);
+        }
+        Ok(())
     }
 
     /// Business-gated: open a funding opportunity and lock `collateral_amount`
@@ -190,7 +338,12 @@ impl LoanEscrowContract {
         apr_bps: u32,
     ) -> Result<(), Error> {
         business.require_auth();
-        if principal <= 0 || term_days == 0 {
+        if principal <= 0
+            || principal > MAX_PRINCIPAL_STROOPS
+            || term_days == 0
+            || term_days > MAX_TERM_DAYS
+            || apr_bps > MAX_APR_BPS
+        {
             return Err(Error::InvalidAmount);
         }
 
@@ -201,10 +354,22 @@ impl LoanEscrowContract {
 
         Self::require_not_paused(&env)?;
         let p = Self::require_eligible(&env, &business)?;
+        let mut authorization =
+            Self::require_authorization(&env, opportunity_id, &business, false)?;
+        if principal > authorization.max_principal
+            || term_days > authorization.max_term_days
+            || apr_bps > authorization.max_apr_bps
+        {
+            return Err(Error::TermsExceedApproval);
+        }
         let required = Self::required_collateral(principal, p.risk_band);
         if collateral_amount != required {
             return Err(Error::CollateralMismatch);
         }
+        authorization.consumed = true;
+        env.storage()
+            .persistent()
+            .set(&DataKey::Authorization(opportunity_id), &authorization);
 
         Self::token_client(&env).transfer(
             &business,
@@ -235,6 +400,8 @@ impl LoanEscrowContract {
             business,
             principal,
             collateral_amount,
+            apr_bps,
+            term_days,
         }
         .publish(&env);
         Ok(())
@@ -261,6 +428,7 @@ impl LoanEscrowContract {
             return Err(Error::InvalidStatus);
         }
         Self::require_eligible(&env, &opportunity.business)?;
+        Self::require_authorization(&env, opportunity_id, &opportunity.business, true)?;
         let new_funded = opportunity.funded + amount;
         if new_funded > opportunity.principal {
             return Err(Error::OverFunding);
@@ -302,6 +470,7 @@ impl LoanEscrowContract {
         }
         Self::require_not_paused(&env)?;
         Self::require_eligible(&env, &opportunity.business)?;
+        Self::require_authorization(&env, opportunity_id, &opportunity.business, true)?;
 
         Self::token_client(&env).transfer(
             &env.current_contract_address(),
@@ -319,6 +488,7 @@ impl LoanEscrowContract {
             opportunity_id,
             business: opportunity.business,
             principal: opportunity.principal,
+            due_at: opportunity.due_at,
         }
         .publish(&env);
         Ok(())
@@ -378,16 +548,38 @@ impl LoanEscrowContract {
             let external = Self::has_external_funder(&shares, &opportunity.business);
             // The money has moved; a frozen Passport must not trap the final
             // payment, so a failed reputation report is recorded, not fatal.
+            let mut outcome = ReputationOutcome {
+                business: opportunity.business.clone(),
+                defaulted: false,
+                on_time,
+                external,
+                settled_at: env.ledger().timestamp(),
+                reported: false,
+            };
             if Self::score_client(&env)
-                .try_on_repayment(&opportunity.business, &on_time, &external)
-                .is_err()
+                .try_on_repayment_for_loan(
+                    &opportunity_id,
+                    &opportunity.business,
+                    &on_time,
+                    &external,
+                )
+                .is_ok()
             {
+                outcome.reported = true;
+                ReputationReported {
+                    opportunity_id,
+                    business: opportunity.business.clone(),
+                    defaulted: false,
+                }
+                .publish(&env);
+            } else {
                 ReputationNotReported {
                     opportunity_id,
                     business: opportunity.business.clone(),
                 }
                 .publish(&env);
             }
+            Self::save_reputation(&env, opportunity_id, &outcome);
 
             opportunity.status = OpportunityStatus::Repaid;
         }
@@ -427,16 +619,33 @@ impl LoanEscrowContract {
         let recovered = opportunity.collateral_amount + opportunity.repaid;
         Self::distribute_pro_rata(&env, &token, &shares, opportunity.principal, recovered);
 
+        let mut outcome = ReputationOutcome {
+            business: opportunity.business.clone(),
+            defaulted: true,
+            on_time: false,
+            external: false,
+            settled_at: env.ledger().timestamp(),
+            reported: false,
+        };
         if Self::score_client(&env)
-            .try_on_default(&opportunity.business)
-            .is_err()
+            .try_on_default_for_loan(&opportunity_id, &opportunity.business)
+            .is_ok()
         {
+            outcome.reported = true;
+            ReputationReported {
+                opportunity_id,
+                business: opportunity.business.clone(),
+                defaulted: true,
+            }
+            .publish(&env);
+        } else {
             ReputationNotReported {
                 opportunity_id,
                 business: opportunity.business.clone(),
             }
             .publish(&env);
         }
+        Self::save_reputation(&env, opportunity_id, &outcome);
 
         opportunity.status = OpportunityStatus::Defaulted;
         env.storage().persistent().set(&key, &opportunity);
@@ -468,7 +677,10 @@ impl LoanEscrowContract {
         Self::require_keeper(&env)?;
         let key = DataKey::Opportunity(opportunity_id);
         let opportunity = Self::load(&env, &key)?;
-        if Self::require_eligible(&env, &opportunity.business).is_ok() {
+        if Self::require_eligible(&env, &opportunity.business).is_ok()
+            && Self::require_authorization(&env, opportunity_id, &opportunity.business, true)
+                .is_ok()
+        {
             return Err(Error::StillEligible);
         }
         Self::unwind(&env, opportunity_id, opportunity, true)
@@ -513,7 +725,12 @@ impl LoanEscrowContract {
             .instance()
             .get(&DataKey::Keeper)
             .ok_or(Error::NotInitialized)?;
-        if proposed == keeper {
+        let authorizer: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Authorizer)
+            .ok_or(Error::NotInitialized)?;
+        if proposed == keeper || proposed == authorizer {
             return Err(Error::RolesMustDiffer);
         }
         env.storage().instance().set(&DataKey::Admin, &proposed);
@@ -567,6 +784,52 @@ impl LoanEscrowContract {
         shares.and_then(|m| m.get(investor)).unwrap_or(0)
     }
 
+    pub fn get_reputation(env: Env, opportunity_id: u64) -> Option<ReputationOutcome> {
+        env.storage()
+            .persistent()
+            .get(&DataKey::Reputation(opportunity_id))
+    }
+
+    /// Keeper-only retry of the original settlement facts; no caller-supplied score inputs.
+    pub fn retry_reputation(env: Env, opportunity_id: u64) -> Result<(), Error> {
+        Self::require_keeper(&env)?;
+        let key = DataKey::Reputation(opportunity_id);
+        let mut outcome: ReputationOutcome = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .ok_or(Error::ReputationNotReady)?;
+        if outcome.reported {
+            return Err(Error::ReputationAlreadyReported);
+        }
+        let succeeded = if outcome.defaulted {
+            Self::score_client(&env)
+                .try_on_default_for_loan(&opportunity_id, &outcome.business)
+                .is_ok()
+        } else {
+            Self::score_client(&env)
+                .try_on_repayment_for_loan(
+                    &opportunity_id,
+                    &outcome.business,
+                    &outcome.on_time,
+                    &outcome.external,
+                )
+                .is_ok()
+        };
+        if !succeeded {
+            return Err(Error::ReputationNotReady);
+        }
+        outcome.reported = true;
+        Self::save_reputation(&env, opportunity_id, &outcome);
+        ReputationReported {
+            opportunity_id,
+            business: outcome.business,
+            defaulted: outcome.defaulted,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
     pub fn admin(env: Env) -> Result<Address, Error> {
         env.storage()
             .instance()
@@ -581,10 +844,43 @@ impl LoanEscrowContract {
             .ok_or(Error::NotInitialized)
     }
 
+    pub fn authorizer(env: Env) -> Result<Address, Error> {
+        env.storage()
+            .instance()
+            .get(&DataKey::Authorizer)
+            .ok_or(Error::NotInitialized)
+    }
+
+    pub fn set_authorizer(env: Env, new_authorizer: Address) -> Result<(), Error> {
+        let admin = Self::require_admin(&env)?;
+        let keeper: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Keeper)
+            .ok_or(Error::NotInitialized)?;
+        if new_authorizer == admin || new_authorizer == keeper {
+            return Err(Error::RolesMustDiffer);
+        }
+        env.storage()
+            .instance()
+            .set(&DataKey::Authorizer, &new_authorizer);
+        RoleChanged {
+            role: symbol_short!("authz"),
+            address: new_authorizer,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
     /// Rotate the keeper. Admin-gated.
     pub fn set_keeper(env: Env, new_keeper: Address) -> Result<(), Error> {
         let admin = Self::require_admin(&env)?;
-        if new_keeper == admin {
+        let authorizer: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Authorizer)
+            .ok_or(Error::NotInitialized)?;
+        if new_keeper == admin || new_keeper == authorizer {
             return Err(Error::RolesMustDiffer);
         }
         env.storage().instance().set(&DataKey::Keeper, &new_keeper);
@@ -688,6 +984,49 @@ impl LoanEscrowContract {
         Ok(admin)
     }
 
+    fn require_authorizer(env: &Env) -> Result<Address, Error> {
+        let authorizer: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Authorizer)
+            .ok_or(Error::NotInitialized)?;
+        authorizer.require_auth();
+        Ok(authorizer)
+    }
+
+    fn require_authorization(
+        env: &Env,
+        opportunity_id: u64,
+        business: &Address,
+        consumed: bool,
+    ) -> Result<FinancingAuthorization, Error> {
+        let auth: FinancingAuthorization = env
+            .storage()
+            .persistent()
+            .get(&DataKey::Authorization(opportunity_id))
+            .ok_or(Error::AuthorizationMissing)?;
+        if !env
+            .storage()
+            .persistent()
+            .has(&DataKey::UsedNonce(auth.nonce.clone()))
+        {
+            return Err(Error::NonceMarkerMissing);
+        }
+        if auth.business != *business {
+            return Err(Error::AuthorizationMismatch);
+        }
+        if auth.revoked {
+            return Err(Error::AuthorizationRevoked);
+        }
+        if auth.expires_at <= env.ledger().timestamp() {
+            return Err(Error::AuthorizationExpired);
+        }
+        if auth.consumed != consumed {
+            return Err(Error::AuthorizationConsumed);
+        }
+        Ok(auth)
+    }
+
     fn require_not_paused(env: &Env) -> Result<(), Error> {
         if env
             .storage()
@@ -710,6 +1049,9 @@ impl LoanEscrowContract {
             return Err(Error::PassportNotActive);
         }
         if p.kyb_status != KybStatus::Accepted {
+            return Err(Error::KybNotAccepted);
+        }
+        if !Self::passport_client(env).is_credential_valid(business, &symbol_short!("KYB")) {
             return Err(Error::KybNotAccepted);
         }
         Ok(p)
@@ -768,7 +1110,22 @@ impl LoanEscrowContract {
         Ok(())
     }
 
+    fn save_reputation(env: &Env, opportunity_id: u64, outcome: &ReputationOutcome) {
+        let key = DataKey::Reputation(opportunity_id);
+        env.storage().persistent().set(&key, outcome);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, TTL_BUMP_THRESHOLD, TTL_EXTEND_TO);
+    }
+
     fn bump(env: &Env, opportunity_id: u64) {
+        if let Some(auth) = env
+            .storage()
+            .persistent()
+            .get::<_, FinancingAuthorization>(&DataKey::Authorization(opportunity_id))
+        {
+            Self::bump_authorization(env, opportunity_id, &auth.nonce);
+        }
         env.storage().persistent().extend_ttl(
             &DataKey::Opportunity(opportunity_id),
             TTL_BUMP_THRESHOLD,
@@ -779,6 +1136,36 @@ impl LoanEscrowContract {
             TTL_BUMP_THRESHOLD,
             TTL_EXTEND_TO,
         );
+        let reputation_key = DataKey::Reputation(opportunity_id);
+        if env.storage().persistent().has(&reputation_key) {
+            env.storage().persistent().extend_ttl(
+                &reputation_key,
+                TTL_BUMP_THRESHOLD,
+                TTL_EXTEND_TO,
+            );
+        }
+        env.storage()
+            .instance()
+            .extend_ttl(TTL_BUMP_THRESHOLD, TTL_EXTEND_TO);
+    }
+
+    fn bump_authorization(env: &Env, opportunity_id: u64, nonce: &BytesN<32>) {
+        env.storage().persistent().extend_ttl(
+            &DataKey::Authorization(opportunity_id),
+            TTL_BUMP_THRESHOLD,
+            TTL_EXTEND_TO,
+        );
+        if env
+            .storage()
+            .persistent()
+            .has(&DataKey::UsedNonce(nonce.clone()))
+        {
+            env.storage().persistent().extend_ttl(
+                &DataKey::UsedNonce(nonce.clone()),
+                TTL_BUMP_THRESHOLD,
+                TTL_EXTEND_TO,
+            );
+        }
         env.storage()
             .instance()
             .extend_ttl(TTL_BUMP_THRESHOLD, TTL_EXTEND_TO);

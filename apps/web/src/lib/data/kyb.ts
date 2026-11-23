@@ -55,6 +55,7 @@ export async function getKybState(address: string): Promise<KybState | null> {
         passport: business.passport,
         amountStroops: 1n,
         termDays: 1,
+        aprBps: 0,
         now: new Date(),
       }),
     };

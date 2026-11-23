@@ -408,113 +408,316 @@
   }
 }
 
-/* Landing (app/page.tsx): visible focus for plain links and FAQ toggles,
-   on every surface. Controls from @fondealo/ui bring their own ring. */
-.landing a:focus-visible,
-.landing summary:focus-visible {
-  outline: 2px solid rgb(var(--focus-ring));
-  outline-offset: 3px;
-  border-radius: 6px;
+/* ============================================================
+   Public landing (components/landing). Brand book palette, scoped to
+   `.landing` so the app keeps its own tokens. Plan and contrast table:
+   docs/design/landing-redesign-2026-11/plan.md
+   ============================================================ */
+.landing {
+  color-scheme: dark;
+  /* Palette */
+  --l-midnight: 5 22 26; /* #05161A ground */
+  --l-ocean: 7 46 51; /* #072E33 raised surfaces */
+  --l-teal: 12 112 117; /* #0C7075 hairlines, structure */
+  --l-electric: 15 150 156; /* #0F969C primary fill (Midnight text) */
+  --l-electric-hover: 32 176 182;
+  --l-blue: 109 165 192; /* #6DA5C0 highlight, Declarado */
+  --l-slate: 41 77 97; /* #294D61 secondary surface */
+  --l-aqua-text: 60 192 198; /* accent text on Ocean */
+  --l-ink: 232 241 243;
+  --l-mist: 143 169 179;
+
+  /* Shared semantic tokens re-pointed, so @fondealo/ui adopts the palette. */
+  --surface-0: var(--l-midnight);
+  --surface-100: 8 33 38;
+  --surface-200: var(--l-ocean);
+  --surface-300: 12 58 64;
+  --line: 20 66 74;
+  --line-strong: 74 120 132;
+  --ink: var(--l-ink);
+  --ink-muted: var(--l-mist);
+  --ink-faint: 128 154 164;
+  --brand-fill: var(--l-electric);
+  --brand-hover: var(--l-electric-hover);
+  --on-brand: var(--l-midnight);
+  --brand-text: var(--l-aqua-text);
+  --brand-soft: 9 52 58;
+  --brand-line: var(--l-teal);
+  --focus-ring: 109 205 210;
+  --danger-text: 255 150 150;
+  --danger-soft: 52 22 28;
+  --bg-white: var(--l-ocean);
+
+  /* Motion */
+  --l-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --l-fast: 160ms;
+  --l-slow: 600ms;
+
+  background: rgb(var(--l-midnight));
+  color: rgb(var(--l-ink));
 }
 
-/* ---- Landing motion (components/landing). Every rule degrades to static,
-   visible content: without JS, with reduced motion and when printing. ---- */
+/* The logo keeps its own colours (asset unchanged, docs/brand/identity.md §4). */
+.landing .landing-logo {
+  --brand-fill: 52 211 153;
+  --mark-body: 37 78 166;
+  --orbit: 34 211 238;
+}
+
+.landing a:focus-visible,
+.landing summary:focus-visible,
+.landing button:focus-visible {
+  outline: 2px solid rgb(var(--focus-ring));
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
 html {
   scroll-padding-top: 5.5rem;
 }
 
-/* Signature move: headline lines rise from behind their baseline on load. */
-@keyframes landing-rise {
-  from {
-    transform: translateY(105%);
-  }
-  to {
-    transform: translateY(0);
+/* Alternate band: a half step lighter than the ground, no glow. */
+.l-band-alt {
+  background: rgb(6 28 33);
+}
+
+/* ---- Header: flat over the hero, a floating pill once the page scrolls. */
+.l-nav {
+  padding: 0 16px;
+  pointer-events: none;
+}
+.l-nav-bar {
+  pointer-events: auto;
+  height: 72px;
+  max-width: 1200px;
+  margin-top: 0;
+  padding: 0 16px;
+  border-radius: 18px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px transparent;
+  transition:
+    max-width 0.5s var(--l-ease),
+    height 0.5s var(--l-ease),
+    margin-top 0.5s var(--l-ease),
+    background-color 0.35s ease,
+    box-shadow 0.35s ease;
+}
+@media (min-width: 640px) {
+  .l-nav-bar {
+    padding: 0 24px;
   }
 }
-@keyframes landing-fade {
+.l-nav[data-scrolled] .l-nav-bar {
+  max-width: 1080px;
+  height: 60px;
+  margin-top: 12px;
+  padding: 0 10px 0 18px;
+  background: rgb(2 10 12 / 0.92);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.08),
+    0 18px 40px -16px rgb(0 0 0 / 0.7);
+  backdrop-filter: blur(14px);
+}
+
+/* Passport object */
+.passport {
+  border-radius: 28px;
+  background: linear-gradient(180deg, rgb(var(--l-ocean)) 0%, rgb(8 36 41) 100%);
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--l-teal) / 0.55),
+    0 40px 80px -40px rgb(0 0 0 / 0.8);
+}
+
+/* ---- "Por qué Fondealo": the panel takes the brand colour on hover. ---- */
+.why-card {
+  --ill-line: rgb(var(--l-mist) / 0.55);
+  --ill-accent: rgb(var(--l-aqua-text));
+  --ill-soft: rgb(var(--l-midnight) / 0.6);
+  --ill-panel: rgb(var(--l-midnight));
+}
+.why-panel {
+  position: relative;
+  background: rgb(var(--l-ocean) / 0.75);
+  box-shadow: inset 0 0 0 1px rgb(var(--l-teal) / 0.4);
+  transition:
+    background-color 0.45s var(--l-ease),
+    box-shadow 0.45s var(--l-ease),
+    transform 0.45s var(--l-ease);
+}
+/* Dither texture that rises with the colour. */
+.why-panel::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 45%;
+  background-image: radial-gradient(rgb(var(--l-ink) / 0.5) 1px, transparent 1.2px);
+  background-size: 7px 7px;
+  mask-image: linear-gradient(to top, black, transparent);
+  opacity: 0;
+  transition: opacity 0.45s var(--l-ease);
+  pointer-events: none;
+}
+.why-panel svg * {
+  transition:
+    stroke 0.45s var(--l-ease),
+    fill 0.45s var(--l-ease);
+}
+@media (hover: hover) {
+  .why-card:hover {
+    --ill-line: rgb(var(--l-ink) / 0.85);
+    --ill-accent: rgb(255 255 255);
+    --ill-soft: rgb(var(--l-midnight) / 0.18);
+    --ill-panel: rgb(var(--l-teal));
+  }
+  .why-card:hover .why-panel {
+    background-color: rgb(var(--l-electric));
+    box-shadow:
+      inset 0 0 0 1px rgb(var(--l-electric)),
+      0 30px 60px -30px rgb(var(--l-electric) / 0.7);
+    transform: translateY(-4px);
+  }
+  .why-card:hover .why-panel::after {
+    opacity: 0.35;
+  }
+}
+
+/* ---- Trust panels: a halftone render behind each principle. ---- */
+.l-trust-art {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgb(var(--l-aqua-text)), rgb(var(--l-teal)));
+  -webkit-mask: var(--art) no-repeat;
+  mask: var(--art) no-repeat;
+  -webkit-mask-size: auto 190px;
+  mask-size: auto 190px;
+  -webkit-mask-position: calc(100% + 28px) 0;
+  mask-position: calc(100% + 28px) 0;
+  opacity: 0.8;
+  transition:
+    opacity 0.45s var(--l-ease),
+    -webkit-mask-size 0.6s var(--l-ease),
+    mask-size 0.6s var(--l-ease),
+    -webkit-mask-position 0.6s var(--l-ease),
+    mask-position 0.6s var(--l-ease);
+}
+/* Keep titles legible over the art on the dark panels. */
+.l-trust:not([data-on])::before {
+  content: '';
+  position: absolute;
+  inset: 62% 0 0;
+  background: linear-gradient(to bottom, transparent, rgb(var(--l-ocean) / 0.9) 75%);
+  pointer-events: none;
+}
+.l-trust[data-on] .l-trust-art {
+  background: linear-gradient(160deg, rgb(var(--l-electric)), rgb(var(--l-ocean)));
+  opacity: 0.9;
+}
+@media (min-width: 1024px) {
+  .l-trust-art {
+    -webkit-mask-size: auto 56%;
+    mask-size: auto 56%;
+    -webkit-mask-position: 50% 38%;
+    mask-position: 50% 38%;
+    opacity: 1;
+  }
+  .l-trust[data-on] .l-trust-art {
+    -webkit-mask-size: auto 72%;
+    mask-size: auto 72%;
+    -webkit-mask-position: 104% 12%;
+    mask-position: 104% 12%;
+    opacity: 1;
+  }
+}
+
+/* ---- Hero entrance: one orchestrated sequence, plays once. ---- */
+@keyframes l-rise {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(14px);
   }
   to {
     opacity: 1;
     transform: none;
   }
 }
-.landing-rise {
-  animation: landing-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
-  animation-delay: calc(var(--i, 0) * 110ms);
+@keyframes l-line {
+  from {
+    transform: translateY(102%);
+  }
+  to {
+    transform: none;
+  }
 }
-.landing-fade {
-  animation: landing-fade 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
-  animation-delay: calc(240ms + var(--i, 0) * 80ms);
+@keyframes l-globe {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.l-line {
+  display: block;
+  animation: l-line 0.85s var(--l-ease) both;
+  animation-delay: calc(var(--i, 0) * 120ms);
+}
+.l-rise {
+  animation: l-rise var(--l-slow) var(--l-ease) both;
+  animation-delay: calc(260ms + var(--i, 0) * 90ms);
+}
+.l-globe {
+  animation: l-globe 1.2s var(--l-ease) 0.1s both;
+}
+.l-panel:not([hidden]) {
+  animation: l-rise 0.4s var(--l-ease) both;
 }
 
-/* Scroll entrances, armed only once reveal-motion.tsx runs. */
-.reveal-ready .landing [data-reveal].is-visible {
-  transition:
-    opacity 0.6s ease-out,
-    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
-  transition-delay: calc(var(--i, 0) * 70ms);
-}
+/* ---- Scroll: progressive reveal, armed only once reveal-motion.tsx runs. */
 .reveal-ready .landing [data-reveal]:not(.is-visible) {
   opacity: 0;
-  transform: translateY(18px);
+  transform: translateY(16px);
+}
+.reveal-ready .landing [data-reveal].is-visible {
+  transition:
+    opacity 0.55s ease-out,
+    transform 0.6s var(--l-ease);
+  transition-delay: calc(var(--i, 0) * 80ms);
 }
 
-/* Hero scene: fade the stage edges so the 3D signals never end in a hard cut. */
-.scene-canvas {
-  -webkit-mask-image: radial-gradient(ellipse 52% 52% at 50% 50%, black 58%, transparent 100%);
-  mask-image: radial-gradient(ellipse 52% 52% at 50% 50%, black 58%, transparent 100%);
-}
-
-/* Access network: signals travel along a link while access is granted. */
-@keyframes network-flow {
-  to {
-    stroke-dashoffset: -20;
-  }
-}
-.network-flow {
-  animation: network-flow 1.4s linear infinite;
-}
-
-/* Reading progress: a thin brand line driven by scroll, where supported. */
-.landing-progress {
+/* FAQ disclosure */
+.landing details > summary::-webkit-details-marker {
   display: none;
 }
-@keyframes landing-progress {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
+.l-faq-icon {
+  transition: transform var(--l-fast) var(--l-ease);
 }
-@supports (animation-timeline: scroll()) {
-  .landing-progress {
-    display: block;
-    position: fixed;
-    inset: 0 0 auto 0;
-    z-index: 50;
-    height: 3px;
-    background: rgb(var(--brand-fill));
-    transform-origin: 0 50%;
-    animation: landing-progress linear both;
-    animation-timeline: scroll(root);
-  }
+.landing details[open] .l-faq-icon {
+  transform: rotate(45deg);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .landing-rise,
-  .landing-fade {
+  html {
+    scroll-behavior: auto;
+  }
+  .l-line,
+  .l-rise,
+  .l-globe,
+  .l-panel:not([hidden]) {
     animation: none !important;
   }
-  .landing-progress {
-    display: none !important;
+  .l-nav-bar,
+  .l-trust-art,
+  .why-panel,
+  .why-panel::after,
+  .why-panel svg *,
+  .l-faq-icon {
+    transition: none !important;
   }
-  .network-flow {
-    animation: none !important;
+  .why-card:hover .why-panel {
+    transform: none;
   }
   .reveal-ready .landing [data-reveal] {
     opacity: 1 !important;
@@ -526,5 +729,31 @@ html {
   .landing [data-reveal] {
     opacity: 1 !important;
     transform: none !important;
+  }
+}
+
+/* Business Readiness Check: each screen fades in. Used only behind
+   Tailwind's motion-safe:, so reduced-motion users get no animation. */
+@keyframes readiness-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Consent notice dialog: rises from the bottom on phones, fades in on larger
+   screens. Used only behind Tailwind's motion-safe:. */
+@keyframes consent-sheet {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }

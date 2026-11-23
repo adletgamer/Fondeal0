@@ -1,3 +1,5 @@
+'use client';
+
 import { Card } from '@fondealo/ui';
 import {
   SCORE_DEFAULT_PENALTY,
@@ -5,6 +7,7 @@ import {
   previewOnTimeGain,
   type Passport,
 } from '@fondealo/types';
+import { useAppTranslation } from './app-locale-provider';
 import { ShieldCheck, TrendingUp, XCircle } from './icons';
 
 /**
@@ -14,6 +17,7 @@ import { ShieldCheck, TrendingUp, XCircle } from './icons';
  * "underwriting factors": every number here is real and auditable.
  */
 export function ScoreBreakdown({ passport }: { passport: Passport }) {
+  const t = useAppTranslation();
   const nextGain = previewOnTimeGain(passport.score, passport.onTimeStreak);
 
   const rows = [
@@ -45,12 +49,16 @@ export function ScoreBreakdown({ passport }: { passport: Passport }) {
 
   return (
     <Card className="p-6">
-      <h3 className="text-lg font-medium text-ink">Cómo se mueve tu puntaje</h3>
+      <h3 className="text-lg font-medium text-ink">{t('Cómo se mueve tu puntaje')}</h3>
       <p className="mt-1 text-sm text-ink-muted">
-        Con tu puntaje actual ({passport.score}) y tu racha ({passport.onTimeStreak}), el próximo
-        pago a tiempo de un préstamo fondeado por un inversionista suma{' '}
-        <strong className="font-semibold text-brand-text">+{nextGain} puntos</strong>. Las subidas
-        se achican cerca de 1000; las penalidades son fijas.
+        {t(
+          'Con tu puntaje actual ({p0}) y tu racha ({p1}), el próximo pago a tiempo de un préstamo fondeado por un inversionista suma',
+          { p0: passport.score, p1: passport.onTimeStreak },
+        )}{' '}
+        <strong className="font-semibold text-brand-text">
+          {t('+{p0} puntos', { p0: nextGain })}
+        </strong>
+        . {t('Las subidas se achican cerca de 1000; las penalidades son fijas.')}
       </p>
       <ul className="mt-4 divide-y divide-line">
         {rows.map((r) => (
@@ -58,7 +66,7 @@ export function ScoreBreakdown({ passport }: { passport: Passport }) {
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-surface-200 text-ink-muted">
               <r.icon width={16} height={16} />
             </span>
-            <span className="flex-1 text-sm text-ink">{r.label}</span>
+            <span className="flex-1 text-sm text-ink">{t(r.label)}</span>
             <span className={`font-display text-sm font-semibold ${r.tone}`}>{r.value}</span>
           </li>
         ))}

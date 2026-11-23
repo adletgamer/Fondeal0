@@ -1,6 +1,6 @@
 # ADR-0006: Non-custodial value flow + SEP-10 wallet auth
 
-- **Status:** Accepted
+- **Status:** Superseded in part by [ADR-0015](0015-embedded-wallets-with-privy.md) (authentication and key custody: the app uses Privy embedded wallets, not SEP-10 with Freighter). The no-pooled-wallet rule still stands.
 - **Date:** 2026-08-25
 
 ## Context

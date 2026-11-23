@@ -12,10 +12,13 @@ Start here when reviewing the project. A document's existence is not evidence th
 | [Deployment and database](deployment-and-database.md) | Environment precedence, migrations and health checks |
 | [Risk register](risks.md) | Threats to trust, money and operations |
 | [Bounded x402 evidence acquisition](rfc/0003-evidence-acquisition-x402.md) | Experimental, server-only Testnet evidence acquisition; not wired to an admin action |
+| [Pollar authentication and Stellar wallets](rfc/0004-pollar-auth-and-stellar-wallets.md) | Exploration of a Privy replacement, server-session design and a staged Testnet pilot; not enabled in the app |
+| [Business economic profiles and ES/EN dashboards](rfc/0005-business-financing-profile-and-app-locales.md) | Self-reported cash-flow onboarding, owner/role boundaries, additive migration and app language preference |
 | [ADRs](adr/) | Durable architecture decisions and trade-offs |
 | [KYB evidence boundary](adr/0010-kyb-evidence-boundary.md) | Declaration-only intake, provider failure handling and upload gate |
 | [Admin back-office and decision authority](adr/0011-admin-back-office-and-decision-authority.md) | Privilege planes, who decides KYB, increments for `apps/admin` |
 | [Contract initialization, roles and funds safety](adr/0012-contract-initialization-roles-and-funds-safety.md) | Pre-Testnet contract hardening and its consequences |
+| [One production database](adr/0017-single-production-database.md) | Admin reads the web production database through its own least-privilege role; startup guard and runbook |
 | [Current Testnet deployment](../deployments/README.md) | Which contract ids are current and which are deprecated |
 | [Testnet deployment](testnet-deployment.md) | Deploy, wire and verify the contracts on Stellar Testnet; known gaps |
 | [KYB policy v1 (draft, Spanish)](kyb/policy-v1.md) | What a reviewer must confirm, accepted sources, reason codes; awaiting owner approval |

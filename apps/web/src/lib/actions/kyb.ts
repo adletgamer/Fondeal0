@@ -22,6 +22,7 @@ export type KybResult =
   | { ok: false; error: string };
 
 const kybSchema = z.object({
+  locale: z.enum(['es', 'en']).default('es'),
   legalName: z.string().trim().min(2, 'Ingresa la razón social').max(120),
   country: z.string().refine((c) => Boolean(findCountry(c)), 'Selecciona un país'),
   taxId: z.string().transform(normalizeTaxId),
@@ -77,6 +78,7 @@ export async function submitKyb(_prev: KybResult | null, formData: FormData): Pr
   if (!parsed.success)
     return { ok: false, error: parsed.error.issues[0]?.message ?? 'Datos no válidos' };
   const d = parsed.data;
+  const consentVersion = d.locale === 'en' ? `${CONSENT_VERSION}-en` : CONSENT_VERSION;
 
   const country = findCountry(d.country)!;
   if (!country.pattern.test(d.taxId)) {
@@ -168,7 +170,7 @@ export async function submitKyb(_prev: KybResult | null, formData: FormData): Pr
           providerRef,
           idempotencyKey: d.idempotencyKey,
           consentAt: new Date(),
-          consentVersion: CONSENT_VERSION,
+          consentVersion,
           fields: {
             documentsDeclared: [...new Set(d.docs)],
             representativeName: d.representativeName,
@@ -196,6 +198,9 @@ export async function submitKyb(_prev: KybResult | null, formData: FormData): Pr
         ),
       );
       await tx.providerCheck.create({
+        // Sandbox intake does not use experimental acquisition fields. Avoid
+        // RETURNING every schema column when saving this independent check.
+        select: { id: true },
         data: {
           businessId: business.id,
           kybSubmissionId: submission.id,
@@ -219,7 +224,7 @@ export async function submitKyb(_prev: KybResult | null, formData: FormData): Pr
             kybSubmissionId: submission.id,
             actorPrivyUserId: session.privyUserId,
             action: 'ConsentRecorded',
-            metadata: { version: CONSENT_VERSION },
+            metadata: { version: consentVersion, locale: d.locale },
           },
           {
             businessId: business.id,
@@ -278,12 +283,18 @@ export async function submitKyb(_prev: KybResult | null, formData: FormData): Pr
       };
     }
     const code = (err as { code?: unknown }).code;
+    const unavailable = ['P1001', 'P1002', 'P1008', 'P1017', 'P2024'].includes(String(code));
+    const schemaUnavailable = ['P2021', 'P2022'].includes(String(code));
     console.error('[submitKyb] persistence unavailable', {
       code: typeof code === 'string' && /^P\d{4}$/.test(code) ? code : 'UNKNOWN',
     });
     return {
       ok: false,
-      error: 'No pudimos guardar tu solicitud. Inténtalo de nuevo en un momento.',
+      error: unavailable
+        ? 'La base de datos no está disponible. Tu solicitud no se guardó. Inténtalo de nuevo más tarde.'
+        : schemaUnavailable
+          ? 'El registro de solicitudes no está disponible temporalmente. Tu solicitud no se guardó.'
+          : 'No pudimos guardar tu solicitud. Inténtalo de nuevo en un momento.',
     };
   }
 }

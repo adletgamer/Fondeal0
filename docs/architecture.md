@@ -14,7 +14,7 @@ This document translates `research.md` into a concrete system design. It is inte
 1. **Own the credit-identity layer, compose everything else.** We build the Business Passport and Reputation Score. We integrate Blend (lending), Reflector (pricing), DeFindex (idle-liquidity yield), USDC-via-SAC (settlement). Composability is a product and a prize strategy.
 2. **Hybrid on/off-chain by default.** On-chain: verifiable facts, hashes, score, counters. Off-chain (Postgres): PII, KYB documents, opportunity descriptions, UX metadata. Never put PII on-chain.
 3. **Standards over bespoke.** SEP-10 for auth, SEP-12-shaped API for KYB, SAC for USDC. This buys interoperability and reviewer trust.
-4. **Non-custodial where possible.** Value moves through contracts and user-signed transactions, not a Fondealo hot wallet, to shrink regulatory blast radius.
+4. **No Fondealo hot wallet.** Value moves through contracts and user-authorised transactions from each user's Privy embedded wallet ([ADR-0015](adr/0015-embedded-wallets-with-privy.md)), never through a pooled Fondealo wallet.
 5. **Deterministic, transparent, open-source contracts.** Score logic must be auditable and reproducible; no hidden weights.
 6. **TTL is a subsystem.** Persistent reputation entries are kept alive deliberately; archival is designed for, not discovered in production.
 
@@ -39,7 +39,7 @@ This document translates `research.md` into a concrete system design. It is inte
 ```
 
 - **Frontend + Server Actions** orchestrate reads/writes, build & submit Soroban transactions, and index events into Postgres.
-- **Wallets** hold keys; users sign SEP-10 login and every value transaction. Fondealo never holds business/investor private keys.
+- **Wallets** are Privy embedded Stellar wallets created at sign-in ([ADR-0015](adr/0015-embedded-wallets-with-privy.md)). Privy manages the keys; Fondealo stores only the public address and role, and cannot sign for a user (no session signers or server wallets).
 - **Soroban contracts** are the source of truth for Passport, score, and escrowed loan state.
 - **Postgres** is a fast, queryable **projection/index** of on-chain state plus off-chain PII/metadata. On-chain remains authoritative for anything trust-bearing.
 

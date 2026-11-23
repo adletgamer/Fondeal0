@@ -18,11 +18,13 @@ const approved = {
     decidedBy: 'reviewer-1',
     maxPrincipalStroops: 2_000_000_000n,
     maxTermDays: 180,
+    maxAprBps: 1800,
     expiresAt: new Date('2026-11-11T00:00:00Z'),
   },
   passport: { kybStatus: 'Accepted' as const, dataHash: '0xabc' },
   amountStroops: 1_000_000_000n,
   termDays: 90,
+  aprBps: 1800,
   now,
 };
 
@@ -57,5 +59,9 @@ describe('business financing eligibility', () => {
     ).toBe(false);
     expect(canRequestFinancing({ ...approved, amountStroops: 3_000_000_000n })).toBe(false);
     expect(canRequestFinancing({ ...approved, termDays: 181 })).toBe(false);
+    expect(canRequestFinancing({ ...approved, aprBps: 1801 })).toBe(false);
+    expect(
+      canRequestFinancing({ ...approved, decision: { ...approved.decision, maxAprBps: null } }),
+    ).toBe(false);
   });
 });

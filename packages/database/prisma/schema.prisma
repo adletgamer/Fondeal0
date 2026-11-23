@@ -33,6 +33,18 @@ enum UnderwritingStatus {
   Declined
 }
 
+enum PassportIssuanceStatus {
+  Pending
+  Approved
+  ReadyToSign
+  Submitted
+  Confirmed
+  Reconciled
+  Failed
+  Retrying
+  ManualReview
+}
+
 enum RiskBand {
   A
   B
@@ -85,11 +97,82 @@ model Business {
   verificationAuditEvents VerificationAuditEvent[]
   underwritingDecisions   UnderwritingDecision[]
   kybDecisions            KybDecision[]
+  passportIssuance        PassportIssuance?
   opportunities           Opportunity[]
   passport                PassportProjection?
+  financingProfile        BusinessFinancingProfile?
+  profileEvents           BusinessProfileEvent[]
 
   @@unique([country, taxId])
   @@index([country])
+}
+
+enum CashFlowType {
+  B2B_RECEIVABLES
+  RECURRING_REVENUE
+  OPERATING_REVENUE
+  PRE_REVENUE
+}
+
+enum FinancingUseCase {
+  INVOICE_ADVANCE
+  WORKING_CAPITAL
+  INVENTORY_OR_PO
+  GROWTH_CAPITAL
+  OTHER
+}
+
+enum RequestedAmountBand {
+  UP_TO_10K
+  FROM_10K_TO_50K
+  FROM_50K_TO_100K
+  OVER_100K
+}
+
+enum PreferredTermBand {
+  UP_TO_30_DAYS
+  DAYS_31_TO_90
+  DAYS_91_TO_180
+  OVER_180_DAYS
+}
+
+enum B2bShareBand {
+  LESS_THAN_HALF
+  HALF_OR_MORE
+  ALL
+}
+
+/// Self-reported economic profile. Never proof of KYB, risk or financing approval.
+model BusinessFinancingProfile {
+  businessId          String               @id
+  business            Business             @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  primaryCashFlowType CashFlowType
+  financingUseCase    FinancingUseCase?
+  requestedAmountBand RequestedAmountBand?
+  preferredTermBand   PreferredTermBand?
+  b2bShareBand        B2bShareBand?
+  profileVersion      String
+  completedAt         DateTime?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+}
+
+enum BusinessProfileEventType {
+  Saved
+  Viewed
+  DeletionRequested
+}
+
+/// Append-only history for profile-only businesses, which have no KYB submission yet.
+model BusinessProfileEvent {
+  id               String                   @id @default(cuid())
+  businessId       String
+  business         Business                 @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  actorPrivyUserId String
+  action           BusinessProfileEventType
+  createdAt        DateTime                 @default(now())
+
+  @@index([businessId, action, createdAt])
 }
 
 /// A logged-in wallet. Identity is anchored to `privyUserId` (verified
@@ -248,8 +331,10 @@ model UnderwritingDecision {
   decidedBy           String?
   maxPrincipalStroops BigInt?
   maxTermDays         Int?
+  maxAprBps           Int?
   expiresAt           DateTime?
   createdAt           DateTime           @default(now())
+  passportIssuances   PassportIssuance[]
 
   @@index([businessId, createdAt])
   @@index([kybSubmissionId])
@@ -333,6 +418,187 @@ model ScoreEvent {
   @@index([business])
 }
 
+/// One cursor per network and contract. Gaps must stop ingestion, never advance it.
+model ChainCheckpoint {
+  id             String   @id @default(cuid())
+  network        String
+  contractId     String
+  nextLedger     BigInt
+  auditOffset    Int      @default(0)
+  cursor         String?
+  leaseOwner     String?
+  leaseUntil     DateTime?
+  updatedAt      DateTime @updatedAt
+
+  @@unique([network, contractId])
+}
+
+/// Immutable raw event archive and processing/dead-letter state.
+model ChainEvent {
+  id             String   @id
+  network        String
+  contractId     String
+  txHash         String
+  eventPosition  String
+  ledger         BigInt
+  topic          String
+  payload        Json
+  status         String   @default("Pending")
+  attempts       Int      @default(0)
+  errorCode      String?
+  createdAt      DateTime @default(now())
+  processedAt    DateTime?
+
+  @@unique([network, contractId, txHash, eventPosition])
+  @@index([status, ledger])
+  @@index([network, contractId, ledger])
+}
+
+model ChainOpportunity {
+  id                 String   @id
+  network            String
+  contractId         String
+  opportunityId      String
+  business           String
+  principalStroops   String
+  collateralStroops  String
+  fundedStroops      String   @default("0")
+  repaidStroops      String   @default("0")
+  aprBps             Int
+  termDays           Int
+  status             String
+  dueAt              BigInt   @default(0)
+  lastLedger         BigInt
+  lastTxHash         String
+  updatedAt          DateTime @updatedAt
+
+  @@unique([network, contractId, opportunityId])
+  @@index([network, status])
+  @@index([business])
+}
+
+model ChainPosition {
+  id                String   @id
+  network           String
+  contractId        String
+  opportunityId     String
+  investor          String
+  contributedStroops String  @default("0")
+  lastLedger        BigInt
+  lastTxHash        String
+
+  @@unique([network, contractId, opportunityId, investor])
+  @@index([network, investor])
+}
+
+/// One confirmed financial contract event; amounts remain integer token units.
+model ChainCashFlow {
+  id             String   @id
+  network        String
+  contractId     String
+  opportunityId  String
+  kind           String
+  actor          String?
+  amountStroops  String
+  ledger         BigInt
+  txHash         String
+
+  @@index([network, contractId, opportunityId, ledger])
+  @@index([network, actor])
+}
+
+model ChainPassport {
+  id            String   @id
+  network       String
+  contractId    String
+  business      String
+  passportId    String
+  kybStatus     String
+  status        String
+  score         Int
+  riskBand      String
+  loansTotal    Int
+  loansRepaid   Int
+  onTimeStreak  Int
+  dataHash      String
+  lastLedger    BigInt
+  lastTxHash    String
+  /// Current contract read time. lastLedger/lastTxHash identify the last archived event, not the snapshot's historical state.
+  observedAt    DateTime?
+  updatedAt     DateTime @updatedAt
+
+  @@unique([network, contractId, business])
+}
+
+model ChainCredential {
+  id           String   @id
+  network      String
+  contractId   String
+  business     String
+  kind         String
+  status       String
+  expiresAt    BigInt?
+  observedAt   DateTime?
+  lastLedger   BigInt
+  lastTxHash   String
+
+  @@unique([network, contractId, business, kind])
+  @@index([status, expiresAt])
+}
+
+model ChainScoreEvent {
+  id           String   @id
+  network      String
+  contractId   String
+  business     String
+  loanId       String?
+  escrowContract String?
+  scoreBefore  Int?
+  scoreAfter   Int
+  ledger       BigInt
+  txHash       String
+
+  @@index([network, business, ledger])
+}
+
+model ChainMismatchAlert {
+  id           String   @id
+  network      String
+  contractId   String
+  subject      String
+  field        String
+  projected    String
+  onchain      String
+  status       String   @default("Open")
+  firstSeenAt  DateTime @default(now())
+  lastSeenAt   DateTime @updatedAt
+
+  @@unique([network, contractId, subject, field])
+  @@index([status, lastSeenAt])
+}
+
+model ReputationReconciliation {
+  id             String   @id
+  network        String
+  escrowContract String
+  loanId         String
+  business       String
+  outcome        String
+  status         String   @default("Pending")
+  settlementTx   String
+  retryTx         String?
+  signedXdr       String?
+  leaseOwner      String?
+  leaseUntil      DateTime?
+  attempts        Int      @default(0)
+  nextAttemptAt   DateTime @default(now())
+  lastErrorCode   String?
+  updatedAt       DateTime @updatedAt
+
+  @@unique([network, escrowContract, loanId])
+  @@index([status, nextAttemptAt])
+}
+
 enum LedgerKind {
   Grant
   Deposit
@@ -390,6 +656,11 @@ model WaitlistEntry {
   email          String          @unique
   profile        WaitlistProfile
   country        WaitlistCountry
+  /// The contact person's own name as typed (NFC, trimmed). Null for rows
+  /// created before it was collected; never guessed. Not the company name.
+  fullName       String?
+  /// Language of the form, used for the acknowledgement email.
+  locale         String?
   companyName    String?
   interviewOptIn Boolean         @default(false)
   consentVersion String
@@ -400,13 +671,89 @@ model WaitlistEntry {
   unsubscribedAt DateTime?
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
+  welcomeEmail   WaitlistEmail?
+
+  /// Business Readiness Check (/diagnostico-empresarial). Set only when the
+  /// visitor registers from the diagnostic with consent; null otherwise. A
+  /// self-assessment, never a verification, score or eligibility decision.
+  readinessSegment      ReadinessSegment?
+  readinessStartupStage ReadinessStartupStage?
+  /// Categorical answer codes only, keyed by dimension (see apps/web
+  /// src/lib/readiness). Recomputed on the server before it is stored.
+  readinessAnswers      Json?
+  readinessBand         ReadinessBand?
+  readinessVersion      String?
+
+  /// Campaign labels from the landing URL, validated and capped server-side.
+  utmSource   String?
+  utmMedium   String?
+  utmCampaign String?
+  utmContent  String?
+  utmTerm     String?
+  /// Path only (no query string or host).
+  landingPath String?
 
   @@index([ipHash, createdAt])
   @@index([profile])
+  @@index([createdAt])
+  @@index([utmCampaign])
+}
+
+enum ReadinessSegment {
+  Startup
+  Business
+}
+
+enum ReadinessStartupStage {
+  PreIncorporation
+  PreSeed
+  Revenue
+}
+
+enum ReadinessBand {
+  ToOrganize
+  Consolidating
+  Structured
+}
+
+/// Where a transactional email stands. `Sent` means the provider accepted it;
+/// only a provider webhook moves it to `Delivered` or `Bounced`.
+enum WaitlistEmailStatus {
+  Pending
+  Sent
+  Failed
+  Delivered
+  Bounced
+}
+
+/// Outbox for the one welcome email of a new waitlist entry. Created in the
+/// same transaction as the entry, so a registration is never lost because the
+/// provider is down, and sent at most once (unique entry, idempotency key).
+/// Sending it does not verify the address.
+model WaitlistEmail {
+  id                String              @id @default(cuid())
+  entryId           String              @unique
+  entry             WaitlistEntry       @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  status            WaitlistEmailStatus @default(Pending)
+  attempts          Int                 @default(0)
+  nextAttemptAt     DateTime?           @default(now())
+  /// Short lease so two workers never send the same row at once.
+  lockedUntil       DateTime?
+  providerMessageId String?             @unique
+  /// Short, non-sensitive reason (HTTP status or error class).
+  lastError         String?
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  bouncedAt         DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  @@index([status, nextAttemptAt])
 }
 
 /// Back-office roles. A person may hold several (docs/adr/0011-admin-back-office-and-decision-authority.md).
 enum StaffRole {
+  Owner
   Reviewer
   Approver
   Admin
@@ -422,8 +769,12 @@ enum StaffStatus {
 /// no back-office access unless it maps to an Active row here.
 model StaffMember {
   id          String      @id @default(cuid())
-  /// The Privy user id from the verified access token (`sub`), never an email.
-  privyUserId String      @unique
+  /// Legacy staff identity. Admin authentication never accepts Privy tokens.
+  privyUserId String?     @unique
+  authUserId  String?     @unique
+  authUser    User?       @relation(fields: [authUserId], references: [id], onDelete: Restrict)
+  personId    String?
+  person      AdminPerson? @relation(fields: [personId], references: [id], onDelete: Restrict)
   /// For display and notices only. Never used to authorize.
   email       String
   roles       StaffRole[]
@@ -438,6 +789,131 @@ model StaffMember {
   decisionsPrepared KybDecision[] @relation("KybDecisionPreparer")
 
   @@index([status])
+  @@index([personId])
+}
+
+/// A human, distinct from one or more login accounts. Maker-checker compares this ID.
+model AdminPerson {
+  id        String        @id @default(cuid())
+  status    StaffStatus   @default(Active)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  accounts  StaffMember[]
+}
+
+/// Better Auth's models use exclusive AdminAuth* table names in the shared schema.
+model User {
+  id               String           @id
+  name             String
+  email            String           @unique
+  emailVerified    Boolean          @default(false)
+  image            String?
+  twoFactorEnabled Boolean          @default(false)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  sessions         Session[]
+  accounts         Account[]
+  factors          TwoFactor[]
+  staff            StaffMember?
+  invitation       AdminInvitation?
+
+  @@map("AdminAuthUser")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("AdminAuthSession")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("AdminAuthAccount")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("AdminAuthVerification")
+}
+
+model TwoFactor {
+  id                      String    @id
+  secret                  String
+  backupCodes             String
+  userId                  String
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verified                Boolean   @default(false)
+  failedVerificationCount Int       @default(0)
+  lockedUntil             DateTime?
+
+  @@index([userId])
+  @@map("AdminAuthTwoFactor")
+}
+
+model RateLimit {
+  id          String @id
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+
+  @@map("AdminAuthRateLimit")
+}
+
+model AdminInvitation {
+  id         String    @id @default(cuid())
+  authUserId String    @unique
+  authUser   User      @relation(fields: [authUserId], references: [id], onDelete: Restrict)
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+}
+
+/// Unique singleton fences concurrent first-owner bootstrap attempts.
+model AdminBootstrap {
+  id          Int      @id
+  completedAt DateTime @default(now())
+}
+
+model AdminAuthAudit {
+  id         String   @id @default(cuid())
+  authUserId String?
+  action     String
+  metadata   Json     @default("{}")
+  createdAt  DateTime @default(now())
+
+  @@index([authUserId, createdAt])
 }
 
 enum KybDecisionKind {
@@ -489,9 +965,52 @@ model KybDecision {
   idempotencyKey       String          @unique
   decidedAt            DateTime        @default(now())
   expiresAt            DateTime?
+  passportIssuances    PassportIssuance[]
 
   @@index([kybSubmissionId, decidedAt])
   @@index([businessId, decidedAt])
+}
+
+/// Durable issuance outbox. One business can have only one on-chain Passport.
+/// A row is not evidence of issuance until Reconciled and a chain read agrees.
+model PassportIssuance {
+  id                     String                 @id @default(cuid())
+  businessId             String                 @unique
+  business               Business               @relation(fields: [businessId], references: [id])
+  kybDecisionId          String
+  kybDecision            KybDecision            @relation(fields: [kybDecisionId], references: [id])
+  underwritingDecisionId String
+  underwritingDecision   UnderwritingDecision   @relation(fields: [underwritingDecisionId], references: [id])
+  status                 PassportIssuanceStatus @default(Pending)
+  contractId             String?
+  networkPassphrase      String?
+  transactionHash        String?                @unique
+  signedXdr              String?
+  retryCount             Int                    @default(0)
+  nextAttemptAt          DateTime                @default(now())
+  leaseOwner             String?
+  leaseUntil             DateTime?
+  lastErrorCode          String?
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
+  events                 PassportIssuanceEvent[]
+
+  @@index([status, nextAttemptAt])
+}
+
+/// Append-only lifecycle trace. No KYB documents or private keys.
+model PassportIssuanceEvent {
+  id          String           @id @default(cuid())
+  issuanceId  String
+  issuance    PassportIssuance @relation(fields: [issuanceId], references: [id])
+  fromStatus  PassportIssuanceStatus?
+  toStatus    PassportIssuanceStatus
+  reasonCode  String
+  actor       String
+  txHash      String?
+  createdAt   DateTime         @default(now())
+
+  @@index([issuanceId, createdAt])
 }
 
 /// Append-only record of staff access changes and sensitive reads (bootstrap,

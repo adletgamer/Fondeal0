@@ -1,0 +1,27 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../generated/contact"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("RESEARCH_CONTACT_DATABASE_URL")
+  directUrl = env("RESEARCH_CONTACT_DATABASE_URL_UNPOOLED")
+}
+
+/// Identifiable contact data is stored in a separate database, credentials and Prisma client.
+/// `participantRef` is an opaque ResearchParticipant ID. Never store KYB documents here.
+model ResearchContact {
+  id             String   @id @default(cuid())
+  participantRef String   @unique
+  email          String?
+  phone          String?
+  fullName       String?
+  preferredChannel String?
+  doNotContact   Boolean  @default(false)
+  retentionUntil DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  @@index([retentionUntil])
+  @@index([doNotContact])
+}

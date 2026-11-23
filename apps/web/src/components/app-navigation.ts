@@ -2,22 +2,30 @@ export type AppRole = 'Business' | 'Investor';
 
 export const APP_NAVIGATION = {
   Business: [
-    { href: '/business', label: 'Inicio' },
-    { href: '/business/new', label: 'Nueva solicitud' },
-    { href: '/business/passport', label: 'Pasaporte' },
-    { href: '/business/verify', label: 'Verificación' },
-    { href: '/business/datos', label: 'Mis datos' },
+    // Journey order: profile → verification → Passport. A new request is
+    // opened from the home journey once the Passport is active.
+    { href: '/business', label: 'Home' },
+    { href: '/business/onboarding', label: 'Business profile' },
+    { href: '/business/verify', label: 'Verification' },
+    { href: '/business/passport', label: 'Passport' },
+    { href: '/business/datos', label: 'My data' },
   ],
   Investor: [
-    { href: '/invest', label: 'Inicio' },
-    { href: '/invest/market', label: 'Mercado' },
-    { href: '/invest/positions', label: 'Posiciones' },
+    { href: '/invest', label: 'Home' },
+    { href: '/invest/market', label: 'Market' },
+    { href: '/invest/positions', label: 'Positions' },
   ],
 } as const;
 
 /** Detail pages inherit the nearest product destination in the single app nav. */
 export function activeAppHref(role: AppRole, pathname: string): string | null {
-  if (role === 'Business' && pathname.startsWith('/business/loans/')) return '/business';
+  if (
+    role === 'Business' &&
+    (pathname.startsWith('/business/loans/') ||
+      pathname === '/business/new' ||
+      pathname.startsWith('/business/new/'))
+  )
+    return '/business';
   if (role === 'Investor' && pathname.startsWith('/invest/opportunity/')) return '/invest/market';
   const exact = APP_NAVIGATION[role].find(({ href }) => pathname === href);
   if (exact) return exact.href;

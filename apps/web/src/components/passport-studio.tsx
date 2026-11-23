@@ -15,6 +15,7 @@ import {
   type PassportPresetId,
   type PassportTheme,
 } from '@/lib/passport-theme';
+import { useAppTranslation } from './app-locale-provider';
 import { PassportV2 } from './passport-v2';
 import { Lock } from './icons';
 
@@ -44,6 +45,7 @@ export function PassportStudio({
   explorerUrl?: string;
   initialTheme: PassportTheme;
 }) {
+  const t = useAppTranslation();
   const [state, formAction, pending] = useActionState(savePassportTheme, initialState);
   const [theme, setTheme] = useState<PassportTheme>(initialTheme);
   const [saved, setSaved] = useState<PassportTheme>(initialTheme);
@@ -84,7 +86,7 @@ export function PassportStudio({
         <summary
           className={`flex cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-medium text-ink [&::-webkit-details-marker]:hidden ${focusRing}`}
         >
-          Personalizar apariencia
+          {t('Personalizar apariencia')}
           <span
             className="text-ink-faint transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-open:rotate-45 motion-reduce:transition-none"
             aria-hidden
@@ -95,7 +97,9 @@ export function PassportStudio({
 
         <div className="border-t border-line px-4 pb-4 pt-4">
           <p className="text-sm text-ink-muted">
-            Cambia solo los colores y el patrón de la parte superior. La vista previa es inmediata.
+            {t(
+              'Cambia solo los colores y el patrón de la parte superior. La vista previa es inmediata.',
+            )}
           </p>
 
           <form action={formAction} className="mt-4 space-y-5">
@@ -104,7 +108,7 @@ export function PassportStudio({
             <input type="hidden" name="pattern" value={theme.pattern} />
 
             <fieldset>
-              <legend className="text-xs font-medium text-ink-muted">Tema de color</legend>
+              <legend className="text-xs font-medium text-ink-muted">{t('Tema de color')}</legend>
               <div className="mt-2 grid grid-cols-3 gap-2">
                 {[
                   ...PASSPORT_PRESETS.map((p) => ({
@@ -132,7 +136,7 @@ export function PassportStudio({
                         className="h-8 w-8 rounded-full"
                         style={{ background: swatchGradient(p.id, theme.accent) }}
                       />
-                      <span className="text-xs font-medium text-ink">{p.label}</span>
+                      <span className="text-xs font-medium text-ink">{t(p.label)}</span>
                     </button>
                   );
                 })}
@@ -143,7 +147,7 @@ export function PassportStudio({
               <div className="flex items-center gap-3 rounded-xl border border-line bg-surface-200 p-3">
                 <input
                   type="color"
-                  aria-label="Elegir un color de acento propio"
+                  aria-label={t('Elegir un color de acento propio')}
                   value={isHexColor(theme.accent) ? theme.accent : '#22d3ee'}
                   onChange={(e) =>
                     setTheme((t) => ({ ...t, accent: e.target.value.toLowerCase() }))
@@ -152,7 +156,7 @@ export function PassportStudio({
                 />
                 <div className="flex-1">
                   <label className="text-xs font-medium text-ink-muted" htmlFor="accent-hex">
-                    Color de acento
+                    {t('Color de acento')}
                   </label>
                   <input
                     id="accent-hex"
@@ -171,7 +175,7 @@ export function PassportStudio({
             ) : null}
 
             <fieldset>
-              <legend className="text-xs font-medium text-ink-muted">Patrón</legend>
+              <legend className="text-xs font-medium text-ink-muted">{t('Patrón')}</legend>
               <div className="mt-2 inline-flex rounded-xl border border-line bg-surface-200 p-1">
                 {PASSPORT_PATTERNS.map((p) => (
                   <button
@@ -187,7 +191,7 @@ export function PassportStudio({
                         : 'text-ink-muted hover:text-ink',
                     ].join(' ')}
                   >
-                    {PATTERN_LABEL[p]}
+                    {t(PATTERN_LABEL[p])}
                   </button>
                 ))}
               </div>
@@ -195,23 +199,23 @@ export function PassportStudio({
 
             <div className="flex flex-wrap items-center gap-3">
               <Button type="submit" disabled={pending || !dirty || customInvalid}>
-                {pending ? 'Guardando…' : 'Guardar apariencia'}
+                {t(pending ? 'Guardando…' : 'Guardar apariencia')}
               </Button>
               <button
                 type="button"
                 onClick={() => setTheme(DEFAULT_PASSPORT_THEME)}
                 className={`rounded text-sm font-medium text-ink-muted underline-offset-2 hover:text-ink hover:underline ${focusRing}`}
               >
-                Restablecer
+                {t('Restablecer')}
               </button>
             </div>
             <div aria-live="polite" className="text-xs">
               {customInvalid ? (
-                <p className="text-danger-text">Ingresa un color válido, como #22d3ee.</p>
+                <p className="text-danger-text">{t('Ingresa un color válido, como #22d3ee.')}</p>
               ) : null}
-              {state && !state.ok ? <p className="text-danger-text">{state.error}</p> : null}
+              {state && !state.ok ? <p className="text-danger-text">{t(state.error)}</p> : null}
               {state && state.ok && !dirty ? (
-                <p className="text-brand-text">{state.message}</p>
+                <p className="text-brand-text">{t(state.message)}</p>
               ) : null}
             </div>
           </form>
@@ -221,10 +225,12 @@ export function PassportStudio({
               <Lock width={14} height={14} />
             </span>
             <p className="text-xs text-ink-muted">
-              <strong className="font-semibold text-ink">El estilo no cambia los datos.</strong> Los
-              colores no modifican el estado KYB, el puntaje ni el historial. La tarjeta indica de
-              dónde vienen sus datos; un registro en Testnet por sí solo no prueba una revisión KYB
-              independiente.
+              <strong className="font-semibold text-ink">
+                {t('El estilo no cambia los datos.')}
+              </strong>{' '}
+              {t(
+                'Los colores no modifican el estado KYB, el puntaje ni el historial. La tarjeta indica de dónde vienen sus datos; un registro en Testnet por sí solo no prueba una revisión KYB independiente.',
+              )}
             </p>
           </div>
         </div>
