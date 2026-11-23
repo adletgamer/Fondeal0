@@ -5,11 +5,11 @@ import { cn } from '@fondealo/ui';
 import { Icon3D } from '@/components/brand/icon-3d';
 import { content, type LayerId, type Locale, type RecipientId } from './content';
 
-const LAYER_ORDER: LayerId[] = ['identity', 'activity', 'finance'];
+const LAYER_ORDER: LayerId[] = ['identity', 'compliance', 'financial', 'operations', 'growth'];
 
 const INITIAL: Record<RecipientId, LayerId[]> = {
-  fund: ['identity', 'activity'],
-  lender: ['identity'],
+  fund: ['identity', 'operations', 'growth'],
+  lender: ['identity', 'compliance', 'financial'],
   accelerator: [],
 };
 

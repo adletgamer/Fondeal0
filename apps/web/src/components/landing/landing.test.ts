@@ -95,8 +95,10 @@ describe.each([
   });
 
   it('stays short: a landing, not a manual', () => {
+    // Counts the waitlist form too. Raised from 700 when "Cómo funciona" and
+    // the MYPE / startup block were added (ADR-0013 alignment).
     const words = page.text.split(' ').filter(Boolean).length;
-    expect(words).toBeLessThan(700);
+    expect(words).toBeLessThan(850);
   });
 });
 

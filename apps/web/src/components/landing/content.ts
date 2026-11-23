@@ -8,13 +8,18 @@
  */
 
 export type Locale = 'es' | 'en';
-export type LayerId = 'identity' | 'activity' | 'finance';
-export type SignalState = 'verified' | 'declared' | 'pending';
+/** The five dimensions of the passport (ADR-0013). */
+export type LayerId = 'identity' | 'compliance' | 'financial' | 'operations' | 'growth';
+/** Levels of backing, weakest first (ADR-0013), plus "no data yet". */
+export type Level = 'declared' | 'document' | 'source' | 'third_party' | 'recorded';
+export type SignalState = Level | 'pending';
 export type RecipientId = 'fund' | 'lender' | 'accelerator';
+export type ProfileId = 'mype' | 'startup';
+
+export const LEVELS: Level[] = ['declared', 'document', 'source', 'third_party', 'recorded'];
 
 interface Signal {
   name: string;
-  source: string;
   state: SignalState;
 }
 
@@ -46,6 +51,10 @@ export interface LandingContent {
     play: string;
     layers: [string, string, string];
   };
+  how: {
+    heading: string;
+    steps: { title: string; text: string }[];
+  };
   signals: {
     heading: string;
     lead: string;
@@ -53,16 +62,24 @@ export interface LandingContent {
     company: string;
     passportTitle: string;
     layersAria: string;
-    sourceLabel: string;
     states: Record<SignalState, string>;
-    count: (withSource: number, total: number) => string;
+    missing: (gap: string) => string;
+    scaleTitle: string;
+    scale: Record<Level, string>;
+    pendingRule: string;
     layers: {
       id: LayerId;
       label: string;
-      icon: 'identity' | 'activity' | 'payments';
+      icon: 'identity' | 'documents' | 'reputation' | 'activity' | 'accelerator';
       items: Signal[];
+      gap: string;
     }[];
-    rules: string[];
+  };
+  profiles: {
+    heading: string;
+    lead: string;
+    weighs: string;
+    items: { id: ProfileId; title: string; goal: string; points: string[] }[];
   };
   access: {
     heading: string;
@@ -111,8 +128,9 @@ const es: LandingContent = {
   lang: 'es-PE',
   skip: 'Saltar al contenido',
   nav: [
-    { href: '#senales', label: 'Señales' },
-    { href: '#red', label: 'Acceso' },
+    { href: '#como', label: 'Cómo funciona' },
+    { href: '#senales', label: 'Dimensiones' },
+    { href: '#perfiles', label: 'Perfiles' },
     { href: '#estado', label: 'Estado' },
     { href: '#preguntas', label: 'Preguntas' },
   ],
@@ -131,9 +149,9 @@ const es: LandingContent = {
   hero: {
     eyebrow: 'Fondealo · Infraestructura de confianza',
     lines: ['Tu empresa ya tiene una historia.', 'Hazla verificable.'],
-    lead: 'Crea un pasaporte portable de tu empresa con tu identidad, tu actividad y tu reputación financiera. Compártelo con quienes pueden financiar tu siguiente etapa.',
+    lead: 'Ordena tu empresa en cinco dimensiones: mira cuánto respalda cada dato y qué te falta para financiarte. Después podrás compartirlo solo con quien elijas.',
     cta: 'Reservar mi pasaporte',
-    secondary: 'Ver la red',
+    secondary: 'Cómo funciona',
     disclaimer:
       'Acceso anticipado gratuito. Fondealo no presta, no invierte ni intermedia inversiones.',
     sceneLabel:
@@ -142,74 +160,144 @@ const es: LandingContent = {
     play: 'Reanudar animación',
     layers: ['Identidad', 'Actividad', 'Reputación financiera'],
   },
+  how: {
+    heading: 'Cómo funciona.',
+    steps: [
+      {
+        title: 'Registra tu empresa',
+        text: 'Dinos si es MYPE o startup y carga lo que ya tienes.',
+      },
+      {
+        title: 'Mira qué la respalda',
+        text: 'Cada dato muestra su respaldo: declararlo no es lo mismo que comprobarlo.',
+      },
+      {
+        title: 'Sigue tu hoja de ruta',
+        text: 'Ves qué falta y en qué orden resolverlo. Compartir con financiadores llegará después.',
+      },
+    ],
+  },
   signals: {
-    heading: 'Cada dato lleva su fuente.',
-    lead: 'Hoy cada financiador te pide lo mismo en otro formato. Aquí cada dato es una señal con su origen y su fecha, y juntas forman tu pasaporte.',
+    heading: 'Cinco dimensiones. Cada dato con su respaldo.',
+    lead: 'Cada financiador te pide lo mismo en otro formato. Aquí tus datos son señales de confianza, cada una con su respaldo, y lo que falta es tu siguiente paso.',
     sample: 'Ejemplo',
     company: 'Kallpa Labs SAC',
     passportTitle: 'Pasaporte de empresa',
-    layersAria: 'Capa del pasaporte',
-    sourceLabel: 'Fuente',
-    states: { verified: 'Verificada', declared: 'Declarada', pending: 'Pendiente' },
-    count: (v, t) => `${v} de ${t} con fuente`,
+    layersAria: 'Dimensión del pasaporte',
+    states: {
+      declared: 'Declarado',
+      document: 'Documento',
+      source: 'En la fuente',
+      third_party: 'Por un tercero',
+      recorded: 'Registrado',
+      pending: 'Pendiente',
+    },
+    missing: (gap) => `Falta: ${gap}`,
+    scaleTitle: 'Niveles de respaldo, de menor a mayor',
+    scale: {
+      declared: 'Declarado por la empresa',
+      document: 'Documento adjunto',
+      source: 'Comprobado en la fuente',
+      third_party: 'Certificado por un tercero',
+      recorded: 'Historial de pagos registrado',
+    },
+    pendingRule: 'Pendiente: todavía no hay dato.',
     layers: [
       {
         id: 'identity',
         label: 'Identidad',
         icon: 'identity',
         items: [
-          { name: 'Constitución de la empresa', source: 'Registro público', state: 'verified' },
-          { name: 'Ficha RUC', source: 'Administración tributaria', state: 'verified' },
-          { name: 'Representante legal', source: 'Declarada por la empresa', state: 'declared' },
+          { name: 'Constitución de la empresa', state: 'document' },
+          { name: 'Representante legal', state: 'declared' },
+          { name: 'Beneficiarios finales', state: 'pending' },
         ],
+        gap: 'partida comprobada en el registro público',
       },
       {
-        id: 'activity',
-        label: 'Actividad verificada',
+        id: 'compliance',
+        label: 'Cumplimiento',
+        icon: 'documents',
+        items: [
+          { name: 'Ficha RUC', state: 'document' },
+          { name: 'Situación tributaria', state: 'pending' },
+        ],
+        gap: 'estado consultado en la administración tributaria',
+      },
+      {
+        id: 'financial',
+        label: 'Finanzas',
+        icon: 'reputation',
+        items: [
+          { name: 'Ventas de los últimos 12 meses', state: 'declared' },
+          { name: 'Estados financieros', state: 'document' },
+          { name: 'Deuda en el sistema financiero', state: 'pending' },
+        ],
+        gap: 'deuda reportada, con tu permiso',
+      },
+      {
+        id: 'operations',
+        label: 'Operación',
         icon: 'activity',
         items: [
-          {
-            name: 'Ventas de los últimos 12 meses',
-            source: 'Facturas emitidas',
-            state: 'verified',
-          },
-          { name: 'Clientes principales', source: 'Declarada por la empresa', state: 'declared' },
-          { name: 'Métricas mensuales', source: 'Declarada por la empresa', state: 'declared' },
+          { name: 'Facturas emitidas', state: 'document' },
+          { name: 'Clientes principales', state: 'declared' },
+        ],
+        gap: 'facturación de 12 meses comprobada',
+      },
+      {
+        id: 'growth',
+        label: 'Crecimiento',
+        icon: 'accelerator',
+        items: [
+          { name: 'Uso de los fondos', state: 'declared' },
+          { name: 'Plan a 12 meses', state: 'pending' },
+        ],
+        gap: 'plan a 12 meses',
+      },
+    ],
+  },
+  profiles: {
+    heading: 'MYPE o startup: no se miden igual.',
+    lead: 'Eliges tu perfil al registrarte y cambian las preguntas.',
+    weighs: 'Lo que más pesa',
+    items: [
+      {
+        id: 'mype',
+        title: 'MYPE',
+        goal: 'Para crédito, factoring o capital de trabajo.',
+        points: [
+          'Ventas y facturación estables',
+          'Al día con la administración tributaria',
+          'Deuda en el sistema financiero',
         ],
       },
       {
-        id: 'finance',
-        label: 'Reputación financiera',
-        icon: 'payments',
-        items: [
-          {
-            name: 'Pagos a proveedores',
-            source: 'Quien te financia, con tu permiso',
-            state: 'pending',
-          },
-          {
-            name: 'Historial con financiadores',
-            source: 'Quien te financia, con tu permiso',
-            state: 'pending',
-          },
-          { name: 'Situación tributaria', source: 'Administración tributaria', state: 'verified' },
+        id: 'startup',
+        title: 'Startup',
+        goal: 'Para una ronda, un fondo concursable o una aceleradora.',
+        points: [
+          'Socios, participaciones y propiedad intelectual',
+          'Ingresos recurrentes y crecimiento',
+          'Gasto mensual y meses de caja',
         ],
       },
-    ],
-    rules: [
-      'Verificada: una fuente con nombre la confirmó.',
-      'Declarada: la empresa lo afirma, sin fuente aún.',
-      'Pendiente: todavía no hay dato.',
     ],
   },
   access: {
     heading: 'Tú decides quién ve qué.',
-    lead: 'Acceso con permiso: cada financiador recibe solo las capas que le das. Retiras el acceso cuando quieras.',
+    lead: 'Así funcionará el acceso con permiso: cada financiador ve solo las dimensiones que le das, y puedes retirarlo. Aún no está disponible.',
     sample: 'Ejemplo',
     company: 'Tu empresa',
     recipientsAria: 'A quién compartir',
     layersAria: 'Qué ve',
-    layerLabels: { identity: 'Identidad', activity: 'Actividad', finance: 'Reputación financiera' },
+    layerLabels: {
+      identity: 'Identidad',
+      compliance: 'Cumplimiento',
+      financial: 'Finanzas',
+      operations: 'Operación',
+      growth: 'Crecimiento',
+    },
     recipients: [
       { id: 'fund', name: 'Fondo de ejemplo', kind: 'Fondo', icon: 'funder' },
       { id: 'lender', name: 'Financiera de ejemplo', kind: 'Financiera', icon: 'payments' },
@@ -224,7 +312,7 @@ const es: LandingContent = {
     receivesNothing: (name) => `${name} aún no recibe nada.`,
     revoke: 'Retirar todo el acceso',
     revoked: (name) => `Acceso retirado para ${name}.`,
-    hint: 'Prueba: activa y desactiva capas, o retira el acceso.',
+    hint: 'Prueba a activar dimensiones.',
     partners: 'Fondos, financieras y aceleradoras de ejemplo. Aún no hay socios firmados.',
     network: 'Red de financiamiento',
   },
@@ -266,10 +354,6 @@ const es: LandingContent = {
         q: '¿Necesito una billetera o criptomonedas?',
         a: 'No. Entras con tu correo y no necesitas billetera, extensión ni frase semilla.',
       },
-      {
-        q: '¿Es para startups o para MYPE?',
-        a: 'Para ambas. Elige tu perfil en la lista de espera. Hoy el registro acepta, en modo de prueba, números tributarios de Perú y de otros cinco países de la región.',
-      },
     ],
   },
   cta: {
@@ -290,8 +374,9 @@ const en: LandingContent = {
   lang: 'en',
   skip: 'Skip to content',
   nav: [
-    { href: '#senales', label: 'Signals' },
-    { href: '#red', label: 'Access' },
+    { href: '#como', label: 'How it works' },
+    { href: '#senales', label: 'Dimensions' },
+    { href: '#perfiles', label: 'Profiles' },
     { href: '#estado', label: 'Status' },
     { href: '#preguntas', label: 'Questions' },
   ],
@@ -310,9 +395,9 @@ const en: LandingContent = {
   hero: {
     eyebrow: 'Fondealo · Trust infrastructure',
     lines: ['Your company already has a story.', 'Make it verifiable.'],
-    lead: 'Build a portable company passport from your identity, activity and financial reputation. Share it with the people who can fund your next stage.',
+    lead: 'Organise your company into five dimensions: see how well each fact is backed and what you still need to get financed. Later, share it only with the people you choose.',
     cta: 'Reserve my passport',
-    secondary: 'See the network',
+    secondary: 'How it works',
     disclaimer: 'Free early access. Fondealo does not lend, invest or intermediate investments.',
     sceneLabel:
       'Sample illustration: a company passport separating into its layers (identity, activity and financial reputation) and sending signals to the network.',
@@ -320,70 +405,144 @@ const en: LandingContent = {
     play: 'Resume animation',
     layers: ['Identity', 'Activity', 'Financial reputation'],
   },
+  how: {
+    heading: 'How it works.',
+    steps: [
+      {
+        title: 'Sign up your company',
+        text: 'Tell us whether it is a small business or a startup and add what you have.',
+      },
+      {
+        title: 'See what backs it',
+        text: 'Each fact shows its backing: saying it is not the same as checking it.',
+      },
+      {
+        title: 'Follow your roadmap',
+        text: 'See what is missing and in what order to fix it. Sharing with funders comes later.',
+      },
+    ],
+  },
   signals: {
-    heading: 'Every fact carries its source.',
-    lead: 'Every funder asks for the same things in a different format. Here each fact is a signal with its origin and date, and together they form your passport.',
+    heading: 'Five dimensions. Every fact with its backing.',
+    lead: 'Every funder asks for the same things in a different format. Here your facts are trust signals, each with its backing, and what is missing is your next step.',
     sample: 'Sample',
     company: 'Kallpa Labs SAC',
     passportTitle: 'Company passport',
-    layersAria: 'Passport layer',
-    sourceLabel: 'Source',
-    states: { verified: 'Verified', declared: 'Declared', pending: 'Pending' },
-    count: (v, t) => `${v} of ${t} with a source`,
+    layersAria: 'Passport dimension',
+    states: {
+      declared: 'Declared',
+      document: 'Document',
+      source: 'At the source',
+      third_party: 'By a third party',
+      recorded: 'Recorded',
+      pending: 'Pending',
+    },
+    missing: (gap) => `Missing: ${gap}`,
+    scaleTitle: 'Levels of backing, weakest first',
+    scale: {
+      declared: 'Declared by the company',
+      document: 'Document attached',
+      source: 'Checked at the source',
+      third_party: 'Certified by a third party',
+      recorded: 'Recorded repayment history',
+    },
+    pendingRule: 'Pending: there is no data yet.',
     layers: [
       {
         id: 'identity',
         label: 'Identity',
         icon: 'identity',
         items: [
-          { name: 'Incorporation', source: 'Public registry', state: 'verified' },
-          { name: 'Tax registration (RUC)', source: 'Tax authority', state: 'verified' },
-          { name: 'Legal representative', source: 'Declared by the company', state: 'declared' },
+          { name: 'Incorporation', state: 'document' },
+          { name: 'Legal representative', state: 'declared' },
+          { name: 'Beneficial owners', state: 'pending' },
         ],
+        gap: 'entry checked at the public registry',
       },
       {
-        id: 'activity',
-        label: 'Verified activity',
+        id: 'compliance',
+        label: 'Compliance',
+        icon: 'documents',
+        items: [
+          { name: 'Tax registration (RUC)', state: 'document' },
+          { name: 'Tax standing', state: 'pending' },
+        ],
+        gap: 'standing checked with the tax authority',
+      },
+      {
+        id: 'financial',
+        label: 'Finances',
+        icon: 'reputation',
+        items: [
+          { name: 'Sales, last 12 months', state: 'declared' },
+          { name: 'Financial statements', state: 'document' },
+          { name: 'Debt in the financial system', state: 'pending' },
+        ],
+        gap: 'reported debt, with your permission',
+      },
+      {
+        id: 'operations',
+        label: 'Operations',
         icon: 'activity',
         items: [
-          { name: 'Sales, last 12 months', source: 'Invoices issued', state: 'verified' },
-          { name: 'Main customers', source: 'Declared by the company', state: 'declared' },
-          { name: 'Monthly metrics', source: 'Declared by the company', state: 'declared' },
+          { name: 'Invoices issued', state: 'document' },
+          { name: 'Main customers', state: 'declared' },
+        ],
+        gap: '12 months of invoicing, checked',
+      },
+      {
+        id: 'growth',
+        label: 'Growth',
+        icon: 'accelerator',
+        items: [
+          { name: 'Use of funds', state: 'declared' },
+          { name: '12-month plan', state: 'pending' },
+        ],
+        gap: '12-month plan',
+      },
+    ],
+  },
+  profiles: {
+    heading: 'Small business or startup: measured differently.',
+    lead: 'You pick your profile when you sign up, and the questions change.',
+    weighs: 'What matters most',
+    items: [
+      {
+        id: 'mype',
+        title: 'Small business',
+        goal: 'For credit, factoring or working capital.',
+        points: [
+          'Steady sales and invoicing',
+          'Up to date with the tax authority',
+          'Debt in the financial system',
         ],
       },
       {
-        id: 'finance',
-        label: 'Financial reputation',
-        icon: 'payments',
-        items: [
-          {
-            name: 'Supplier payments',
-            source: 'Whoever finances you, with your permission',
-            state: 'pending',
-          },
-          {
-            name: 'History with lenders',
-            source: 'Whoever finances you, with your permission',
-            state: 'pending',
-          },
-          { name: 'Tax standing', source: 'Tax authority', state: 'verified' },
+        id: 'startup',
+        title: 'Startup',
+        goal: 'For a funding round, a grant or an accelerator.',
+        points: [
+          'Founders, ownership and intellectual property',
+          'Recurring revenue and growth',
+          'Monthly spend and months of runway',
         ],
       },
-    ],
-    rules: [
-      'Verified: a named source confirmed it.',
-      'Declared: the company says so, with no source yet.',
-      'Pending: there is no data yet.',
     ],
   },
   access: {
     heading: 'You decide who sees what.',
-    lead: 'Permissioned access: each funder receives only the layers you give them. You can withdraw access at any time.',
+    lead: 'How permissioned access will work: each funder sees only the dimensions you give them, and you can withdraw it. Not available yet.',
     sample: 'Sample',
     company: 'Your company',
     recipientsAria: 'Who to share with',
     layersAria: 'What they see',
-    layerLabels: { identity: 'Identity', activity: 'Activity', finance: 'Financial reputation' },
+    layerLabels: {
+      identity: 'Identity',
+      compliance: 'Compliance',
+      financial: 'Finances',
+      operations: 'Operations',
+      growth: 'Growth',
+    },
     recipients: [
       { id: 'fund', name: 'Sample fund', kind: 'Fund', icon: 'funder' },
       { id: 'lender', name: 'Sample lender', kind: 'Lender', icon: 'payments' },
@@ -393,7 +552,7 @@ const en: LandingContent = {
     receivesNothing: (name) => `${name} receives nothing yet.`,
     revoke: 'Withdraw all access',
     revoked: (name) => `Access withdrawn for ${name}.`,
-    hint: 'Try it: switch layers on and off, or withdraw access.',
+    hint: 'Try switching dimensions.',
     partners: 'Sample funds, lenders and accelerators. There are no signed partners yet.',
     network: 'Financing network',
   },
@@ -438,10 +597,6 @@ const en: LandingContent = {
       {
         q: 'Do I need a wallet or crypto?',
         a: 'No. You sign in with your email; no wallet, extension or seed phrase.',
-      },
-      {
-        q: 'Is it for startups or small businesses?',
-        a: 'For both. Pick your profile on the waitlist. Today sign-up accepts, in test mode, tax numbers from Peru and five other countries in the region.',
       },
     ],
   },

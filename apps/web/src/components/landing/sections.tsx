@@ -37,12 +37,12 @@ export function LandingHeader({ locale }: { locale: Locale }) {
         <Link href={home} aria-label={t.header.home} className="rounded-lg text-ink">
           <Logo priority />
         </Link>
-        <nav aria-label={t.header.navAria} className="hidden items-center gap-7 lg:flex">
+        <nav aria-label={t.header.navAria} className="hidden items-center gap-6 xl:flex">
           {t.nav.map((n) => (
             <a
               key={n.href}
               href={n.href}
-              className="text-sm font-medium text-ink-muted transition-colors hover:text-ink"
+              className="whitespace-nowrap text-sm font-medium text-ink-muted transition-colors hover:text-ink"
             >
               {n.label}
             </a>
@@ -63,7 +63,7 @@ export function LandingHeader({ locale }: { locale: Locale }) {
           </span>
           <Link
             href="/onboarding"
-            className="hidden h-11 items-center px-2 text-sm font-medium text-ink-muted hover:text-ink md:inline-flex"
+            className="hidden h-11 items-center whitespace-nowrap px-2 text-sm font-medium text-ink-muted hover:text-ink md:inline-flex"
           >
             {t.header.haveAccount}
           </Link>
@@ -128,7 +128,7 @@ export function Hero({ locale }: { locale: Locale }) {
                 />
               </svg>
             </a>
-            <a href="#red" className={cn(buttonVariants({ variant: 'link', size: 'lg' }), 'px-0')}>
+            <a href="#como" className={cn(buttonVariants({ variant: 'link', size: 'lg' }), 'px-0')}>
               {t.secondary}
             </a>
           </div>
@@ -145,6 +145,84 @@ export function Hero({ locale }: { locale: Locale }) {
             playLabel={t.play}
             className="mx-auto aspect-[3/2] max-w-[620px] sm:aspect-[5/4]"
           />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function HowItWorks({ locale }: { locale: Locale }) {
+  const t = content[locale].how;
+  return (
+    <section id="como" aria-labelledby="how-title" className="bg-surface-0">
+      <div className={cn(frame, 'pb-20 sm:pb-28')}>
+        <div className="border-t border-line pt-16 sm:pt-20">
+          <h2 id="how-title" data-reveal className={cn(type.h2, 'text-balance text-ink')}>
+            {t.heading}
+          </h2>
+          <ol className="mt-10 grid gap-10 sm:grid-cols-3 sm:gap-8 lg:gap-12">
+            {t.steps.map((s, i) => (
+              <li key={s.title} data-reveal style={stagger(i)} className="min-w-0">
+                <span
+                  aria-hidden
+                  className="grid h-10 w-10 place-items-center rounded-full bg-brand-soft font-display text-base font-semibold text-brand-text"
+                >
+                  {i + 1}
+                </span>
+                <h3 className="mt-5 text-xl font-semibold leading-snug text-ink">{s.title}</h3>
+                <p className={cn(type.body, 'mt-2 text-ink-muted')}>{s.text}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function Profiles({ locale }: { locale: Locale }) {
+  const t = content[locale].profiles;
+  return (
+    <section id="perfiles" aria-labelledby="profiles-title" className="bg-surface-0">
+      <div className={cn(frame, 'py-20 sm:py-28')}>
+        <div className="max-w-2xl">
+          <h2 id="profiles-title" data-reveal className={cn(type.h2, 'text-balance text-ink')}>
+            {t.heading}
+          </h2>
+          <p data-reveal className={cn(type.lead, 'mt-5 text-ink-muted')}>
+            {t.lead}
+          </p>
+        </div>
+        <div className="mt-12 grid gap-4 md:grid-cols-2">
+          {t.items.map((p, i) => (
+            <article
+              key={p.id}
+              data-reveal
+              style={stagger(i)}
+              aria-labelledby={`profile-${p.id}`}
+              className="rounded-3xl bg-surface-100 p-6 sm:p-8"
+            >
+              <h3
+                id={`profile-${p.id}`}
+                className="font-display text-2xl font-semibold tracking-[-0.01em] text-ink"
+              >
+                {p.title}
+              </h3>
+              <p className={cn(type.body, 'mt-2 text-ink-muted')}>{p.goal}</p>
+              <p className={cn(type.meta, 'mt-6 font-semibold text-ink-muted')}>{t.weighs}</p>
+              <ul className="mt-3 space-y-2.5">
+                {p.points.map((pt) => (
+                  <li key={pt} className={cn(type.body, 'flex items-start gap-3 text-ink')}>
+                    <span
+                      aria-hidden
+                      className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-brand-fill"
+                    />
+                    <span>{pt}</span>
+                  </li>
+                ))}
+              </ul>
+            </article>
+          ))}
         </div>
       </div>
     </section>
@@ -184,8 +262,8 @@ export function Access({ locale }: { locale: Locale }) {
   const t = content[locale].access;
   return (
     <section id="red" aria-labelledby="access-title" className="bg-surface-0">
-      <div className={cn(frame, 'py-20 sm:py-28')}>
-        <div className="max-w-2xl">
+      <div className={cn(frame, 'pb-20 sm:pb-28')}>
+        <div className="max-w-2xl border-t border-line pt-20 sm:pt-28">
           <p className={cn(type.meta, 'mb-3 font-medium text-brand-text')}>{t.network}</p>
           <h2 id="access-title" data-reveal className={cn(type.h2, 'text-balance text-ink')}>
             {t.heading}

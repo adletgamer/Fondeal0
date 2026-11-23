@@ -3,41 +3,39 @@
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { cn } from '@fondealo/ui';
 import { Icon3D } from '@/components/brand/icon-3d';
-import { content, type LayerId, type Locale, type SignalState } from './content';
+import { content, LEVELS, type LayerId, type Locale, type SignalState } from './content';
 
-/** One signal's node on the trace: filled = a source confirmed it. */
-function Node({ state }: { state: SignalState }) {
+/**
+ * Five bars, one per level of backing: as many fill as the level reached.
+ * The level is always written next to it; the bars only reinforce it.
+ */
+function Meter({ state }: { state: SignalState }) {
+  const filled = state === 'pending' ? 0 : LEVELS.indexOf(state) + 1;
   return (
-    <span
-      aria-hidden
-      className={cn(
-        'relative z-10 grid h-6 w-6 shrink-0 place-items-center rounded-full',
-        state === 'verified' && 'bg-brand-fill text-on-brand',
-        state === 'declared' && 'border-2 border-orbit bg-surface-200 text-orbit',
-        state === 'pending' && 'border-2 border-dashed border-line-strong bg-surface-200',
-      )}
-    >
-      {state === 'verified' ? (
-        <svg viewBox="0 0 16 16" width="13" height="13" fill="none">
-          <path d="m3.5 8.5 3 3 6-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        </svg>
-      ) : state === 'declared' ? (
-        <span className="h-1.5 w-1.5 rounded-full bg-current" />
-      ) : null}
+    <span aria-hidden className="flex items-center gap-1">
+      {LEVELS.map((l, i) => (
+        <span
+          key={l}
+          className={cn(
+            'h-1.5 w-4 rounded-full',
+            i < filled ? 'bg-brand-fill' : 'bg-line-strong/40',
+          )}
+        />
+      ))}
     </span>
   );
 }
 
 /**
- * SIGNAL: the passport as layers of signals, each with its source and state.
- * A real fragment of the product (`data-ui`), labelled as a sample. Without
- * JavaScript it renders the first layer and stays readable.
+ * SIGNAL: the passport as five dimensions, each fact with its level of
+ * backing and what is still missing. A real fragment of the product
+ * (`data-ui`), labelled as a sample. Without JavaScript it renders the first
+ * dimension and stays readable.
  */
 export function SignalLedger({ locale }: { locale: Locale }) {
   const t = content[locale].signals;
   const [layerId, setLayerId] = useState<LayerId>('identity');
   const layer = t.layers.find((l) => l.id === layerId) ?? t.layers[0]!;
-  const withSource = layer.items.filter((i) => i.state === 'verified').length;
   const groupId = useId();
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -91,7 +89,7 @@ export function SignalLedger({ locale }: { locale: Locale }) {
           role="radiogroup"
           aria-label={t.layersAria}
           id={groupId}
-          className="mx-4 mt-3 grid grid-cols-3 gap-1 rounded-xl bg-surface-0/50 p-1"
+          className="mx-4 mt-3 flex flex-wrap gap-1 rounded-xl bg-surface-0/50 p-1"
         >
           {t.layers.map((l, i) => {
             const selected = l.id === layerId;
@@ -108,7 +106,7 @@ export function SignalLedger({ locale }: { locale: Locale }) {
                 onClick={() => setLayerId(l.id)}
                 onKeyDown={(e) => onKey(e, i)}
                 className={cn(
-                  'min-h-12 rounded-lg px-2 text-center text-[13px] font-medium leading-tight transition-colors sm:text-sm duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring motion-reduce:transition-none',
+                  'min-h-11 flex-auto rounded-lg px-3 text-center text-[13px] font-medium leading-tight transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring motion-reduce:transition-none sm:text-sm',
                   selected ? 'bg-surface-100 text-ink' : 'text-ink-muted hover:text-ink',
                 )}
               >
@@ -118,29 +116,23 @@ export function SignalLedger({ locale }: { locale: Locale }) {
           })}
         </div>
 
-        <ol key={`list-${layer.id}`} className="relative px-6 pb-2 pt-5" aria-live="polite">
-          {/* The trace that links the signals. */}
-          <span
-            aria-hidden
-            className="absolute bottom-9 left-[35px] top-8 w-px bg-line-strong/60"
-          />
+        <ol key={`list-${layer.id}`} className="px-6 pb-3 pt-5" aria-live="polite">
           {layer.items.map((s, i) => (
             <li
               key={s.name}
               style={{ animationDelay: `${i * 60}ms` }}
-              className="relative flex animate-fade-up items-start gap-4 pb-5 motion-reduce:animate-none"
+              className="flex animate-fade-up items-center justify-between gap-4 border-b border-line py-3 last:border-b-0 motion-reduce:animate-none"
             >
-              <Node state={s.state} />
-              <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-medium leading-snug">{s.name}</p>
-                <p className="text-[13px] leading-snug text-ink-muted">
-                  {t.sourceLabel}: {s.source}
-                </p>
-              </div>
+              <span className="min-w-0">
+                <span className="block text-[15px] font-medium leading-snug">{s.name}</span>
+                <span className="mt-1.5 block">
+                  <Meter state={s.state} />
+                </span>
+              </span>
               <span
                 className={cn(
-                  'shrink-0 pt-0.5 text-[13px] font-medium',
-                  s.state === 'verified' ? 'text-brand-text' : 'text-ink-muted',
+                  'shrink-0 text-right text-[13px] font-medium',
+                  s.state === 'pending' ? 'text-ink-muted' : 'text-brand-text',
                 )}
               >
                 {t.states[s.state]}
@@ -149,27 +141,30 @@ export function SignalLedger({ locale }: { locale: Locale }) {
           ))}
         </ol>
 
-        <figcaption className="flex items-center justify-between gap-4 rounded-b-3xl bg-surface-0/40 px-6 py-3.5 text-[13px] text-ink-muted">
-          <span className="font-medium text-ink">{t.count(withSource, layer.items.length)}</span>
-          <span>{t.sample}</span>
+        <figcaption className="flex items-baseline justify-between gap-4 rounded-b-3xl bg-surface-0/40 px-6 py-3.5 text-[13px] text-ink-muted">
+          <span className="font-medium text-ink">{t.missing(layer.gap)}</span>
+          <span className="shrink-0">{t.sample}</span>
         </figcaption>
       </figure>
     </div>
   );
 }
 
-/** Legend for the three states, shown beside the ledger. */
+/** Legend: the five levels of backing, weakest first, plus "pending". */
 export function SignalRules({ locale }: { locale: Locale }) {
   const t = content[locale].signals;
-  const states: SignalState[] = ['verified', 'declared', 'pending'];
   return (
-    <ul className="mt-8 space-y-3">
-      {t.rules.map((rule, i) => (
-        <li key={rule} className="flex items-center gap-3 text-base text-ink-muted">
-          <Node state={states[i]!} />
-          <span>{rule}</span>
-        </li>
-      ))}
-    </ul>
+    <div className="mt-8">
+      <p className="text-sm font-semibold text-ink-muted">{t.scaleTitle}</p>
+      <ol className="mt-3 space-y-2.5">
+        {LEVELS.map((l) => (
+          <li key={l} className="flex items-center gap-3 text-base text-ink-muted">
+            <Meter state={l} />
+            <span>{t.scale[l]}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-3 text-sm text-ink-muted">{t.pendingRule}</p>
+    </div>
   );
 }

@@ -5,8 +5,10 @@ import {
   Access,
   Faq,
   Hero,
+  HowItWorks,
   LandingFooter,
   LandingHeader,
+  Profiles,
   Signals,
   Trust,
   WaitlistSection,
@@ -16,14 +18,14 @@ const META: Record<Locale, { title: string; description: string; path: string; o
   es: {
     title: 'Fondealo — El pasaporte verificable de tu empresa',
     description:
-      'Crea un pasaporte portable de tu empresa con tu identidad, tu actividad y tu reputación financiera, y compártelo solo con quien tú elijas. Acceso anticipado gratuito. Fondealo no presta ni invierte.',
+      'Ordena tu empresa en cinco dimensiones, mira cuánto respalda cada dato y qué te falta para tu siguiente financiamiento. Acceso anticipado gratuito. Fondealo no presta ni invierte.',
     path: '/',
     og: 'es_PE',
   },
   en: {
     title: 'Fondealo — Your company’s verifiable passport',
     description:
-      'Build a portable company passport from your identity, activity and financial reputation, and share it only with the people you choose. Free early access. Fondealo does not lend or invest.',
+      'Organise your company into five dimensions, see how well each fact is backed and what you still need for your next financing. Free early access. Fondealo does not lend or invest.',
     path: '/en',
     og: 'en_US',
   },
@@ -59,7 +61,9 @@ export function LandingPage({ locale }: { locale: Locale }) {
       <LandingHeader locale={locale} />
       <main id="main" tabIndex={-1} className="focus:outline-none">
         <Hero locale={locale} />
+        <HowItWorks locale={locale} />
         <Signals locale={locale} />
+        <Profiles locale={locale} />
         <Access locale={locale} />
         <Trust locale={locale} />
         <Faq locale={locale} />
