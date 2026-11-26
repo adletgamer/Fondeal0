@@ -25,10 +25,13 @@ event), all of these must hold:
 
 Decisions are append-only and checked twice: by `validateDecision` on the
 server and by PostgreSQL (maker-checker by human, single-operator mode only on
-`sandbox` submissions). An approval does not yet change what the business sees
-in the web app and does not issue a Passport. Production stays read-only until
-`fondealo_admin` is granted `INSERT` on `KybDecision` in a separate, approved
-change (ADR-0017).
+`sandbox` submissions). In the same transaction the writer projects the case
+onto `KybSubmission` (`status`, `reviewedAt` and, for an enforced approval,
+`provider = manual-review`), so the business sees the new state and the
+reasons in the web app. The internal note stays in the staff audit trail. No
+Passport is issued yet. Production stays read-only until `fondealo_admin` is
+granted the writes listed in `packages/database/roles/fondealo_admin.sql` in a
+separate, approved change (ADR-0017).
 
 ## Experimental evidence acquisition
 

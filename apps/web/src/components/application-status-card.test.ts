@@ -13,6 +13,7 @@ const processing = applicationStatus({
   provider: 'sandbox',
   reviewedAt: null,
   underwritingStatus: null,
+  review: null,
   eligible: false,
 });
 

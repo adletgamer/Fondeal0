@@ -5,6 +5,7 @@ import {
   isIdempotencyKey,
   parseDecisionRequest,
   recordKybDecision,
+  submissionProjection,
   writerErrorMessage,
 } from './decision-writer';
 import { REQUIRED_ITEM_IDS } from './policy';
@@ -59,6 +60,7 @@ function fakeTx(opts: {
         providerChecks: [],
         kybDecisions: opts.decisions ?? [],
       }),
+      update: vi.fn().mockResolvedValue({}),
     },
     staffAuditEvent: { create: vi.fn().mockResolvedValue({}) },
   };
@@ -178,6 +180,11 @@ describe('recordKybDecision', () => {
     expect(data.commitmentSalt).toMatch(/^[0-9a-f]{64}$/);
     expect(data.expiresAt).toBeInstanceOf(Date);
     expect(data.reasonCodes).toEqual(['POLICY_MET']);
+    // The business sees a real, human verification in the same transaction.
+    expect(tx.kybSubmission.update).toHaveBeenCalledWith({
+      where: { id: 'sub-1' },
+      data: { status: 'Accepted', reviewedAt: now, provider: 'manual-review' },
+    });
   });
 
   it('refuses an approval by the person who prepared the case and writes nothing', async () => {
@@ -188,6 +195,7 @@ describe('recordKybDecision', () => {
     const result = await record(tx, approve, 'owner-b');
     expect(result).toEqual({ ok: false, errors: [MAKER_CHECKER_MESSAGES.samePerson] });
     expect(tx.kybDecision.create).not.toHaveBeenCalled();
+    expect(tx.kybSubmission.update).not.toHaveBeenCalled();
     expect(tx.staffAuditEvent.create).not.toHaveBeenCalled();
   });
 
@@ -287,5 +295,35 @@ describe('writerErrorMessage', () => {
     expect(writerErrorMessage(new Error('connection to RUC 20123456789 failed'))).toBe(
       WRITER_MESSAGES.unavailable,
     );
+  });
+});
+
+describe('submissionProjection', () => {
+  it('marks an enforced approval as a human review the web app treats as real', () => {
+    expect(submissionProjection('Approved', 'enforced', now)).toEqual({
+      status: 'Accepted',
+      reviewedAt: now,
+      provider: 'manual-review',
+    });
+  });
+
+  it('keeps a single-operator approval on its sandbox provider', () => {
+    expect(submissionProjection('Approved', 'solo', now)).toEqual({
+      status: 'Accepted',
+      reviewedAt: now,
+    });
+  });
+
+  it('records a rejection and leaves every open state in review', () => {
+    expect(submissionProjection('Rejected', 'enforced', now)).toEqual({
+      status: 'Rejected',
+      reviewedAt: now,
+    });
+    for (const open of ['InReview', 'NeedsInformation'] as const) {
+      expect(submissionProjection(open, 'enforced', now)).toEqual({
+        status: 'Processing',
+        reviewedAt: null,
+      });
+    }
   });
 });

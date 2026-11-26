@@ -419,9 +419,12 @@ export function DecisionPanel({
           ) : (
             <p className="rounded-xl bg-surface-0/50 p-4 text-ink-muted">
               La decisión quedará registrada a tu nombre y no se puede deshacer; para cambiarla
-              habrá que reabrir el caso.
+              habrá que reabrir el caso.{' '}
+              {kind === 'RequestInformation' || kind === 'Reject'
+                ? 'La empresa verá el nuevo estado y los motivos elegidos; tu nota interna no.'
+                : 'La empresa verá el nuevo estado en su panel.'}
               {kind === 'Approve' && !capabilities.queuesPassportIssuance
-                ? ' Todavía no se emite el Pasaporte ni cambia lo que ve la empresa.'
+                ? ' Todavía no se emite el Pasaporte.'
                 : ''}
             </p>
           )}

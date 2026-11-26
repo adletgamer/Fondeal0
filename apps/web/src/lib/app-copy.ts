@@ -1,4 +1,5 @@
 import { DASHBOARD_MESSAGES } from './app-messages';
+import { REASON_CODES } from '@fondealo/types';
 import { PASSPORT_MESSAGES } from './passport-messages';
 
 export type AppLocale = 'es' | 'en';
@@ -8,6 +9,21 @@ export const intlLocale = (locale: AppLocale) => (locale === 'es' ? 'es-PE' : 'e
 /** Source text is a stable lookup key; user-authored business data is never translated. */
 export const APP_MESSAGES: Record<string, readonly [string, string]> = {
   ...PASSPORT_MESSAGES,
+  // What a KYB reviewer asked for or why a case was rejected (shared with the Admin).
+  ...Object.fromEntries(
+    REASON_CODES.map((r) => [r.userMessage, [r.userMessage, r.userMessageEn] as const]),
+  ),
+  'Necesitamos más información': ['Necesitamos más información', 'We need more information'],
+  'Una persona del equipo de Fondealo revisó tu solicitud y le falta algo para continuar. Por ahora no puedes enviarlo desde la plataforma; el equipo te indicará cómo hacerlo.':
+    [
+      'Una persona del equipo de Fondealo revisó tu solicitud y le falta algo para continuar. Por ahora no puedes enviarlo desde la plataforma; el equipo te indicará cómo hacerlo.',
+      'Someone on the Fondealo team reviewed your application and something is missing before it can continue. You cannot send it through the platform yet; the team will tell you how.',
+    ],
+  'Una persona del equipo de Fondealo está revisando tu solicitud. Te avisaremos si necesitamos algo más.':
+    [
+      'Una persona del equipo de Fondealo está revisando tu solicitud. Te avisaremos si necesitamos algo más.',
+      'Someone on the Fondealo team is reviewing your application. We will let you know if we need anything else.',
+    ],
   ...DASHBOARD_MESSAGES,
   'No pudimos guardar tu solicitud. Inténtalo de nuevo en un momento.': [
     'No pudimos guardar tu solicitud. Inténtalo de nuevo en un momento.',

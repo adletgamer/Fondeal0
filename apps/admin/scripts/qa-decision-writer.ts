@@ -121,12 +121,65 @@ async function main() {
       assert.match(a!.credentialCommitment ?? '', /^0x[0-9a-f]{64}$/);
       assert.match(a!.commitmentSalt ?? '', /^[0-9a-f]{64}$/);
       assert.ok(a!.expiresAt && a!.expiresAt > now);
+      // The submission the web app reads now says a person verified it.
+      const projected = await tx.kybSubmission.findUniqueOrThrow({
+        where: { id: s.submission.id },
+      });
+      assert.equal(projected.status, 'Accepted');
+      assert.equal(projected.provider, 'manual-review');
+      assert.ok(projected.reviewedAt);
       // The reader derives the same state from what was written.
       assert.equal(deriveCase([...rows].reverse(), now).status, 'Approved');
       const audits = await tx.staffAuditEvent.count({ where: { action: 'kyb.decision.recorded' } });
       assert.ok(audits >= 2);
     },
   );
+
+  await scenario('a request for information and a rejection reach the submission', async (tx) => {
+    const s = await seed(tx, 'manual-review');
+    await write(tx, s.reviewer.id, s.submission.id, claim);
+    const asked = await write(tx, s.reviewer.id, s.submission.id, {
+      kind: 'RequestInformation',
+      checklist: [],
+      reasonCodes: ['MISSING_OWNERSHIP'],
+      note: '',
+    });
+    assert.equal(asked.ok && asked.toStatus, 'NeedsInformation');
+    let row = await tx.kybSubmission.findUniqueOrThrow({ where: { id: s.submission.id } });
+    assert.equal(row.status, 'Processing');
+    assert.equal(row.reviewedAt, null);
+    const rejected = await write(tx, s.approver.id, s.submission.id, {
+      kind: 'Reject',
+      checklist: [],
+      reasonCodes: ['TAX_ID_INACTIVE'],
+      note: '',
+    });
+    assert.equal(rejected.ok && rejected.toStatus, 'Rejected');
+    row = await tx.kybSubmission.findUniqueOrThrow({ where: { id: s.submission.id } });
+    assert.equal(row.status, 'Rejected');
+    assert.equal(row.provider, 'manual-review');
+    assert.ok(row.reviewedAt);
+    const latest = await tx.kybDecision.findFirstOrThrow({
+      where: { kybSubmissionId: s.submission.id },
+      orderBy: { decidedAt: 'desc' },
+    });
+    assert.deepEqual(latest.reasonCodes, ['TAX_ID_INACTIVE']);
+  });
+
+  await scenario('a sandbox approval in single-operator mode stays a simulation', async (tx) => {
+    process.env.ADMIN_SEPARATION_OF_DUTIES = 'solo';
+    try {
+      const s = await seed(tx, 'sandbox');
+      await write(tx, s.reviewer.id, s.submission.id, claim);
+      const approved = await write(tx, s.reviewerOwner.id, s.submission.id, approve);
+      assert.equal(approved.ok && approved.toStatus, 'Approved');
+      const row = await tx.kybSubmission.findUniqueOrThrow({ where: { id: s.submission.id } });
+      assert.equal(row.status, 'Accepted');
+      assert.equal(row.provider, 'sandbox');
+    } finally {
+      delete process.env.ADMIN_SEPARATION_OF_DUTIES;
+    }
+  });
 
   await scenario(
     'a retried confirmation returns the same decision and stores one row',

@@ -10,6 +10,7 @@ import {
   newCommitmentSalt,
   type EvidenceSnapshot,
 } from './record';
+import { toKybStatus } from './states';
 import type {
   ChecklistAnswer,
   ChecklistOutcome,
@@ -109,6 +110,33 @@ type WriterDb = Pick<
   Prisma.TransactionClient,
   'staffMember' | 'kybSubmission' | 'kybDecision' | 'staffAuditEvent'
 >;
+
+/** Who issued a human KYB decision, as recorded on the submission. */
+export const HUMAN_REVIEW_PROVIDER = 'manual-review';
+
+/**
+ * What the submission row says once a decision is recorded. The web app and
+ * the issuance pipeline read `KybSubmission`, so the projection is written in
+ * the same transaction as the decision and can never disagree with it.
+ *
+ * - An approval under enforced separation is a real human verification: the
+ *   submission is `Accepted`, reviewed now, and its provider becomes
+ *   `manual-review`, which the web app treats as real.
+ * - A single-operator approval only exists on synthetic `sandbox` data and
+ *   keeps that provider, so the business still sees a simulation.
+ * - Every open state is `Processing` with no review date.
+ */
+export function submissionProjection(
+  toStatus: CaseStatus,
+  separation: 'enforced' | 'solo',
+  now: Date,
+): { status: 'Processing' | 'Accepted' | 'Rejected'; reviewedAt: Date | null; provider?: string } {
+  const status = toKybStatus(toStatus);
+  if (status === 'Processing') return { status, reviewedAt: null };
+  if (status === 'Accepted' && separation === 'enforced')
+    return { status, reviewedAt: now, provider: HUMAN_REVIEW_PROVIDER };
+  return { status, reviewedAt: now };
+}
 
 export async function recordKybDecision(args: {
   tx: WriterDb;
@@ -237,6 +265,10 @@ export async function recordKybDecision(args: {
       decidedAt: new Date(record.decidedAt),
       expiresAt: record.expiresAt ? new Date(record.expiresAt) : null,
     },
+  });
+  await tx.kybSubmission.update({
+    where: { id: row.id },
+    data: submissionProjection(record.toStatus, record.separation, now),
   });
   await tx.staffAuditEvent.create({
     data: {
