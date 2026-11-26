@@ -7,7 +7,7 @@ import { Shell } from '@/components/shell';
 import { StatusChip } from '@/components/status-chip';
 import { requireStaff } from '@/lib/auth/staff';
 import { getCase } from '@/lib/data';
-import { CAPABILITIES, adminEnv, separationMode } from '@/lib/env';
+import { adminEnv, capabilities, separationMode } from '@/lib/env';
 import { ageLabel } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
@@ -19,6 +19,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
   const c = await getCase(staff, id, now);
   if (!c) notFound();
   const env = adminEnv();
+  const caps = capabilities();
 
   return (
     <Shell staff={staff} env={env} active="/">
@@ -60,13 +61,14 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
 
       <div className="mt-7 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0 space-y-6">
-          <CompanyPanel c={c} audited={CAPABILITIES.persistsDecisions} preview={staff.preview} />
+          <CompanyPanel c={c} audited={caps.persistsDecisions} preview={staff.preview} />
           <EvidencePanel c={c} preview={staff.preview} />
           <ChecksPanel c={c} />
           <Timeline c={c} now={now} />
         </div>
         <div className="xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto xl:rounded-2xl">
           <DecisionPanel
+            caseId={c.id}
             legalName={c.legalName}
             status={c.status}
             actor={{
@@ -79,7 +81,10 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
             preparedByPersonId={c.preparedByPersonId}
             separation={separationMode()}
             env={env}
-            capabilities={CAPABILITIES}
+            capabilities={{
+              persistsDecisions: caps.persistsDecisions && !staff.preview,
+              queuesPassportIssuance: caps.queuesPassportIssuance,
+            }}
           />
         </div>
       </div>

@@ -8,10 +8,33 @@ pnpm install
 pnpm --filter @fondealo/admin dev
 ```
 
-The current admin workflow is not enabled for operational decisions. The
-capability flags in `src/lib/env.ts` remain false for staff authentication,
-persisted decisions, and Passport issuance. Treat sample records as synthetic
-and do not use this app to approve real businesses.
+The admin workflow is not yet enabled for operational decisions in
+production. `capabilities()` in `src/lib/env.ts` says what each environment
+really does, and the UI copy follows it.
+
+## Recording KYB decisions
+
+By default the decision panel runs in practice mode: nothing is saved. To
+record decisions (`KybDecision` plus a `kyb.decision.recorded` staff audit
+event), all of these must hold:
+
+- `ADMIN_KYB_DECISIONS=record` and `ADMIN_KYB_DATA_SOURCE=database`;
+- and either an isolated database (`ADMIN_AUTH_ENV` is `isolated-development`
+  or `isolated-neon-qa`, not on Vercel), or Vercel Production under the
+  production policy with the pinned database and the `fondealo_admin` role
+  (ADR-0017). A Vercel Preview never records.
+
+Every write first checks, in PostgreSQL, that the role holds the grants it
+needs; without them the panel says so and nothing is written. Production
+grants and steps: `docs/ops/admin-kyb-decisions-production.md`.
+
+Decisions are append-only and checked twice: by `validateDecision` on the
+server and by PostgreSQL (maker-checker by human, single-operator mode only on
+`sandbox` submissions). In the same transaction the writer projects the case
+onto `KybSubmission` (`status`, `reviewedAt` and, for an enforced approval,
+`provider = manual-review`), so the business sees the new state and the
+reasons in the web app. The internal note stays in the staff audit trail. No
+Passport is issued yet.
 
 ## Experimental evidence acquisition
 

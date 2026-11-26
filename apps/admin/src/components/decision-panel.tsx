@@ -1,8 +1,10 @@
 'use client';
 
-import { useId, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import { Button, cn } from '@fondealo/ui';
 import { makerCheckerError, validateDecision } from '@/lib/kyb/decision';
+import { submitKybDecision } from '@/lib/kyb/decision-actions';
 import { actionFor, can } from '@/lib/kyb/authz';
 import { POLICY_ITEMS, POLICY_VERSION, SOURCE_LABEL, acceptedSources } from '@/lib/kyb/policy';
 import { reasonCode, reasonsFor } from '@/lib/kyb/reason-codes';
@@ -40,10 +42,12 @@ const blank = (): Record<string, ChecklistAnswer> =>
 
 /**
  * Where a reviewer records a decision. It runs the same `validateDecision` the
- * server will run, so the screen explains exactly what is missing, and it only
- * promises what the back-office really does today (`capabilities`).
+ * server runs, so the screen explains exactly what is missing, and it only
+ * promises what the back-office really does today (`capabilities`). When
+ * decisions are persisted, the server re-reads the case and has the last word.
  */
 export function DecisionPanel({
+  caseId,
   legalName,
   status,
   actor,
@@ -53,6 +57,7 @@ export function DecisionPanel({
   env,
   capabilities,
 }: {
+  caseId: string;
   legalName: string;
   status: CaseStatus;
   actor: Actor;
@@ -70,6 +75,14 @@ export function DecisionPanel({
   const [attempted, setAttempted] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const uid = useId();
+  const router = useRouter();
+  const [saving, startSaving] = useTransition();
+  const [serverErrors, setServerErrors] = useState<string[]>([]);
+  // The refreshed case changes `status`, so the saved outcome is kept on its own.
+  const [savedTo, setSavedTo] = useState<CaseStatus | null>(null);
+  // One key per confirmation, so a double click or a retry records one decision.
+  const attemptKey = useRef<string | null>(null);
+  const persists = capabilities.persistsDecisions;
 
   const kinds = allowedKinds(status).filter((kind) => can(actor, actionFor(kind)));
   // Explain a maker-checker block before the reviewer fills in the checklist.
@@ -102,12 +115,38 @@ export function DecisionPanel({
   );
 
   function go(next: Stage) {
+    if (next === 'confirm') attemptKey.current = crypto.randomUUID();
+    setServerErrors([]);
     setStage(next);
     // Move focus to the new step so a screen reader announces it.
     queueMicrotask(() => heading.current?.focus());
   }
 
+  function confirm() {
+    if (!kind || !check?.ok) return;
+    if (!persists) {
+      go('done');
+      return;
+    }
+    const request = { kind, checklist: Object.values(answers), reasonCodes: reasons, note };
+    startSaving(async () => {
+      try {
+        const result = await submitKybDecision(caseId, request, attemptKey.current);
+        if (result.ok) {
+          setSavedTo(result.toStatus);
+          go('done');
+          router.refresh();
+        } else {
+          setServerErrors(result.errors);
+        }
+      } catch {
+        setServerErrors(['No pudimos guardar la decisión. Inténtalo de nuevo en un momento.']);
+      }
+    });
+  }
+
   function reset() {
+    setSavedTo(null);
     setKind(null);
     setAnswers(blank());
     setReasons([]);
@@ -142,16 +181,23 @@ export function DecisionPanel({
           ? 'Decisión'
           : stage === 'confirm'
             ? 'Confirma la decisión'
-            : 'Decisión simulada'}
+            : persists
+              ? 'Decisión guardada'
+              : 'Decisión simulada'}
       </h2>
       <p className="mt-1 text-[13px] text-ink-muted">
         Estado actual: {STATUS_LABEL[status]} · Política {POLICY_VERSION}
       </p>
-      {!capabilities.persistsDecisions ? (
+      {!persists ? (
         <p className="mt-3 rounded-lg border border-info-text/20 bg-info-soft px-3 py-2 text-xs text-info-text">
           Modo de práctica · las decisiones de esta vista no se guardan.
         </p>
-      ) : null}
+      ) : (
+        <p className="mt-3 rounded-lg border border-gold-text/20 bg-gold-soft px-3 py-2 text-xs text-gold-text">
+          {env === 'production' ? 'Producción' : 'Base de prueba aislada'} · las decisiones se
+          guardan y no se pueden editar ni borrar.
+        </p>
+      )}
       {blockedReason ? (
         <p role="note" className="mt-3 rounded-xl bg-gold-soft p-3 text-[13px] text-gold-text">
           No puedes aprobar ni rechazar este caso. {blockedReason}
@@ -363,7 +409,7 @@ export function DecisionPanel({
             </p>
           ) : null}
 
-          {!capabilities.persistsDecisions ? (
+          {!persists ? (
             <p className="rounded-xl bg-info-soft p-4 text-info-text">
               Vista previa: no se guarda la decisión
               {kind === 'Approve' && !capabilities.queuesPassportIssuance
@@ -371,27 +417,56 @@ export function DecisionPanel({
                 : ''}
               .
             </p>
+          ) : (
+            <p className="rounded-xl bg-surface-0/50 p-4 text-ink-muted">
+              La decisión quedará registrada a tu nombre y no se puede deshacer; para cambiarla
+              habrá que reabrir el caso.{' '}
+              {kind === 'RequestInformation' || kind === 'Reject'
+                ? 'La empresa verá el nuevo estado y los motivos elegidos; tu nota interna no.'
+                : 'La empresa verá el nuevo estado en su panel.'}
+              {kind === 'Approve' && !capabilities.queuesPassportIssuance
+                ? ' Todavía no se emite el Pasaporte.'
+                : ''}
+            </p>
+          )}
+
+          {serverErrors.length ? (
+            <div role="alert" className="rounded-xl bg-danger-soft p-4 text-sm text-danger-text">
+              <p className="font-medium">No se guardó la decisión:</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                {serverErrors.map((e) => (
+                  <li key={e}>{e}</li>
+                ))}
+              </ul>
+            </div>
           ) : null}
 
           <div className="grid gap-2 sm:grid-cols-2">
-            <Button type="button" variant="outline" onClick={() => go('edit')}>
+            <Button type="button" variant="outline" disabled={saving} onClick={() => go('edit')}>
               Volver
             </Button>
-            <Button type="button" onClick={() => go('done')}>
-              Confirmar
+            <Button type="button" disabled={saving} aria-busy={saving} onClick={confirm}>
+              {saving ? 'Guardando…' : 'Confirmar'}
             </Button>
           </div>
         </div>
       ) : null}
 
-      {stage === 'done' && kind && check?.ok ? (
+      {stage === 'done' && (savedTo || (kind && check?.ok)) ? (
         <div className="mt-5 space-y-4 text-sm" role="status">
-          <p>
-            Simulación completa: {legalName} quedaría en <strong>{STATUS_LABEL[check.to]}</strong>.
-            No se guardó nada.
-          </p>
+          {persists ? (
+            <p>
+              Decisión registrada: {legalName} quedó en{' '}
+              <strong>{STATUS_LABEL[savedTo ?? status]}</strong>.
+            </p>
+          ) : (
+            <p>
+              Simulación completa: {legalName} quedaría en{' '}
+              <strong>{check?.ok ? STATUS_LABEL[check.to] : ''}</strong>. No se guardó nada.
+            </p>
+          )}
           <Button type="button" variant="outline" onClick={reset}>
-            Probar otra decisión
+            {persists ? 'Volver al caso' : 'Probar otra decisión'}
           </Button>
         </div>
       ) : null}

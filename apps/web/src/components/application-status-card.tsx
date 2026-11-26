@@ -79,6 +79,13 @@ export function ApplicationStatusCard({
           {t(status.title)}
         </h2>
         <p className="mt-2 max-w-2xl text-sm text-slate-700">{t(status.body)}</p>
+        {status.details.length ? (
+          <ul className="mt-3 max-w-2xl list-disc space-y-1 pl-5 text-sm font-medium text-slate-900">
+            {status.details.map((detail) => (
+              <li key={detail}>{t(detail)}</li>
+            ))}
+          </ul>
+        ) : null}
 
         {status.steps && !compact ? (
           <ol

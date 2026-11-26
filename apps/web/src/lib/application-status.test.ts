@@ -11,6 +11,7 @@ const base: KybState = {
   provider: null,
   reviewedAt: null,
   underwritingStatus: null,
+  review: null,
   eligible: false,
 };
 const kyb = (patch: Partial<KybState>): KybState => ({ ...base, ...patch });
@@ -75,5 +76,59 @@ describe('application status', () => {
     expect(s.kind).toBe('verified');
     expect(s.steps?.every((x) => x.state === 'done')).toBe(true);
     expect(s.action?.href).toBe('/business/passport');
+  });
+});
+
+describe('human KYB review', () => {
+  const review = (
+    status: 'InReview' | 'NeedsInformation' | 'Rejected',
+    messages: string[] = [],
+  ) => ({
+    status,
+    messages,
+    decidedAt: '2026-11-26T15:00:00.000Z',
+  });
+
+  it('says a person is reviewing once staff take the case, even on sandbox intake', () => {
+    const s = applicationStatus(
+      kyb({ status: 'Processing', provider: 'sandbox', review: review('InReview') }),
+    );
+    expect(s.kind).toBe('processing');
+    expect(s.body).toContain('Una persona del equipo de Fondealo');
+    expect(s.body).not.toContain('todavía no hay un equipo');
+  });
+
+  it('lists what the reviewer asked for', () => {
+    const s = applicationStatus(
+      kyb({
+        status: 'Processing',
+        provider: 'sandbox',
+        review: review('NeedsInformation', [
+          'Necesitamos que declares quiénes son los dueños o controlan la empresa.',
+        ]),
+      }),
+    );
+    expect(s.kind).toBe('needs-information');
+    expect(s.details).toEqual([
+      'Necesitamos que declares quiénes son los dueños o controlan la empresa.',
+    ]);
+    expect(s.canSubmit).toBe(false);
+  });
+
+  it('shows why a case was rejected', () => {
+    const s = applicationStatus(
+      kyb({
+        status: 'Rejected',
+        provider: 'manual-review',
+        review: review('Rejected', ['La ficha tributaria de la empresa no figura como activa.']),
+      }),
+    );
+    expect(s.kind).toBe('rejected');
+    expect(s.details).toEqual(['La ficha tributaria de la empresa no figura como activa.']);
+  });
+
+  it('treats a human approval as verified identity, not as financing', () => {
+    const s = applicationStatus(kyb({ status: 'Accepted', provider: 'manual-review' }));
+    expect(s.kind).toBe('identity-verified');
   });
 });

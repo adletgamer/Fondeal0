@@ -46,6 +46,7 @@ const VERIFICATION_STATE: Record<ApplicationStatus['kind'], JourneyStepState> = 
   unavailable: 'attention',
   none: 'current',
   processing: 'waiting',
+  'needs-information': 'attention',
   rejected: 'attention',
   simulated: 'current',
   'identity-verified': 'waiting',

@@ -7,6 +7,7 @@ export type ApplicationStatusKind =
   | 'unavailable'
   | 'none'
   | 'processing'
+  | 'needs-information'
   | 'rejected'
   | 'simulated'
   | 'identity-verified'
@@ -24,6 +25,8 @@ export interface ApplicationStatus {
   action: { href: string; label: string } | null;
   /** Whether the intake form should be offered (first application or a retry). */
   canSubmit: boolean;
+  /** What the reviewer asked for or why the case was rejected, one plain sentence each. */
+  details: string[];
 }
 
 const STEP_LABELS: Record<StepKey, string> = {
@@ -54,6 +57,7 @@ export function applicationStatus(kyb: KybState | null): ApplicationStatus {
       steps: null,
       action: { href: '/business/verify', label: 'Reintentar' },
       canSubmit: false,
+      details: [],
     };
   }
 
@@ -66,6 +70,7 @@ export function applicationStatus(kyb: KybState | null): ApplicationStatus {
       steps: steps('done', 'done', 'done', 'done'),
       action: { href: '/business/passport', label: 'Ver mi Pasaporte' },
       canSubmit: false,
+      details: [],
     };
   }
 
@@ -79,8 +84,33 @@ export function applicationStatus(kyb: KybState | null): ApplicationStatus {
         steps: steps('current'),
         action: { href: '/business/verify', label: 'Empezar mi solicitud' },
         canSubmit: true,
+        details: [],
       };
     case 'Processing':
+      if (kyb.review?.status === 'NeedsInformation') {
+        return {
+          kind: 'needs-information',
+          tone: 'warning',
+          title: 'Necesitamos más información',
+          body: 'Una persona del equipo de Fondealo revisó tu solicitud y le falta algo para continuar. Por ahora no puedes enviarlo desde la plataforma; el equipo te indicará cómo hacerlo.',
+          steps: steps('done', 'current'),
+          action: null,
+          canSubmit: false,
+          details: kyb.review.messages,
+        };
+      }
+      if (kyb.review) {
+        return {
+          kind: 'processing',
+          tone: 'info',
+          title: 'Tu solicitud está en revisión',
+          body: 'Una persona del equipo de Fondealo está revisando tu solicitud. Te avisaremos si necesitamos algo más.',
+          steps: steps('done', 'current'),
+          action: null,
+          canSubmit: false,
+          details: [],
+        };
+      }
       return {
         kind: 'processing',
         tone: 'info',
@@ -92,6 +122,7 @@ export function applicationStatus(kyb: KybState | null): ApplicationStatus {
         steps: steps('done', 'current'),
         action: null,
         canSubmit: false,
+        details: [],
       };
     case 'Rejected':
       return {
@@ -102,6 +133,7 @@ export function applicationStatus(kyb: KybState | null): ApplicationStatus {
         steps: steps('done', 'blocked'),
         action: { href: '/business/verify', label: 'Corregir y reenviar' },
         canSubmit: true,
+        details: kyb.review?.status === 'Rejected' ? kyb.review.messages : [],
       };
     case 'Accepted':
       if (kyb.provider === 'sandbox') {
@@ -113,6 +145,7 @@ export function applicationStatus(kyb: KybState | null): ApplicationStatus {
           steps: null,
           action: { href: '/business/verify', label: 'Enviar nueva solicitud' },
           canSubmit: true,
+          details: [],
         };
       }
       if (kyb.underwritingStatus === 'Declined') {
@@ -124,6 +157,7 @@ export function applicationStatus(kyb: KybState | null): ApplicationStatus {
           steps: steps('done', 'done', 'blocked'),
           action: null,
           canSubmit: false,
+          details: [],
         };
       }
       return {
@@ -134,6 +168,7 @@ export function applicationStatus(kyb: KybState | null): ApplicationStatus {
         steps: steps('done', 'done', 'current'),
         action: null,
         canSubmit: false,
+        details: [],
       };
   }
 }

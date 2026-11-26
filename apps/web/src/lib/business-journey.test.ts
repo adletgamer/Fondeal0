@@ -12,6 +12,7 @@ const KYB_NONE: KybState = {
   provider: null,
   reviewedAt: null,
   underwritingStatus: null,
+  review: null,
   eligible: false,
 };
 const kyb = (patch: Partial<KybState>): KybState => ({ ...KYB_NONE, ...patch });

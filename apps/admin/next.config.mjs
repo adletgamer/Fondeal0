@@ -10,7 +10,7 @@ const nextConfig = {
   // The back-office must not advertise its framework.
   poweredByHeader: false,
   outputFileTracingRoot: workspaceRoot,
-  transpilePackages: ['@fondealo/ui'],
+  transpilePackages: ['@fondealo/ui', '@fondealo/types'],
   webpack: (config, { isServer }) => {
     if (isServer) config.plugins = [...config.plugins, new PrismaPlugin()];
     return config;
