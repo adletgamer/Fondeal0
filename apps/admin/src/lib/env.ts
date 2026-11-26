@@ -1,4 +1,6 @@
 import type { AdminEnv, SeparationMode } from './kyb/types';
+import { publicHttpsOriginHost } from './auth/owner-ceremony';
+import { productionDatabaseError } from './database-target';
 
 /**
  * Which environment's policy applies. Fails closed: a production deployment
@@ -25,21 +27,32 @@ export function separationMode(): SeparationMode {
 }
 
 /**
- * Where KYB decisions may be written. Step 1 of ADR-0011's increments: only an
- * isolated database (local Development or the pinned Neon QA branch), never on
- * Vercel, and only with both explicit opt-ins. Production stays read-only until
- * `fondealo_admin` is granted INSERT on `KybDecision` in a separate, approved
- * change (ADR-0017).
+ * Where KYB decisions may be written. Always two explicit opt-ins
+ * (`ADMIN_KYB_DECISIONS=record`, `ADMIN_KYB_DATA_SOURCE=database`), then one of:
+ *
+ * - isolated: local Development or the pinned Neon QA branch, never on Vercel;
+ * - hosted (ADR-0017): Vercel Production only, under the production policy, with
+ *   no operator mode, a public https origin and the production database guard
+ *   passing (pinned host, `fondealo_admin` role).
+ *
+ * A Vercel Preview never writes. On top of this gate, every write checks that
+ * the database role really holds the grants it needs (`decisionGrantsMissing`).
  */
 export function decisionWriterEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return (
-    env.ADMIN_KYB_DECISIONS === 'record' &&
-    env.ADMIN_KYB_DATA_SOURCE === 'database' &&
+  if (env.ADMIN_KYB_DECISIONS !== 'record' || env.ADMIN_KYB_DATA_SOURCE !== 'database')
+    return false;
+  const isolated =
     ['isolated-development', 'isolated-neon-qa'].includes(env.ADMIN_AUTH_ENV ?? '') &&
     env.NODE_ENV !== 'production' &&
     !['preview', 'production'].includes(env.VERCEL_ENV ?? '') &&
-    env.ADMIN_ENV !== 'production'
-  );
+    env.ADMIN_ENV !== 'production';
+  const hosted =
+    env.VERCEL_ENV === 'production' &&
+    !env.ADMIN_AUTH_ENV &&
+    env.ADMIN_ENV !== 'testnet' &&
+    publicHttpsOriginHost(env.ADMIN_AUTH_URL) !== null &&
+    productionDatabaseError(env) === null;
+  return isolated || hosted;
 }
 
 export interface Capabilities {

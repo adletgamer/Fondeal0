@@ -66,12 +66,10 @@ GRANT SELECT ON "WaitlistEntry", "WaitlistEmail" TO fondealo_admin;
 --   _prisma_migrations y todas las tablas Chain* y ReputationReconciliation.
 --
 -- Pendiente, cada uno con su propia aprobación (ver ADR-0017):
---   a) Decisiones KYB (cuando capabilities().persistsDecisions pase a true en
---      producción). El escritor guarda la decisión y, en la misma transacción,
---      proyecta su estado en la solicitud que lee la web; la auditoría va a
---      StaffAuditEvent, que ya tiene INSERT:
---        GRANT INSERT ON "KybDecision" TO fondealo_admin;
---        GRANT UPDATE ("status", "reviewedAt", "provider") ON "KybSubmission" TO fondealo_admin;
+--   a) Decisiones KYB: están en fondealo_admin_kyb_decisions.sql. Si ya se
+--      aplicaron, hay que volver a ejecutar ese archivo DESPUÉS de este, porque
+--      el REVOKE ALL de arriba los borra. Si falta, el Admin se niega a guardar
+--      decisiones y lo dice en pantalla.
 --   b) Emisión de Passport (cuando queuesPassportIssuance pase a true):
 --        GRANT INSERT, UPDATE ON "PassportIssuance" TO fondealo_admin;
 --        GRANT INSERT ON "PassportIssuanceEvent" TO fondealo_admin;

@@ -40,11 +40,13 @@ const claimBy = (staffId: string, personId: string): Decision => ({
 
 function fakeTx(opts: {
   staff: ReturnType<typeof staffRow> | null;
+  grants?: boolean;
   decisions?: Decision[];
   provider?: string;
   previous?: { id: string; kybSubmissionId: string; actorStaffId: string; toStatus: string };
 }) {
   return {
+    $queryRaw: vi.fn().mockResolvedValue([{ ok: opts.grants ?? true }]),
     staffMember: { findUnique: vi.fn().mockResolvedValue(opts.staff) },
     kybDecision: {
       findUnique: vi.fn().mockResolvedValue(opts.previous ?? null),
@@ -229,6 +231,18 @@ describe('recordKybDecision', () => {
     const result = await record(tx, approve, 'owner-a');
     expect(result).toMatchObject({ ok: true });
     expect(tx.kybDecision.create.mock.calls[0]![0].data.separationMode).toBe('solo');
+  });
+
+  it('stops before writing when the database role lacks the decision grants', async () => {
+    const tx = fakeTx({ staff: staffRow('rev-1', 'person-rev', ['Reviewer']), grants: false });
+    const result = await record(
+      tx,
+      { kind: 'Claim', checklist: [], reasonCodes: [], note: '' },
+      'rev-1',
+    );
+    expect(result).toEqual({ ok: false, errors: [WRITER_MESSAGES.noGrants] });
+    expect(tx.staffMember.findUnique).not.toHaveBeenCalled();
+    expect(tx.kybDecision.create).not.toHaveBeenCalled();
   });
 
   it('refuses an inactive account', async () => {

@@ -32,7 +32,49 @@ describe('decisionWriterEnabled', () => {
     );
   });
 
-  it('never records on Vercel or in production, whatever else is set', () => {
+  it('records on Vercel Production only with the pinned database and the admin role', () => {
+    const HOST = 'ep-prod-example-a1b2c3d4.c-10.us-east-1.aws.neon.tech';
+    const url = (host: string, user = 'fondealo_admin') =>
+      `postgresql://${user}:not-a-real-password@${host}/neondb?sslmode=require`;
+    const hosted = {
+      ADMIN_KYB_DECISIONS: 'record',
+      ADMIN_KYB_DATA_SOURCE: 'database',
+      VERCEL_ENV: 'production',
+      NODE_ENV: 'production',
+      ADMIN_AUTH_URL: 'https://admin.fondealo.xyz',
+      ADMIN_DATABASE_HOST: HOST,
+      DATABASE_URL: url(HOST.replace('.', '-pooler.')),
+      DATABASE_URL_UNPOOLED: url(HOST),
+    } as NodeJS.ProcessEnv;
+    expect(decisionWriterEnabled(hosted)).toBe(true);
+    // Each guard alone switches it off.
+    expect(decisionWriterEnabled({ ...hosted, ADMIN_KYB_DECISIONS: '' } as NodeJS.ProcessEnv)).toBe(
+      false,
+    );
+    expect(
+      decisionWriterEnabled({ ...hosted, ADMIN_AUTH_ENV: 'owner-ceremony' } as NodeJS.ProcessEnv),
+    ).toBe(false);
+    expect(decisionWriterEnabled({ ...hosted, ADMIN_ENV: 'testnet' } as NodeJS.ProcessEnv)).toBe(
+      false,
+    );
+    expect(
+      decisionWriterEnabled({
+        ...hosted,
+        ADMIN_AUTH_URL: 'http://localhost:3001',
+      } as NodeJS.ProcessEnv),
+    ).toBe(false);
+    expect(
+      decisionWriterEnabled({
+        ...hosted,
+        DATABASE_URL_UNPOOLED: url(HOST, 'neondb_owner'),
+      } as NodeJS.ProcessEnv),
+    ).toBe(false);
+    expect(decisionWriterEnabled({ ...hosted, VERCEL_ENV: 'preview' } as NodeJS.ProcessEnv)).toBe(
+      false,
+    );
+  });
+
+  it('never records on a Vercel preview or a misconfigured production, whatever else is set', () => {
     expect(decisionWriterEnabled({ ...isolated, VERCEL_ENV: 'preview' } as NodeJS.ProcessEnv)).toBe(
       false,
     );

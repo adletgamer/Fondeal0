@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Prisma } from '@fondealo/database';
+import { Prisma } from '@fondealo/database';
 import { deriveCase, sourceOf } from '../data';
 import { MAKER_CHECKER_MESSAGES, validateDecision } from './decision';
 import { serverDecisionInput, type ClientDecisionRequest } from './decision-server';
@@ -58,6 +58,8 @@ export const WRITER_MESSAGES = {
   changed: 'El caso cambió mientras decidías. Recarga la página y vuelve a intentarlo.',
   soloSandbox: 'El modo de un solo operador solo vale para casos de prueba (sandbox).',
   unavailable: 'No pudimos guardar la decisión. Inténtalo de nuevo en un momento.',
+  noGrants:
+    'El Admin todavía no tiene permiso para guardar decisiones en esta base. Pide al Owner que aplique los permisos de decisiones (fondealo_admin_kyb_decisions.sql).',
 } as const;
 
 /** Strict shape check of what the browser sent. Anything unexpected is refused, not repaired. */
@@ -108,8 +110,23 @@ export type WriteResult =
 
 type WriterDb = Pick<
   Prisma.TransactionClient,
-  'staffMember' | 'kybSubmission' | 'kybDecision' | 'staffAuditEvent'
+  '$queryRaw' | 'staffMember' | 'kybSubmission' | 'kybDecision' | 'staffAuditEvent'
 >;
+
+/**
+ * Whether the connected role can make every write a decision needs. Read from
+ * PostgreSQL itself, so a production role without the approved grants fails
+ * before anything is written, with a message that says why.
+ */
+export async function decisionGrantsMissing(tx: Pick<WriterDb, '$queryRaw'>): Promise<boolean> {
+  const rows = await tx.$queryRaw<Array<{ ok: boolean }>>(Prisma.sql`
+    SELECT has_table_privilege(current_user, '"KybDecision"', 'INSERT')
+       AND has_table_privilege(current_user, '"StaffAuditEvent"', 'INSERT')
+       AND has_column_privilege(current_user, '"KybSubmission"', 'status', 'UPDATE')
+       AND has_column_privilege(current_user, '"KybSubmission"', 'reviewedAt', 'UPDATE')
+       AND has_column_privilege(current_user, '"KybSubmission"', 'provider', 'UPDATE') AS ok`);
+  return rows[0]?.ok !== true;
+}
 
 /** Who issued a human KYB decision, as recorded on the submission. */
 export const HUMAN_REVIEW_PROVIDER = 'manual-review';
@@ -147,6 +164,7 @@ export async function recordKybDecision(args: {
   now: Date;
 }): Promise<WriteResult> {
   const { tx, staffId, submissionId, request, idempotencyKey, now } = args;
+  if (await decisionGrantsMissing(tx)) return { ok: false, errors: [WRITER_MESSAGES.noGrants] };
 
   // Identity and roles come from the database, never from the session payload alone.
   const staff = await tx.staffMember.findUnique({

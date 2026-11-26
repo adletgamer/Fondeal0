@@ -167,7 +167,7 @@ Para cada cuenta: abrir el enlace del correo, definir la contraseña, registrar 
 
 ## Después
 
-- Tras cada migración nueva, volver a ejecutar `packages/database/roles/fondealo_admin.sql` (agregando antes las tablas nuevas que el Admin necesite).
+- Tras cada migración nueva, volver a ejecutar `packages/database/roles/fondealo_admin.sql` (agregando antes las tablas nuevas que el Admin necesite). Si las decisiones KYB ya están activas, ejecutar en seguida `fondealo_admin_kyb_decisions.sql` ([runbook](admin-kyb-decisions-production.md)).
 - Borrar la rama de respaldo cuando pasen dos semanas sin incidentes.
 - Decidir qué hacer con las 2 cuentas Owner antiguas en `fondealo-preview` (recomendado: suspenderlas).
 - Pendientes del ADR: rol `fondealo_web`, segundo aprobador humano.

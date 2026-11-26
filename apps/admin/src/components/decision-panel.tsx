@@ -194,7 +194,8 @@ export function DecisionPanel({
         </p>
       ) : (
         <p className="mt-3 rounded-lg border border-gold-text/20 bg-gold-soft px-3 py-2 text-xs text-gold-text">
-          Base de prueba aislada · las decisiones se guardan y no se pueden editar ni borrar.
+          {env === 'production' ? 'Producción' : 'Base de prueba aislada'} · las decisiones se
+          guardan y no se pueden editar ni borrar.
         </p>
       )}
       {blockedReason ? (

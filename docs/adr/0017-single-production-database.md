@@ -60,7 +60,7 @@ Además:
 
 ### Lo que NO cambia
 
-- **`CAPABILITIES.persistsDecisions` sigue en `false`.** Este ADR habilita que el Admin de producción *lea* los expedientes reales. No habilita aprobar, rechazar ni emitir. El rol ni siquiera tiene permiso de `INSERT` en `KybDecision`; concederlo es un paso aparte, con su propia aprobación.
+- **`CAPABILITIES.persistsDecisions` sigue en `false`.** *(Actualización 2026-11-26: el permiso de escritura ya está preparado como paso aparte en `fondealo_admin_kyb_decisions.sql`, con su [runbook](../ops/admin-kyb-decisions-production.md); el Admin solo guarda decisiones en producción cuando el Owner aplica ese archivo y define `ADMIN_KYB_DECISIONS=record`.)* Este ADR habilita que el Admin de producción *lea* los expedientes reales. No habilita aprobar, rechazar ni emitir. El rol ni siquiera tiene permiso de `INSERT` en `KybDecision`; concederlo es un paso aparte, con su propia aprobación.
 - `queuesPassportIssuance` sigue en `false`.
 - Las reglas de maker-checker, la auditoría de la lectura de cada expediente y el enmascarado del RUC quedan igual. La lista de casos y la de empresas (razón social y últimos 4 dígitos del RUC) no se auditan hoy.
 - La web no cambia de base ni de rol.
