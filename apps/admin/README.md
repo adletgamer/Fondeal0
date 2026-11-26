@@ -8,10 +8,27 @@ pnpm install
 pnpm --filter @fondealo/admin dev
 ```
 
-The current admin workflow is not enabled for operational decisions. The
-capability flags in `src/lib/env.ts` remain false for staff authentication,
-persisted decisions, and Passport issuance. Treat sample records as synthetic
-and do not use this app to approve real businesses.
+The admin workflow is not yet enabled for operational decisions in
+production. `capabilities()` in `src/lib/env.ts` says what each environment
+really does, and the UI copy follows it.
+
+## Recording KYB decisions (isolated databases only)
+
+By default the decision panel runs in practice mode: nothing is saved. To
+record decisions (`KybDecision` plus a `kyb.decision.recorded` staff audit
+event), all of these must hold:
+
+- `ADMIN_KYB_DECISIONS=record` and `ADMIN_KYB_DATA_SOURCE=database`;
+- `ADMIN_AUTH_ENV` is `isolated-development` (local PostgreSQL) or
+  `isolated-neon-qa` (the pinned Neon QA branch);
+- not on Vercel, and not `NODE_ENV=production` or `ADMIN_ENV=production`.
+
+Decisions are append-only and checked twice: by `validateDecision` on the
+server and by PostgreSQL (maker-checker by human, single-operator mode only on
+`sandbox` submissions). An approval does not yet change what the business sees
+in the web app and does not issue a Passport. Production stays read-only until
+`fondealo_admin` is granted `INSERT` on `KybDecision` in a separate, approved
+change (ADR-0017).
 
 ## Experimental evidence acquisition
 

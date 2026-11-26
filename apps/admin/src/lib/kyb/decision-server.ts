@@ -16,6 +16,12 @@ export interface ServerDecisionFacts {
   preparedBy: string | null;
   /** `StaffMember.personId` of `preparedBy`, read from the database. */
   preparedByPersonId: string | null;
+  /**
+   * `KybSubmission.provider`. The single-operator exception only ever applies
+   * to synthetic `sandbox` submissions, as PostgreSQL also enforces
+   * (`KybDecision_solo_requires_sandbox`).
+   */
+  submissionProvider?: string;
 }
 
 /**
@@ -37,7 +43,10 @@ export function serverDecisionInput(
     from: facts.from,
     preparedBy: facts.preparedBy,
     preparedByPersonId: facts.preparedByPersonId,
-    separation: separationMode(),
+    separation:
+      facts.submissionProvider === undefined || facts.submissionProvider === 'sandbox'
+        ? separationMode()
+        : 'enforced',
     env: adminEnv(),
   };
 }

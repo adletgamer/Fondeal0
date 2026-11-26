@@ -4,7 +4,7 @@ import { fixtureCases } from './fixtures/cases';
 import { maskTaxId } from './format';
 import { can } from './kyb/authz';
 import { KIND_LABEL } from './kyb/states';
-import type { CaseStatus, EvidenceSource } from './kyb/types';
+import type { CaseStatus, DecisionKind, EvidenceSource } from './kyb/types';
 import { publicHttpsOriginHost } from './auth/owner-ceremony';
 import { previewEnabled, type StaffSession } from './auth/staff';
 import { productionDatabaseError } from './database-target';
@@ -137,8 +137,8 @@ async function sanitizedRead<T>(operation: () => Promise<T>): Promise<T> {
  *   public https origin, and the production database guard passing, which
  *   means the pinned production host and the least-privilege admin role.
  *
- * A Vercel Preview never reads real cases. Reading is all this enables:
- * `CAPABILITIES.persistsDecisions` stays false.
+ * A Vercel Preview never reads real cases. Reading is all this enables; writing
+ * decisions has its own, narrower gate (`decisionWriterEnabled`).
  */
 function databaseReaderEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   if (env.ADMIN_KYB_DATA_SOURCE !== 'database') return false;
@@ -154,15 +154,41 @@ function databaseReaderEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   return isolated || hosted;
 }
 
-function statusOf(row: DetailRow, now: Date): CaseStatus {
-  const latest = row.kybDecisions[0];
-  if (!latest) return 'Received'; // KybSubmission.Accepted alone is not a human approval.
-  if (latest.toStatus === 'Approved' && latest.expiresAt && latest.expiresAt <= now)
-    return 'ReviewDue';
-  return latest.toStatus;
+/** The decision fields that define a case's state and who prepared it. */
+export interface DecisionFacts {
+  kind: DecisionKind;
+  toStatus: CaseStatus;
+  expiresAt: Date | null;
+  preparedByStaffId: string | null;
+  preparedBy: { personId: string | null } | null;
+  actorStaffId: string;
+  actor: { personId: string | null };
 }
 
-function sourceOf(value: string): EvidenceSource {
+/**
+ * State and preparer of a case from its decisions, newest first. Shared by the
+ * reader and the decision writer, so both see the same case.
+ */
+export function deriveCase(
+  decisions: readonly DecisionFacts[],
+  now: Date,
+): { status: CaseStatus; preparedBy: string | null; preparedByPersonId: string | null } {
+  const latest = decisions[0];
+  const claim = decisions.find((decision) => decision.kind === 'Claim');
+  // KybSubmission.Accepted alone is not a human approval.
+  let status: CaseStatus = latest ? latest.toStatus : 'Received';
+  if (latest?.toStatus === 'Approved' && latest.expiresAt && latest.expiresAt <= now)
+    status = 'ReviewDue';
+  return {
+    status,
+    preparedBy: latest?.preparedByStaffId ?? claim?.actorStaffId ?? null,
+    preparedByPersonId: latest?.preparedByStaffId
+      ? (latest.preparedBy?.personId ?? null)
+      : (claim?.actor.personId ?? null),
+  };
+}
+
+export function sourceOf(value: string): EvidenceSource {
   if (value === 'official-registry' || value === 'third-party' || value === 'reviewer-attested')
     return value;
   return 'declared-only';
@@ -177,6 +203,7 @@ function safeField(fields: Prisma.JsonValue, key: string): string {
 function detailView(row: DetailRow, now: Date): CaseView {
   const latest = row.kybDecisions[0];
   const claim = row.kybDecisions.find((decision) => decision.kind === 'Claim');
+  const facts = deriveCase(row.kybDecisions, now);
   const timeline: CaseView['timeline'] = [
     { at: row.createdAt.toISOString(), actor: 'Empresa', text: 'Solicitud KYB registrada.' },
     ...row.auditEvents.map((event) => ({
@@ -207,12 +234,10 @@ function detailView(row: DetailRow, now: Date): CaseView {
     sector: row.business.sector ?? 'No declarado',
     foundedYear: row.business.foundedYear ?? 0,
     submittedAt: row.createdAt.toISOString(),
-    status: statusOf(row, now),
+    status: facts.status,
     assignedTo: claim?.actor.email ?? null,
-    preparedBy: latest?.preparedByStaffId ?? claim?.actorStaffId ?? null,
-    preparedByPersonId: latest?.preparedByStaffId
-      ? (latest.preparedBy?.personId ?? null)
-      : (claim?.actor.personId ?? null),
+    preparedBy: facts.preparedBy,
+    preparedByPersonId: facts.preparedByPersonId,
     representative: {
       name: safeField(row.fields, 'representativeName') || 'No declarado',
       role: safeField(row.fields, 'representativeRelationship') || 'No declarado',

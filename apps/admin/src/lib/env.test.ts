@@ -1,5 +1,54 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { adminEnv, separationMode } from './env';
+import { adminEnv, capabilities, decisionWriterEnabled, separationMode } from './env';
+
+describe('decisionWriterEnabled', () => {
+  const isolated = {
+    ADMIN_KYB_DECISIONS: 'record',
+    ADMIN_KYB_DATA_SOURCE: 'database',
+    ADMIN_AUTH_ENV: 'isolated-development',
+    NODE_ENV: 'development',
+  } as NodeJS.ProcessEnv;
+
+  it('records decisions only on an isolated database with both opt-ins', () => {
+    expect(decisionWriterEnabled(isolated)).toBe(true);
+    expect(
+      decisionWriterEnabled({
+        ...isolated,
+        ADMIN_AUTH_ENV: 'isolated-neon-qa',
+      } as NodeJS.ProcessEnv),
+    ).toBe(true);
+    expect(capabilities(isolated).persistsDecisions).toBe(true);
+  });
+
+  it('stays off without either opt-in', () => {
+    expect(
+      decisionWriterEnabled({ ...isolated, ADMIN_KYB_DECISIONS: '' } as NodeJS.ProcessEnv),
+    ).toBe(false);
+    expect(
+      decisionWriterEnabled({ ...isolated, ADMIN_KYB_DATA_SOURCE: '' } as NodeJS.ProcessEnv),
+    ).toBe(false);
+    expect(decisionWriterEnabled({ ...isolated, ADMIN_AUTH_ENV: '' } as NodeJS.ProcessEnv)).toBe(
+      false,
+    );
+  });
+
+  it('never records on Vercel or in production, whatever else is set', () => {
+    expect(decisionWriterEnabled({ ...isolated, VERCEL_ENV: 'preview' } as NodeJS.ProcessEnv)).toBe(
+      false,
+    );
+    expect(
+      decisionWriterEnabled({ ...isolated, VERCEL_ENV: 'production' } as NodeJS.ProcessEnv),
+    ).toBe(false);
+    expect(
+      decisionWriterEnabled({ ...isolated, NODE_ENV: 'production' } as NodeJS.ProcessEnv),
+    ).toBe(false);
+    expect(
+      decisionWriterEnabled({ ...isolated, ADMIN_ENV: 'production' } as NodeJS.ProcessEnv),
+    ).toBe(false);
+    expect(capabilities({} as NodeJS.ProcessEnv).persistsDecisions).toBe(false);
+    expect(capabilities(isolated).queuesPassportIssuance).toBe(false);
+  });
+});
 
 afterEach(() => vi.unstubAllEnvs());
 

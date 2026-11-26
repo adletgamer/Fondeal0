@@ -2,6 +2,9 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+// The panel imports the Server Action; rendering never calls it.
+vi.mock('@/lib/kyb/decision-actions', () => ({ submitKybDecision: vi.fn() }));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: unknown }) =>
     createElement('a', { href, ...rest }, children as never),
@@ -56,6 +59,7 @@ describe('decision panel', () => {
     text(
       renderToStaticMarkup(
         createElement(DecisionPanel, {
+          caseId: 'case-1',
           legalName: 'X SAC',
           status,
           actor: { id: 'p', roles: ['Approver'], status: 'Active' },
@@ -89,6 +93,7 @@ describe('decision panel', () => {
     const html = text(
       renderToStaticMarkup(
         createElement(DecisionPanel, {
+          caseId: 'case-1',
           legalName: 'X SAC',
           status: 'InReview',
           actor: { id: 'owner-b', personId: 'person-owner', roles: ['Owner'], status: 'Active' },

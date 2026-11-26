@@ -25,11 +25,37 @@ export function separationMode(): SeparationMode {
 }
 
 /**
+ * Where KYB decisions may be written. Step 1 of ADR-0011's increments: only an
+ * isolated database (local Development or the pinned Neon QA branch), never on
+ * Vercel, and only with both explicit opt-ins. Production stays read-only until
+ * `fondealo_admin` is granted INSERT on `KybDecision` in a separate, approved
+ * change (ADR-0017).
+ */
+export function decisionWriterEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return (
+    env.ADMIN_KYB_DECISIONS === 'record' &&
+    env.ADMIN_KYB_DATA_SOURCE === 'database' &&
+    ['isolated-development', 'isolated-neon-qa'].includes(env.ADMIN_AUTH_ENV ?? '') &&
+    env.NODE_ENV !== 'production' &&
+    !['preview', 'production'].includes(env.VERCEL_ENV ?? '') &&
+    env.ADMIN_ENV !== 'production'
+  );
+}
+
+export interface Capabilities {
+  authenticatesStaff: boolean;
+  persistsDecisions: boolean;
+  queuesPassportIssuance: boolean;
+}
+
+/**
  * What the back-office really does at this point. The UI reads these so its
  * copy never promises more than the code does. Flip each as its increment ships.
  */
-export const CAPABILITIES = {
-  authenticatesStaff: true,
-  persistsDecisions: false,
-  queuesPassportIssuance: false,
-} as const;
+export function capabilities(env: NodeJS.ProcessEnv = process.env): Capabilities {
+  return {
+    authenticatesStaff: true,
+    persistsDecisions: decisionWriterEnabled(env),
+    queuesPassportIssuance: false,
+  };
+}

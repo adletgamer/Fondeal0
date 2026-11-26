@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { Badge, cn } from '@fondealo/ui';
-import { CAPABILITIES } from '@/lib/env';
+import { capabilities } from '@/lib/env';
 import type { AdminEnv } from '@/lib/kyb/types';
 import type { StaffSession } from '@/lib/auth/staff';
 import { ROLE_LABEL } from '@/lib/kyb/authz';
@@ -116,7 +116,7 @@ export function Shell({
           </div>
         </header>
 
-        {!CAPABILITIES.persistsDecisions ? (
+        {!capabilities().persistsDecisions ? (
           <p
             role="note"
             className="border-b border-line bg-info-soft px-5 py-2.5 text-[13px] leading-relaxed text-info-text sm:px-8"
