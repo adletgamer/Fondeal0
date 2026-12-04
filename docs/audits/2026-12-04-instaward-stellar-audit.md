@@ -21,7 +21,9 @@ The SCF Instaward is a sprint of about 30 days, judged against deliverables agre
 1. **The contracts on `main` are not deployed anywhere.**
    - v1 (*Current*, deployed from `57c99de`) does not have `issue_with_credential`. The admin issuance worker (`apps/admin/src/lib/issuance/worker.ts`) calls it, so issuance fails against the *Current* ids.
    - v2 (deployed from `43ad42a`) has `issue_with_credential`. Its `credit_score` and `loan_escrow` predate PR #31, so the indexer's `get_reputation`, `retry_reputation` and `was_loan_reported` do not exist on-chain.
-   - **Fix:** deploy `main` as a new *Current* deployment with `scripts/deploy_testnet.sh`, update `deployments/README.md` and the Vercel variables (`NEXT_PUBLIC_*_CONTRACT_ID`, `ISSUANCE_CONTRACT_ID`), then run `verify_testnet.sh`. This needs the owner's keys.
+   - The deploy script itself could not deploy `main`: it did not pass the escrow's `authorizer`. Fixed in `77e8601`.
+   - **Done on 2026-12-04:** `main`'s contracts are deployed as the new *Current* (`CDNOZY7…` Passport, `CBBJMZGC…` Reputation, `CCZOPJBP…` Escrow) and verified on-chain, 19 checks. See [`deployments/README.md`](../../deployments/README.md).
+   - **Still to do (owner):** set the new ids in Vercel (`NEXT_PUBLIC_PASSPORT_CONTRACT_ID`, `NEXT_PUBLIC_SCORE_CONTRACT_ID`, `NEXT_PUBLIC_ESCROW_CONTRACT_ID`, and the admin's `ISSUANCE_CONTRACT_ID`) and in `apps/web/.env.local`, then redeploy the apps.
 2. **The local web environment points at a deprecated contract.** `apps/web/.env.local` sets `NEXT_PUBLIC_PASSPORT_CONTRACT_ID=CDT5FU…`, which `deployments/README.md` lists under *Deprecated*. The Vercel values were not checked: the Vercel connection needs authorizing.
 3. **No live, valid credential to demo.** The only on-chain KYB credential has expired. After the redeploy, run one KYB approval through the admin console so the issuance worker signs a fresh credential.
 4. **Nothing let a third party check a Passport.** The web read the Passport from the chain but did not read the credential, and offered no way for a lender to verify a company. *Fixed in this branch* (next section).
@@ -45,7 +47,7 @@ The SCF Instaward is a sprint of about 30 days, judged against deliverables agre
   - The credential decoder, with a real Testnet struct, in web.
 - **Browser check (2026-12-04):** the page ran against v2 on Testnet. The expired, no-Passport and invalid-address states rendered, and the GET form redirected. No horizontal scroll at 375 px.
 
-## Demo script (after the redeploy)
+## Demo script (after the Vercel variables are updated)
 
 1. In admin, approve a business's KYB. The issuance worker calls `issue_with_credential`.
 2. Open `/business/passport` as that business. The card says *Credencial KYB vigente en Stellar*.
