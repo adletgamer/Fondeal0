@@ -47,6 +47,13 @@ The SCF Instaward is a sprint of about 30 days, judged against deliverables agre
   - The credential decoder, with a real Testnet struct, in web.
 - **Browser check (2026-12-04):** the page ran against v2 on Testnet. The expired, no-Passport and invalid-address states rendered, and the GET form redirected. No horizontal scroll at 375 px.
 
+## Vercel and demo state (2026-12-04)
+
+- Web project `fondealo`: production `NEXT_PUBLIC_PASSPORT/SCORE/ESCROW_CONTRACT_ID` now point at the new deployment. The same variables, plus network and USDC SAC, were added for Preview. Production picks them up on its next deployment.
+- Admin project `fondealo-admin-preview`: the Preview `INDEXER_*_CONTRACT_ID` and `INDEXER_START_LEDGER` (6076628) point at the new deployment. If the indexer keeps a cursor in the database from the old contracts, reset it before the next run.
+- **Not configured, by design:** the admin issuance worker (`ISSUANCE_*`). It needs an external signing service that holds the issuer key (`docs/ops/trust-v2-validation.md`), and that service does not exist yet. Until then, Passports are issued from the issuer's keystore with the Stellar CLI.
+- Demo Passport: the synthetic QA account `GD6STGFYAX3BJAMA2XMOVZTURPQHMFRKBPXEGFMHTYVT4LQN7YPOPIRS` has a valid KYB credential until 2027-03-04. `/verificar/<that account>` shows it as *Vigente*. Present it as test data.
+
 ## Demo script (after the Vercel variables are updated)
 
 1. In admin, approve a business's KYB. The issuance worker calls `issue_with_credential`.

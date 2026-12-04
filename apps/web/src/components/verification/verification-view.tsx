@@ -101,7 +101,7 @@ function Result({ result, address }: { result: PassportVerification; address: st
             </div>
             <p className="mt-2 text-sm text-ink-muted [text-wrap:pretty]">
               {credentialState === 'valid'
-                ? 'Fondealo revisó la identidad de esta empresa según su política de KYB y firmó esta credencial en la red.'
+                ? 'El emisor de Fondealo firmó esta credencial en la red. Por política, solo la firma después de revisar la identidad de la empresa.'
                 : credentialState === 'missing'
                   ? 'El Pasaporte existe, pero todavía no tiene una credencial KYB en la red.'
                   : credentialState === 'suspended'
