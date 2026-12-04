@@ -1,7 +1,12 @@
 'use client';
 
 import { Badge, Card, Container } from '@fondealo/ui';
-import { COLLATERAL_CONFIG_V1, RiskBand, type Passport } from '@fondealo/types';
+import {
+  COLLATERAL_CONFIG_V1,
+  RiskBand,
+  type CredentialState,
+  type Passport,
+} from '@fondealo/types';
 import { useAppLocale, useAppTranslation } from '@/components/app-locale-provider';
 import { DataSourceBadge } from '@/components/data-source-badge';
 import { ScoreBreakdown } from '@/components/score-breakdown';
@@ -11,6 +16,7 @@ import { PROFILE_LABEL, type PassportReadiness } from '@/lib/passport-readiness'
 import type { PassportTheme } from '@/lib/passport-theme';
 import type { DataSource } from '@/lib/data/opportunities';
 import { intlLocale } from '@/lib/app-copy';
+import { formatDateLima } from '@/lib/format';
 
 export interface PassportPageViewProps {
   passport: Passport;
@@ -19,6 +25,8 @@ export interface PassportPageViewProps {
   theme: PassportTheme;
   explorerUrl?: string;
   readiness: PassportReadiness;
+  /** Present only when the Passport was read from the contract just now. */
+  verification?: { href: string; state: CredentialState; expiresAt?: number };
 }
 
 /** Business Passport screen: credential, readiness by dimension, roadmap, then repayment risk. */
@@ -29,6 +37,7 @@ export function PassportPageView({
   theme,
   explorerUrl,
   readiness,
+  verification,
 }: PassportPageViewProps) {
   const t = useAppTranslation();
   return (
@@ -54,6 +63,8 @@ export function PassportPageView({
             <DataSourceBadge source={source} />
           </div>
         </header>
+
+        {verification && <OnchainVerification {...verification} />}
 
         <div className="grid items-start gap-8 lg:grid-cols-[380px_1fr]">
           <PassportStudio
@@ -100,6 +111,57 @@ export function PassportPageView({
         </section>
       </Container>
     </main>
+  );
+}
+
+const CREDENTIAL_TEXT: Record<CredentialState, string> = {
+  valid: 'Credencial KYB vigente en Stellar',
+  expired: 'Tu credencial KYB venció',
+  revoked: 'Tu credencial KYB fue revocada',
+  suspended: 'Tu credencial KYB está suspendida',
+  missing: 'Tu Pasaporte aún no tiene credencial KYB en Stellar',
+};
+
+/** The KYB credential as the contract reports it, and the public link to share. */
+function OnchainVerification({
+  href,
+  state,
+  expiresAt,
+}: NonNullable<PassportPageViewProps['verification']>) {
+  const t = useAppTranslation();
+  const locale = intlLocale(useAppLocale());
+  return (
+    <Card className="mb-8 flex flex-wrap items-center justify-between gap-4 p-5">
+      <div className="min-w-0">
+        <p className="flex items-center gap-2 text-base font-medium text-ink">
+          <Badge
+            variant={state === 'valid' ? 'brand' : state === 'missing' ? 'neutral' : 'danger'}
+            dot="static"
+          >
+            {t(state === 'valid' ? 'Vigente' : state === 'missing' ? 'Pendiente' : 'Sin validez')}
+          </Badge>
+          {t(CREDENTIAL_TEXT[state])}
+        </p>
+        <p className="mt-1 text-sm text-ink-muted">
+          {state === 'valid' && expiresAt
+            ? t(
+                'Vence el {p0}. Comparte el enlace con quien quiera comprobarlo; no necesita cuenta.',
+                {
+                  p0: formatDateLima(expiresAt * 1000, 'long', locale),
+                },
+              )
+            : state === 'missing'
+              ? t('Cuando Fondealo apruebe tu verificación, la credencial se firmará en la red.')
+              : t('Solicita una nueva verificación para renovarla.')}
+        </p>
+      </div>
+      <a
+        href={href}
+        className="inline-flex min-h-11 items-center rounded-xl border border-brand-line bg-brand-soft px-4 text-sm font-medium text-brand-text hover:border-brand-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+      >
+        {t('Abrir verificación pública')}
+      </a>
+    </Card>
   );
 }
 

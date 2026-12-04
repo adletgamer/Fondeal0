@@ -3,6 +3,7 @@ import { Card, Container } from '@fondealo/ui';
 import type { KybStatus } from '@fondealo/types';
 import { PassportPageView } from '@/components/passport-page-view';
 import { getBorrowerPassport } from '@/lib/data/opportunities';
+import { verifyPassport } from '@/lib/data/passport-verification';
 import { getSession } from '@/lib/auth/session';
 import { getKybState } from '@/lib/data/kyb';
 import { getPassportTheme } from '@/lib/data/passport-theme';
@@ -24,10 +25,11 @@ export default async function BusinessPassportPage() {
   const kyb = await getKybState(session.stellarAddress);
   if (!kyb?.eligible) redirect('/business/verify');
   const address = session.stellarAddress;
-  const [{ source, passport }, theme, evidence] = await Promise.all([
+  const [{ source, passport }, theme, evidence, onchain] = await Promise.all([
     getBorrowerPassport(address),
     getPassportTheme(address),
     getEvidenceRecords(address),
+    verifyPassport(address),
   ]);
   if (!passport) {
     const t = await getAppTranslator();
@@ -63,6 +65,15 @@ export default async function BusinessPassportPage() {
       holder={holder}
       theme={theme}
       readiness={readiness}
+      verification={
+        onchain.status === 'found'
+          ? {
+              href: `/verificar/${address}`,
+              state: onchain.credentialState,
+              expiresAt: onchain.credential?.expiresAt,
+            }
+          : undefined
+      }
       explorerUrl={
         source === 'chain'
           ? `https://stellar.expert/explorer/testnet/account/${passport.business}`

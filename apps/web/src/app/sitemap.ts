@@ -15,5 +15,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...pair('/aviso-legal', '/en/legal'),
     // Spanish only: the diagnostic has no English version yet.
     { url: `${SITE}/diagnostico-empresarial` },
+    // Public Passport check; per-account result pages are noindex.
+    { url: `${SITE}/verificar` },
   ];
 }

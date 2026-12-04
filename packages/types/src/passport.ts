@@ -140,3 +140,50 @@ export function reputationLayers(p: Passport): ReputationLayer[] {
     },
   ];
 }
+
+/* --------------------------- On-chain credentials --------------------------- */
+
+/** Mirrors `CredentialStatus` in the contract. */
+export const CredentialStatus = {
+  Active: 'Active',
+  Revoked: 'Revoked',
+} as const;
+export type CredentialStatus = (typeof CredentialStatus)[keyof typeof CredentialStatus];
+
+/**
+ * A credential attached to a Passport, decoded from the contract. Only the
+ * commitment is on-chain; the evidence behind it stays off-chain (ADR-0010).
+ */
+export interface OnchainCredential {
+  /** Contract `Symbol`, e.g. `KYB`. */
+  kind: string;
+  /** Stellar address that attested it. */
+  issuer: string;
+  /** Hex commitment (`0x…`) to the off-chain evidence. */
+  dataHash: string;
+  /** Unix seconds. */
+  issuedAt: number;
+  /** Unix seconds; the claim no longer holds from this instant. */
+  expiresAt: number;
+  status: CredentialStatus;
+}
+
+/** What a verifier concludes about one credential. */
+/** `suspended`: the credential is fine but its Passport is frozen or revoked. */
+export type CredentialState = 'valid' | 'expired' | 'revoked' | 'suspended' | 'missing';
+
+/**
+ * Same rule as the contract's `is_credential_valid`: a credential holds only on
+ * an `Active` Passport, while it is `Active` and before `expiresAt`.
+ */
+export function credentialState(
+  credential: OnchainCredential | null,
+  passportStatus: PassportStatus | undefined,
+  nowSeconds: number,
+): CredentialState {
+  if (!credential) return 'missing';
+  if (credential.status === CredentialStatus.Revoked) return 'revoked';
+  if (credential.expiresAt <= nowSeconds) return 'expired';
+  if (passportStatus !== undefined && passportStatus !== PassportStatus.Active) return 'suspended';
+  return 'valid';
+}

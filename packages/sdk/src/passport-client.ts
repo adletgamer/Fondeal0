@@ -13,13 +13,16 @@ import {
   nativeToScVal,
   rpc,
   scValToNative,
+  StrKey,
   TransactionBuilder,
   xdr,
 } from '@stellar/stellar-sdk';
 import { Buffer } from 'buffer';
 import {
   bandForScore,
+  CredentialStatus,
   KybStatus,
+  type OnchainCredential,
   PassportStatus,
   type Passport,
   type RiskBand,
@@ -93,6 +96,12 @@ export class PassportClient {
       xdr.ScVal.scvSymbol(kind),
     ]);
     return raw == null ? null : (raw as Record<string, unknown>);
+  }
+
+  /** Read one credential, decoded, or `null` if the Passport has none of that kind. */
+  async readCredential(business: string, kind = 'KYB'): Promise<OnchainCredential | null> {
+    const raw = await this.getCredential(business, kind);
+    return raw ? normalizeCredential(raw) : null;
   }
 
   async isCredentialValid(business: string, kind = 'KYB'): Promise<boolean> {
@@ -226,6 +235,36 @@ export function normalizePassport(business: string, raw: Record<string, unknown>
     passportId: raw['passport_id'] === undefined ? undefined : Number(raw['passport_id']),
     status: decodeStatus(raw['status']),
     metadataUri: raw['metadata_uri'] === undefined ? undefined : String(raw['metadata_uri']),
+  };
+}
+
+/** Whether `value` is a Stellar account address (G…), the key a Passport is stored under. */
+export function isAccountAddress(value: string): boolean {
+  return StrKey.isValidEd25519PublicKey(value);
+}
+
+/** Map the decoded contract `Credential` struct into {@link OnchainCredential}. */
+export function normalizeCredential(raw: Record<string, unknown>): OnchainCredential {
+  const tag =
+    Array.isArray(raw['status']) && raw['status'].length === 1 ? raw['status'][0] : raw['status'];
+  const status =
+    tag === 'Active' || tag === 0
+      ? CredentialStatus.Active
+      : tag === 'Revoked' || tag === 1
+        ? CredentialStatus.Revoked
+        : undefined;
+  if (!status) throw new Error(`Unknown on-chain credential status: ${String(tag)}`);
+  const issuedAt = Number(raw['issued_at']);
+  const expiresAt = Number(raw['expires_at']);
+  if (!Number.isFinite(issuedAt) || !Number.isFinite(expiresAt))
+    throw new Error('Invalid on-chain credential timestamps');
+  return {
+    kind: String(raw['kind'] ?? ''),
+    issuer: String(raw['issuer'] ?? ''),
+    dataHash: hashHex(raw['data_hash']),
+    issuedAt,
+    expiresAt,
+    status,
   };
 }
 
