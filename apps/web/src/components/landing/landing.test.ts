@@ -9,7 +9,7 @@ vi.mock('next/image', () => ({
     createElement('img', { ...props, priority: undefined }),
 }));
 // next/font only runs inside the Next compiler.
-vi.mock('next/font/google', () => ({ Sora: () => ({ variable: 'font-sora-var' }) }));
+vi.mock('next/font/local', () => ({ default: () => ({ variable: 'font-sora-var' }) }));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: unknown }) =>
     createElement('a', { href, ...rest }, children as never),
