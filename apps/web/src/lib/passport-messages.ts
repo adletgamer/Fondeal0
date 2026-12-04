@@ -4,6 +4,40 @@
  * (legal name, place) is never translated.
  */
 export const PASSPORT_MESSAGES: Record<string, readonly [string, string]> = {
+  // ---- on-chain verification ----
+  'Credencial KYB vigente en Stellar': [
+    'Credencial KYB vigente en Stellar',
+    'KYB credential valid on Stellar',
+  ],
+  'Tu credencial KYB venció': ['Tu credencial KYB venció', 'Your KYB credential has expired'],
+  'Tu credencial KYB fue revocada': [
+    'Tu credencial KYB fue revocada',
+    'Your KYB credential was revoked',
+  ],
+  'Tu credencial KYB está suspendida': [
+    'Tu credencial KYB está suspendida',
+    'Your KYB credential is suspended',
+  ],
+  'Tu Pasaporte aún no tiene credencial KYB en Stellar': [
+    'Tu Pasaporte aún no tiene credencial KYB en Stellar',
+    'Your Passport has no KYB credential on Stellar yet',
+  ],
+  Vigente: ['Vigente', 'Valid'],
+  Pendiente: ['Pendiente', 'Pending'],
+  'Sin validez': ['Sin validez', 'Not valid'],
+  'Vence el {p0}. Comparte el enlace con quien quiera comprobarlo; no necesita cuenta.': [
+    'Vence el {p0}. Comparte el enlace con quien quiera comprobarlo; no necesita cuenta.',
+    'Expires on {p0}. Share the link with anyone who wants to check it; they need no account.',
+  ],
+  'Cuando Fondealo apruebe tu verificación, la credencial se firmará en la red.': [
+    'Cuando Fondealo apruebe tu verificación, la credencial se firmará en la red.',
+    'Once Fondealo approves your verification, the credential will be signed on the network.',
+  ],
+  'Solicita una nueva verificación para renovarla.': [
+    'Solicita una nueva verificación para renovarla.',
+    'Request a new verification to renew it.',
+  ],
+  'Abrir verificación pública': ['Abrir verificación pública', 'Open public verification'],
   // ---- page ----
   'Tu Pasaporte Empresarial — Fondealo': [
     'Tu Pasaporte Empresarial — Fondealo',
