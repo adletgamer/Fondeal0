@@ -5,7 +5,7 @@
 #
 #   business_passport  constructor(admin, issuer)
 #   credit_score       constructor(admin, passport)
-#   loan_escrow        constructor(admin, passport, score, token, keeper)
+#   loan_escrow        constructor(admin, passport, score, token, keeper, authorizer)
 #   then (admin):      passport.set_reputation_manager(score)
 #                      score.set_reporter(escrow)
 #
@@ -21,14 +21,17 @@
 #                    issues the Testnet-only FTUSD test asset
 #   fondealo-issuer  issues Passports and credentials (the app server's key)
 #   fondealo-keeper  defaults overdue loans, unwinds ineligible ones
+#   fondealo-authorizer
+#                    authorizes financing (escrow); override the identity name
+#                    with AUTHORIZER_IDENTITY
 # Each is taken, in order, from ADMIN_SECRET_KEY / ISSUER_SECRET_KEY /
-# KEEPER_SECRET_KEY (CI), from an identity that already exists, or generated
+# KEEPER_SECRET_KEY / AUTHORIZER_SECRET_KEY (CI), from an identity that already exists, or generated
 # when GENERATE_KEYS=1 (local runs only). Secrets are never printed.
 #
 # Usage:
 #   scripts/deploy_testnet.sh                 full deployment
 #   scripts/deploy_testnet.sh --wallets-only  only create (if missing) and
-#       fund the three dedicated Testnet wallets, print their public
+#       fund the four dedicated Testnet wallets, print their public
 #       addresses, and stop. Nothing is deployed. Implies GENERATE_KEYS=1.
 #
 # Optional:
@@ -107,11 +110,17 @@ say "1/8 Identities"
 ADMIN="$(ensure_identity fondealo-admin ADMIN_SECRET_KEY)"
 ISSUER="$(ensure_identity fondealo-issuer ISSUER_SECRET_KEY)"
 KEEPER="$(ensure_identity fondealo-keeper KEEPER_SECRET_KEY)"
+AUTHORIZER_IDENTITY="${AUTHORIZER_IDENTITY:-fondealo-authorizer}"
+AUTHORIZER="$(ensure_identity "$AUTHORIZER_IDENTITY" AUTHORIZER_SECRET_KEY)"
 [ "$ADMIN" != "$ISSUER" ] || die "admin and issuer must be different accounts"
 [ "$ADMIN" != "$KEEPER" ] || die "admin and keeper must be different accounts"
+for other in "$ADMIN" "$ISSUER" "$KEEPER"; do
+  [ "$AUTHORIZER" != "$other" ] || die "the authorizer must differ from admin, issuer and keeper"
+done
 echo "    admin  $ADMIN  (Fondealo Testnet Deployer: pays for deployment)"
 echo "    issuer $ISSUER"
 echo "    keeper $KEEPER"
+echo "    authorizer $AUTHORIZER  ($AUTHORIZER_IDENTITY)"
 
 # Friendbot refuses an account that already exists, so success is judged by
 # whether the account is on the ledger afterwards, not by Friendbot's answer.
@@ -120,7 +129,7 @@ on_ledger() {
     node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.exit(JSON.parse(s).entries.length>0?0:1)}catch{process.exit(1)}})'
 }
 say "2/8 Fund with Friendbot (idempotent)"
-for id in fondealo-admin fondealo-issuer fondealo-keeper; do
+for id in fondealo-admin fondealo-issuer fondealo-keeper "$AUTHORIZER_IDENTITY"; do
   addr="$(stellar keys address "$id")"
   if on_ledger "$addr"; then
     echo "    $id: already on the ledger"
@@ -138,6 +147,7 @@ Fondealo $NETWORK wallets are ready. Public addresses (safe to share):
   deployer/admin  $ADMIN
   issuer          $ISSUER
   keeper          $KEEPER
+  authorizer      $AUTHORIZER
 Secrets stay in this machine's stellar-cli keystore and were not printed.
 To use them from the GitHub workflow, copy each into the environment
 'testnet' (STELLAR_TESTNET_ADMIN_SECRET, _ISSUER_SECRET, _KEEPER_SECRET):
@@ -196,7 +206,7 @@ echo "    business_passport $PASSPORT_ID"
 SCORE_ID="$(deploy "$SCORE_WASM" fondealo-score -- --admin "$ADMIN" --passport "$PASSPORT_ID")"
 echo "    credit_score      $SCORE_ID"
 ESCROW_ID="$(deploy "$ESCROW_WASM" fondealo-escrow -- --admin "$ADMIN" --passport "$PASSPORT_ID" \
-  --score "$SCORE_ID" --token "$TOKEN" --keeper "$KEEPER")"
+  --score "$SCORE_ID" --token "$TOKEN" --keeper "$KEEPER" --authorizer "$AUTHORIZER")"
 echo "    loan_escrow       $ESCROW_ID"
 
 say "6/8 Wire (signed by admin)"
@@ -214,20 +224,20 @@ COMMIT="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
 DEPLOYED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 MANIFEST="$MANIFEST" NETWORK="$NETWORK" PASSPHRASE="$EXPECTED_PASSPHRASE" COMMIT="$COMMIT" \
   DEPLOYED_AT="$DEPLOYED_AT" CLI_VERSION="$CLI_VERSION" ADMIN="$ADMIN" ISSUER="$ISSUER" \
-  KEEPER="$KEEPER" TOKEN="$TOKEN" TOKEN_DESC="$TOKEN_DESC" PASSPORT_ID="$PASSPORT_ID" \
+  KEEPER="$KEEPER" AUTHORIZER="$AUTHORIZER" TOKEN="$TOKEN" TOKEN_DESC="$TOKEN_DESC" PASSPORT_ID="$PASSPORT_ID" \
   SCORE_ID="$SCORE_ID" ESCROW_ID="$ESCROW_ID" PASSPORT_SHA="$(sha "$PASSPORT_WASM")" \
   SCORE_SHA="$(sha "$SCORE_WASM")" ESCROW_SHA="$(sha "$ESCROW_WASM")" \
   node -e '
     const e = process.env;
     const m = {
-      schema: 2,
+      schema: 3,
       note: "Public data only. Stellar Testnet is reset periodically; these ids are not permanent.",
       network: e.NETWORK,
       networkPassphrase: e.PASSPHRASE,
       deployedAt: e.DEPLOYED_AT,
       gitCommit: e.COMMIT,
       stellarCli: e.CLI_VERSION,
-      roles: { admin: e.ADMIN, issuer: e.ISSUER, keeper: e.KEEPER },
+      roles: { admin: e.ADMIN, issuer: e.ISSUER, keeper: e.KEEPER, authorizer: e.AUTHORIZER },
       token: { contractId: e.TOKEN, description: e.TOKEN_DESC },
       contracts: {
         businessPassport: { id: e.PASSPORT_ID, wasmHash: e.PASSPORT_SHA },
