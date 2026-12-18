@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { cn } from '@fondealo/ui';
 import { content, type Locale } from './content';
-import { sora } from './fonts';
+import { sora, soraExt } from './fonts';
 import { RevealMotion } from './reveal-motion';
 import {
   Capital,
@@ -90,7 +90,10 @@ function StructuredData({ locale }: { locale: Locale }) {
 export function LandingShell({ locale, children }: { locale: Locale; children: ReactNode }) {
   const t = content[locale];
   return (
-    <div lang={t.lang} className={cn(sora.variable, 'landing min-h-screen font-sans')}>
+    <div
+      lang={t.lang}
+      className={cn(sora.variable, soraExt.variable, 'landing min-h-screen font-sans')}
+    >
       <a
         href="#main"
         className="sr-only z-50 rounded-lg bg-l-ink px-4 py-3 text-l-midnight focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
