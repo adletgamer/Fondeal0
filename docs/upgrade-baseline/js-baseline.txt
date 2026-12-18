@@ -1,0 +1,81 @@
+# Trimmed from 'pnpm turbo run typecheck test --continue' on 2026-12-18 (sandbox: Prisma engines unreachable).
+ ERROR  run failed: command  exited (2)
+ Tasks:    12 successful, 20 total
+@fondealo/admin#test:  ERROR  command (/home/claude/fondeal0/apps/admin) /opt/node22/bin/pnpm run test exited (1)
+@fondealo/admin#typecheck:  ERROR  command (/home/claude/fondeal0/apps/admin) /opt/node22/bin/pnpm run typecheck exited (2)
+@fondealo/admin:test:       Tests  203 passed (203)
+@fondealo/admin:test:  Test Files  10 failed | 29 passed (39)
+@fondealo/admin:typecheck: ../../packages/database/src/index.ts(7,10): error TS2305: Module '"@prisma/client"' has no exported member 'PrismaClient'.
+@fondealo/admin:typecheck: scripts/neon-metadata.ts(10,12): error TS7006: Parameter 'tx' implicitly has an 'any' type.
+@fondealo/admin:typecheck: scripts/neon-metadata.ts(12,28): error TS2347: Untyped function calls may not accept type arguments.
+@fondealo/admin:typecheck: scripts/neon-metadata.ts(15,41): error TS7006: Parameter 'table' implicitly has an 'any' type.
+@fondealo/admin:typecheck: scripts/neon-metadata.ts(17,17): error TS2347: Untyped function calls may not accept type arguments.
+@fondealo/admin:typecheck: scripts/neon-metadata.ts(22,17): error TS2347: Untyped function calls may not accept type arguments.
+@fondealo/admin:typecheck: scripts/neon-metadata.ts(27,17): error TS2347: Untyped function calls may not accept type arguments.
+@fondealo/admin:typecheck: scripts/neon-metadata.ts(35,29): error TS2347: Untyped function calls may not accept type arguments.
+@fondealo/admin:typecheck: scripts/neon-metadata.ts(44,41): error TS7006: Parameter 'migration' implicitly has an 'any' type.
+@fondealo/admin:typecheck: scripts/qa-audit.ts(16,38): error TS7006: Parameter 'event' implicitly has an 'any' type.
+@fondealo/admin:typecheck: scripts/qa-audit.ts(17,10): error TS2365: Operator '>=' cannot be applied to types '{}' and 'number'.
+@fondealo/admin:typecheck: scripts/qa-audit.ts(18,10): error TS2365: Operator '>=' cannot be applied to types '{}' and 'number'.
+@fondealo/admin:typecheck: scripts/qa-audit.ts(19,10): error TS2365: Operator '>=' cannot be applied to types '{}' and 'number'.
+@fondealo/admin:typecheck: scripts/qa-auth-audit.ts(128,39): error TS7006: Parameter 'event' implicitly has an 'any' type.
+@fondealo/admin:typecheck: scripts/qa-auth-audit.ts(139,24): error TS7006: Parameter 'event' implicitly has an 'any' type.
+@fondealo/admin:typecheck: scripts/qa-auth-audit.ts(3,18): error TS2305: Module '"@fondealo/database"' has no exported member 'StaffRole'.
+@fondealo/admin:typecheck: scripts/qa-auth-audit.ts(47,36): error TS7006: Parameter 'tx' implicitly has an 'any' type.
+@fondealo/admin:typecheck: scripts/qa-decision-writer.ts(12,18): error TS2724: '"@fondealo/database"' has no exported member named 'Prisma'. Did you mean 'prisma'?
+@fondealo/admin:typecheck: scripts/qa-decision-writer.ts(282,38): error TS7006: Parameter 'tx' implicitly has an 'any' type.
+@fondealo/admin:typecheck: scripts/qa-decision-writer.ts(74,14): error TS7006: Parameter 'tx' implicitly has an 'any' type.
+@fondealo/admin:typecheck: scripts/qa-kyb-read.ts(33,30): error TS7006: Parameter 'c' implicitly has an 'any' type.
+@fondealo/admin:typecheck: scripts/qa-kyb-read.ts(42,14): error TS7006: Parameter 'tx' implicitly has an 'any' type.
+@fondealo/admin:typecheck: scripts/qa-maker-checker.ts(11,23): error TS2724: '"@fondealo/database"' has no exported member named 'Prisma'. Did you mean 'prisma'?
+@fondealo/admin:typecheck: scripts/qa-maker-checker.ts(114,38): error TS7006: Parameter 'tx' implicitly has an 'any' type.
+@fondealo/admin:typecheck: scripts/qa-role-matrix.ts(3,18): error TS2305: Module '"@fondealo/database"' has no exported member 'StaffRole'.
+@fondealo/admin:typecheck: scripts/qa-role-matrix.ts(66,50): error TS7006: Parameter 'tx' implicitly has an 'any' type.
+@fondealo/admin:typecheck: scripts/qa-visual-account.ts(21,38): error TS7006: Parameter 'tx' implicitly has an 'any' type.
+@fondealo/admin:typecheck: scripts/qa-visual-account.ts(3,18): error TS2305: Module '"@fondealo/database"' has no exported member 'StaffRole'.
+@fondealo/admin:typecheck: scripts/qa-visual-account.ts(3,29): error TS2305: Module '"@fondealo/database"' has no exported member 'StaffStatus'.
+@fondealo/admin:typecheck: scripts/qa-visual-account.ts(53,38): error TS7006: Parameter 'tx' implicitly has an 'any' type.
+@fondealo/admin:typecheck: scripts/qa-waitlist-reader.ts(8,10): error TS2459: Module '"@fondealo/database"' declares 'PrismaClient' locally, but it is not exported.
+@fondealo/admin:typecheck: src/app/audit/page.tsx(56,24): error TS7006: Parameter 'event' implicitly has an 'any' type.
+@fondealo/admin:typecheck: src/app/staff/page.tsx(107,27): error TS7006: Parameter 'member' implicitly has an 'any' type.
+@fondealo/admin:typecheck: src/app/staff/page.tsx(111,38): error TS7006: Parameter 'role' implicitly has an 'any' type.
+@fondealo/admin:typecheck: src/app/staff/page.tsx(111,47): error TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Record<StaffRole, string>'.
+@fondealo/admin:typecheck: src/app/staff/page.tsx(113,38): error TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ readonly Active: "Activo"; readonly Suspended: "Suspendido"; readonly Revoked: "Revocado"; }'.
+@fondealo/admin:typecheck: src/app/staff/page.tsx(77,23): error TS7006: Parameter 'member' implicitly has an 'any' type.
+@fondealo/admin:typecheck: src/app/staff/page.tsx(82,18): error TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ readonly Active: "Activo"; readonly Suspended: "Suspendido"; readonly Revoked: "Revocado"; }'.
+@fondealo/admin:typecheck: src/app/staff/page.tsx(86,34): error TS7006: Parameter 'role' implicitly has an 'any' type.
+@fondealo/admin:typecheck: src/app/staff/page.tsx(86,43): error TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Record<StaffRole, string>'.
+@fondealo/admin:typecheck: src/components/waitlist-view.tsx(3,15): error TS2305: Module '"@fondealo/database"' has no exported member 'WaitlistCountry'.
+@fondealo/admin:typecheck: src/components/waitlist-view.tsx(3,32): error TS2305: Module '"@fondealo/database"' has no exported member 'WaitlistEmailStatus'.
+@fondealo/admin:typecheck: src/components/waitlist-view.tsx(3,53): error TS2305: Module '"@fondealo/database"' has no exported member 'WaitlistProfile'.
+@fondealo/admin:typecheck: src/lib/auth/invitations.ts(148,36): error TS7006: Parameter 'tx' implicitly has an 'any' type.
+@fondealo/admin:typecheck: src/lib/auth/invitations.ts(224,18): error TS7006: Parameter 'owner' implicitly has an 'any' type.
+@fondealo/admin:typecheck: src/lib/auth/invitations.ts(226,18): error TS7006: Parameter 'owner' implicitly has an 'any' type.
+@fondealo/admin:typecheck: src/lib/auth/invitations.ts(261,37): error TS7006: Parameter 'tx' implicitly has an 'any' type.
+@fondealo/admin:typecheck: src/lib/auth/session.ts(25,35): error TS7006: Parameter 'factor' implicitly has an 'any' type.
+@fondealo/admin:typecheck: src/lib/auth/session.ts(38,33): error TS7006: Parameter 'account' implicitly has an 'any' type.
+@fondealo/admin:typecheck: src/lib/auth/session.ts(38,73): error TS7006: Parameter 'id' implicitly has an 'any' type.
+@fondealo/admin:typecheck: src/lib/auth/staff-actions.test.ts(81,71): error TS7006: Parameter 'callback' implicitly has an 'any' type.
+@fondealo/admin:typecheck: src/lib/auth/staff-actions.ts(118,12): error TS7006: Parameter 'tx' implicitly has an 'any' type.
+@fondealo/admin:typecheck: src/lib/auth/staff-actions.ts(156,37): error TS7006: Parameter 'member' implicitly has an 'any' type.
+@fondealo/admin:typecheck: src/lib/auth/staff-actions.ts(189,12): error TS7006: Parameter 'tx' implicitly has an 'any' type.
+@fondealo/admin:typecheck: src/lib/auth/staff-actions.ts(51,12): error TS7006: Parameter 'tx' implicitly has an 'any' type.
+@fondealo/admin:typecheck: src/lib/auth/staff-actions.ts(6,18): error TS2724: '"@fondealo/database"' has no exported member named 'Prisma'. Did you mean 'prisma'?
+@fondealo/admin:typecheck: src/lib/auth/staff-actions.ts(6,26): error TS2305: Module '"@fondealo/database"' has no exported member 'StaffRole'.
+@fondealo/admin:typecheck: src/lib/auth/staff-actions.ts(6,37): error TS2305: Module '"@fondealo/database"' has no exported member 'StaffStatus'.
+@fondealo/admin:typecheck: src/lib/data.ts(1,10): error TS2724: '"@fondealo/database"' has no exported member named 'Prisma'. Did you mean 'prisma'?
+@fondealo/admin:typecheck: src/lib/data.ts(205,40): error TS7006: Parameter 'decision' implicitly has an 'any' type.
+@fondealo/admin:typecheck: src/lib/data.ts(209,29): error TS7006: Parameter 'event' implicitly has an 'any' type.
+@fondealo/admin:typecheck: src/lib/data.ts(214,30): error TS7006: Parameter 'decision' implicitly has an 'any' type.
+@fondealo/admin:typecheck: src/lib/data.ts(217,26): error TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Record<DecisionKind, string>'.
+@fondealo/admin:typecheck: src/lib/data.ts(247,43): error TS7006: Parameter 'ref' implicitly has an 'any' type.
+@fondealo/admin:typecheck: src/lib/data.ts(259,37): error TS7006: Parameter 'check' implicitly has an 'any' type.
+@fondealo/admin:typecheck: src/lib/data.ts(349,23): error TS18046: 'groups' is of type 'unknown'.
+@fondealo/admin:typecheck: src/lib/data.ts(349,59): error TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Record<CaseStatus, number>'.
+@fondealo/admin:typecheck: src/lib/data.ts(362,12): error TS18046: 'rows' is of type 'unknown'.
+@fondealo/admin:typecheck: src/lib/data.ts(362,22): error TS7006: Parameter 'row' implicitly has an 'any' type.
+@fondealo/admin:typecheck: src/lib/data.ts(409,55): error TS2339: Property 'businessId' does not exist on type '{}'.
+@fondealo/admin:typecheck: src/lib/data.ts(467,27): error TS7006: Parameter 'row' implicitly has an 'any' type.
+@fondealo/admin:typecheck: src/lib/evidence/prisma-acquisition-repository.ts(148,38): error TS7006: Parameter 'tx' implicitly has an 'any' type.
+@fondealo/admin:typecheck: src/lib/evidence/prisma-acquisition-repository.ts(77,14): error TS7006: Parameter 'tx' implicitly has an 'any' type.
+@fondealo/admin:typecheck: src/lib/indexer/ingest.ts(1,15): error TS2724: '"@fondealo/database"' has no exported member named 'Prisma'. Did you mean 'prisma'?

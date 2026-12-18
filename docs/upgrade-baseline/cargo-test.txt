@@ -1,0 +1,114 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.15s
+     Running unittests src/lib.rs (target/debug/deps/business_passport-baa7c775a46c5de9)
+
+running 32 tests
+test test::a_frozen_passport_can_still_be_revoked ... ok
+test test::a_credential_is_not_valid_on_a_frozen_or_revoked_passport ... ok
+test test::admin_cannot_also_be_the_issuer - should panic ... ok
+test test::an_untrusted_address_cannot_issue_a_passport ... ok
+test test::admin_handover_is_two_step ... ok
+test test::constructor_sets_roles ... ok
+test test::apply_reputation_updates_score_and_band ... ok
+test test::credential_edge_cases ... ok
+test test::credentials_can_be_added_listed_and_revoked ... ok
+test test::credential_count_is_capped ... ok
+test test::credentials_can_still_be_revoked_while_frozen ... ok
+test test::credentials_expire_and_can_be_renewed ... ok
+test test::issue_assigns_sequential_ids_and_binds_the_owner ... ok
+test test::freeze_blocks_changes_but_stays_readable_and_is_reversible ... ok
+test test::issue_creates_passport_with_derived_band ... ok
+test test::issue_requires_accepted_kyb ... ok
+test test::issue_rejects_out_of_range_score ... ok
+test test::issue_twice_fails ... ok
+test test::metadata_length_is_capped ... ok
+test test::issue_with_credential_is_atomic_and_rejects_duplicate_issuance ... ok
+test test::metadata_update_needs_an_existing_passport ... ok
+test test::mutations_on_missing_passport_fail ... ok
+test test::nobody_can_apply_reputation_until_the_manager_is_wired ... ok
+test test::only_the_admin_proposes_and_only_the_proposed_accepts ... ok
+test test::owner_updates_only_their_own_metadata_and_no_credit_field_moves ... ok
+test test::reputation_survives_between_loans ... ok
+test test::revoke_is_terminal ... ok
+test test::roles_can_be_rotated_by_admin ... ok
+test test::set_kyb_updates_status ... ok
+test test::someone_else_cannot_update_the_metadata ... ok
+test test::unfreeze_requires_a_frozen_passport ... ok
+test test::the_admin_never_becomes_the_issuer ... ok
+
+test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running unittests src/lib.rs (target/debug/deps/credit_score-c9536a6285c5f0b4)
+
+running 13 tests
+test test::an_untrusted_address_cannot_report_a_default ... ok
+test test::admin_handover_is_two_step ... ok
+test test::diminishing_returns_near_cap ... ok
+test test::default_applies_large_penalty_and_counts_loan ... ok
+test test::external_on_time_repayment_raises_score ... ok
+test test::late_repayment_penalized ... ok
+test test::nobody_can_report_until_the_reporter_is_wired ... ok
+test test::loan_specific_score_application_rejects_duplicate_outcomes ... ok
+test test::preview_matches_applied_score ... ok
+test test::repayment_without_passport_fails ... ok
+test test::score_never_exceeds_max ... ok
+test test::self_funded_repayment_is_score_neutral ... ok
+test test::streak_compounds_across_repayments ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running unittests src/lib.rs (target/debug/deps/fondealo_soroban_shared-79fb24f1b7b31012)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/loan_escrow-4b2d8ee52ded2b32)
+
+running 38 tests
+test test::a_direct_caller_cannot_bypass_a_missing_or_revoked_kyb_credential ... ok
+test test::a_frozen_passport_never_blocks_a_default ... ok
+test test::a_frozen_passport_never_traps_the_final_repayment ... ok
+test test::a_stranger_cannot_fund_using_an_investors_address ... ok
+test test::admin_cannot_also_be_the_keeper - should panic ... ok
+test test::a_stranger_cannot_issue_a_financing_authorization ... ok
+test test::authorization_expiry_revocation_and_limits_are_enforced ... ok
+test test::authorization_is_single_use_and_nonce_cannot_be_reissued ... ok
+test test::constructor_records_every_address ... ok
+test test::create_fails_without_a_passport ... ok
+test test::create_locks_collateral_matching_the_business_band ... ok
+test test::create_rejects_wrong_collateral_for_band ... ok
+test test::default_before_due_and_grace_is_rejected ... ok
+test test::default_requires_the_keepers_signature ... ok
+test test::default_seizes_collateral_pro_rata_after_due_and_grace ... ok
+test test::direct_create_requires_underwriting_authorization ... ok
+test test::escrow_is_wired_as_the_score_reporter ... ok
+test test::default_while_frozen_retries_the_original_default_once ... ok
+test test::external_is_true_the_moment_any_real_investor_funds_even_alongside_the_business ... ok
+test test::frozen_passport_does_not_reverse_settlement_and_keeper_can_retry_original_outcome ... ok
+test test::funding_closes_exactly_at_principal_and_rejects_overfunding ... ok
+test test::happy_path_repay_returns_collateral_and_raises_score ... ok
+test test::keeper_and_admin_stay_separate_and_admin_handover_is_two_step ... ok
+test test::keeper_unwinds_a_funded_loan_whose_business_was_frozen ... ok
+test test::late_repayment_does_not_raise_score_via_on_time_path ... ok
+test test::no_funding_or_release_once_the_business_is_no_longer_eligible ... ok
+test test::no_new_opportunity_for_a_frozen_passport_or_unaccepted_kyb ... ok
+test test::only_the_admin_pauses_and_only_the_keeper_force_cancels ... ok
+test test::one_settled_loan_reports_reputation_only_once ... ok
+test test::partial_funding_keeps_the_opportunity_open ... ok
+test test::pause_stops_new_activity_but_never_repayment_or_cancellation ... ok
+test test::pro_rata_distribution_splits_by_contribution_on_repayment ... ok
+test test::release_pays_principal_and_keeps_collateral_locked ... ok
+test test::repay_rejects_amounts_beyond_what_is_due ... ok
+test test::repayment_can_be_split_across_multiple_calls ... ok
+test test::revoked_authorization_stops_funding_and_keeper_can_unwind ... ok
+test test::the_business_can_cancel_before_release_but_not_after ... ok
+test test::wholly_self_funded_loan_is_score_neutral ... ok
+
+test result: ok. 38 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.47s
+
+   Doc-tests fondealo_soroban_shared
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
