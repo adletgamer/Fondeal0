@@ -80,6 +80,10 @@ The numbers above are a snapshot. On the first day of M1, and before every later
    guard, not a rule against being current.
 4. Record what was found in the milestone report, including the case where nothing changed.
 
+Applied to the numbers above: stellar-cli 30.1.0 was published on 2026-12-15, three days before this ADR, so it
+does not clear the margin today. It clears it well before the first day of M1 (2027-01-05), which is when the
+rule is actually applied. If it had been withdrawn by then, the rule points at 30.0.1 instead.
+
 If a newer stable version appears mid-sprint, it does not interrupt the sprint. It is recorded and scheduled.
 
 ### 3. Upgrade order: clients first, contracts second, redeploy third
@@ -118,7 +122,7 @@ An interface difference is not a blocker by itself. An unexplained one is.
 
 - The SOW's version numbers are superseded. The Chapter Lead has to be told in writing that Deliverable 1
   keeps its scope (upgrade the toolchain, rebuild, retest, redeploy) and only its target numbers change,
-  because the network moved two protocols since the SOW was written.
+  because the network now runs Protocol 30 while the SOW's numbers target Protocol 29.
 - M1 carries more risk than a one-minor-version bump: soroban-sdk 27 to 30 crosses 28.0.0, which had
   incompatible changes, and JS SDK 16 to 17 rebuilt XDR on `@stellar/js-xdr` v5.
 - `apps/admin` and `apps/web` have **no trustworthy JS baseline yet**: the sandbox could not reach
@@ -134,8 +138,9 @@ An interface difference is not a blocker by itself. An unexplained one is.
   problem that motivates the upgrade would not be fixed.
 - **Upgrade the contracts first, clients afterwards.** Rejected: contracts keep working under Bell, clients do
   not necessarily. Doing contracts first also means a redeploy before the readers are known to work.
-- **Stay on the `lts-16` line of the JS SDK (16.4.1).** Rejected: it is a maintenance line for Protocol 29 and
-  would need the same migration later, with less time.
+- **Stay on the `lts-16` line of the JS SDK (16.4.1).** Rejected: it is a maintenance line of the pre-17
+  series, it does not remove the XDR migration, and taking it only defers that work to a milestone with less
+  time for it.
 - **Track `latest` automatically with no freshness margin.** Rejected: a same-day release can be withdrawn,
   and a financial application should not be the one finding that out.
 - **Upgrade only when someone notices.** Rejected: that is the status quo, and it produced a three-generation

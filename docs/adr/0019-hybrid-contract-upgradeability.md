@@ -19,10 +19,11 @@ Read from the source tree at commit `c50a615`:
 | Fact | Evidence |
 | --- | --- |
 | No contract has any upgrade path | `grep -rn "update_current_contract\|upgrade" packages/soroban/contracts packages/soroban/shared` returns nothing |
-| Immutability is documented as the operating rule | `docs/testnet-deployment.md:144`: "Contracts are immutable. Run the deployment again: it creates new ids and a new manifest." ADR-0014 states contracts are not upgraded in place |
+| Immutability is documented as the operating rule | `docs/testnet-deployment.md:144`: "Contracts are immutable. Run the deployment again: it creates new ids and a new manifest." `docs/adr/0014-event-indexer-and-loan-reputation-v3.md:53`: "Do not replace the v2 IDs … or upgrade a live contract in place" |
 | Admin rotation is already two-step | `propose_admin` / `accept_admin` in `business_passport` and `credit_score` (ADR-0012) |
 | Contract addresses are hard state, not configuration | `credit_score` stores `DataKey::Passport`; `loan_escrow` stores `Passport`, `Score`, `Token` and `Keeper` in instance storage, set in `__constructor` |
 | Addresses are also configuration in three more places | `NEXT_PUBLIC_PASSPORT_CONTRACT_ID`, `NEXT_PUBLIC_SCORE_CONTRACT_ID`, `NEXT_PUBLIC_ESCROW_CONTRACT_ID` (`.env.example`), `ISSUANCE_CONTRACT_ID` (`apps/admin/src/app/api/internal/passport-issuance/route.ts`), and `deployments/testnet.json` |
+| A public reader already depends on a fixed address | `apps/web/src/app/verificar/[address]/page.tsx` verifies a Passport on-chain through `config.passportContractId` (`apps/web/src/lib/data/passport-verification.ts:37`), with no account needed |
 | Read models are keyed by address | `packages/database/prisma/schema.prisma`: `@@unique([network, contractId])`, `@@unique([network, contractId, txHash, eventPosition])`, `@@unique([network, contractId, opportunityId])` |
 | The Escrow really custodies value | `fund`, `release`, `repay`, `default`, with per-opportunity `Map<Address, i128>` positions and a `set_paused` switch |
 | Passport and Score hold data that is expensive to recreate | Passports and credentials live in persistent storage keyed by `DataKey::Passport(business)` and per-credential kind; Score keeps a per-loan "already reported" record |
@@ -70,8 +71,10 @@ composability — the point of the Passport is that a third party can read it at
   ones; the indexer keeps reading all of them, which its per-`contractId` keying already allows.
 
 **Why not.** It custodies investor funds. Immutability is the strongest promise available to an investor, and
-`set_paused` plus the non-blockable repayment and refund paths from ADR-0012 already cover the emergency case
-without rewriting logic.
+ADR-0012 already covers the emergency case without rewriting logic: `set_paused` "stops new opportunities,
+funding and releases but never repayments, defaults or cancellations"
+(`docs/adr/0012-contract-initialization-roles-and-funds-safety.md:27`), and `cancel` / `force_cancel` refund
+every investor their exact contribution.
 
 ### Schema evolution rule
 
@@ -107,7 +110,7 @@ quo: everything immutable, redeploy for every change.
 
 | Risk | Without this ADR (today) | With it | Mitigation |
 | --- | --- | --- | --- |
-| Compromised admin key rewrites the Passport | Impossible | **New and severe** | Multisig, timelock, public event with the wasm hash, indexer alert, external audit before activation (R-08) |
+| Compromised admin key rewrites the Passport | Today it cannot change the logic, but within the current ABI it can already rotate the issuer and the reputation manager, and a compromised issuer can mint false Passports (R-08) | **The blast radius grows to arbitrary logic** | Multisig, timelock, public event with the wasm hash, indexer alert, external audit before activation |
 | Identity and history lost on an ABI change | Present: a new Passport contract starts empty | Resolved for Passport and Score | — |
 | Investor funds affected by a logic change | Impossible | Still impossible | Escrow stays immutable |
 | Silent state corruption by a bad upgrade | n/a | Possible | Additive-only schema rule, migration rehearsal on Testnet with rollback, no implicit rewrites |
@@ -139,5 +142,7 @@ quo: everything immutable, redeploy for every change.
   with the durable-worker work in D6.
 - Escrow redeploys keep their current cost: new ids, new env variables, new manifest entry, old read models
   retained.
-- `docs/testnet-deployment.md` and `deployments/README.md` will need rewording when this is implemented, since
-  both state that contracts are immutable without qualification.
+- `docs/testnet-deployment.md:144` will need rewording when this is implemented, since it states that contracts
+  are immutable without qualification. `deployments/README.md:47` already carries the convention the versioned
+  Escrow extends ("Never edit a deployed contract's row to point at new ids"); it needs a way to express that
+  a deprecated escrow stays live for the loans created on it.
