@@ -1,0 +1,1304 @@
+Env Meta: AAAAAAAAABsAAAAA
+ • Protocol Version: 27
+
+Contract Meta:
+ • rsver: 1.93.1
+ • rssdkver: 27.0.6#60926a20d1f9f0a669d5fe551636f42a1302f0c0
+
+Contract Spec:
+ • Function: fund
+     Docs: Investor-gated (self-authorizing, no allowlist): pull `amount` USDC\nfrom `investor` into escrow. Rejects funding past `principal`. Once\n`funded == principal`, the opportunity closes to further funding.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(opportunity_id),
+                 type_: U64,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(investor),
+                 type_: Address,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(amount),
+                 type_: I128,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: admin
+     Inputs: VecM(
+         [],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Address,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: repay
+     Docs: Business-gated: repay `amount` USDC. May be called multiple times.\nThe call that brings cumulative `repaid` to the full amount due\ndistributes principal + interest to investors pro-rata, returns\ncollateral to the business, and reports the repayment to\n`credit_score` with `external` derived from the actual funder set\n(not asserted).
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(opportunity_id),
+                 type_: U64,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(amount),
+                 type_: I128,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: score
+     Inputs: VecM(
+         [],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Address,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: token
+     Inputs: VecM(
+         [],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Address,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: cancel
+     Docs: Business-gated: unwind an opportunity that has not been released yet.\nEvery investor gets back exactly what they put in and the business gets\nits collateral. Works while paused, so funds are never trapped.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(opportunity_id),
+                 type_: U64,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: create
+     Docs: Business-gated: open a funding opportunity and lock `collateral_amount`\nof the business's own USDC as first-loss collateral. The collateral\nmust equal `principal * collateralRatio(band)` for the business's\n*current* Passport risk band \xe2\x80\x94 read here, not trusted from the caller.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(opportunity_id),
+                 type_: U64,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(business),
+                 type_: Address,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(principal),
+                 type_: I128,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(term_days),
+                 type_: U32,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(collateral_amount),
+                 type_: I128,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(apr_bps),
+                 type_: U32,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: keeper
+     Inputs: VecM(
+         [],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Address,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: paused
+     Inputs: VecM(
+         [],
+     )
+     Output: VecM(
+         [
+             Bool,
+         ],
+     )
+
+ • Function: default
+     Docs: Keeper-gated: after `due_at` + the grace period, seize collateral\n(plus any partial repayment already collected) pro-rata to investors\nand report the default to `credit_score`.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(opportunity_id),
+                 type_: U64,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: release
+     Docs: Business-gated: once fully funded, transfer `principal` to the\nbusiness. Collateral stays locked in escrow. Starts the repayment\nclock (`due_at`).
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(opportunity_id),
+                 type_: U64,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: passport
+     Inputs: VecM(
+         [],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Address,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: authorizer
+     Inputs: VecM(
+         [],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Address,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: set_keeper
+     Docs: Rotate the keeper. Admin-gated.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(new_keeper),
+                 type_: Address,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: set_paused
+     Docs: Admin-gated: stop or resume new opportunities, funding and releases.\nRepayments, defaults and cancellations are never paused.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(paused),
+                 type_: Bool,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: accept_admin
+     Docs: Step two: the proposed admin accepts and becomes admin.
+     Inputs: VecM(
+         [],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: force_cancel
+     Docs: Keeper-gated: unwind an unreleased opportunity whose business is no\nlonger eligible (Passport frozen or revoked, or KYB no longer accepted),\nso investors are not left waiting on a business that cannot draw.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(opportunity_id),
+                 type_: U64,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: get_position
+     Docs: Read one investor's contribution to an opportunity (0 if none). Public.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(opportunity_id),
+                 type_: U64,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(investor),
+                 type_: Address,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             I128,
+         ],
+     )
+
+ • Function: __constructor
+     Docs: Fix every address at deployment, atomically with the deploy.\n`passport`/`score` are the deployed Fondealo contracts; `token` is the\nStellar Asset Contract escrowed (Testnet: a test asset); `keeper` may\ncall `default` past due + grace and unwind ineligible opportunities.\nThe admin may not also be the keeper.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(admin),
+                 type_: Address,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(passport),
+                 type_: Address,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(score),
+                 type_: Address,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(token),
+                 type_: Address,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(keeper),
+                 type_: Address,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(authorizer),
+                 type_: Address,
+             },
+         ],
+     )
+     Output: VecM(
+         [],
+     )
+
+ • Function: pending_admin
+     Inputs: VecM(
+         [],
+     )
+     Output: VecM(
+         [
+             Option(
+                 ScSpecTypeOption {
+                     value_type: Address,
+                 },
+             ),
+         ],
+     )
+
+ • Function: propose_admin
+     Docs: Step one of an admin handover. Admin-gated.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(proposed),
+                 type_: Address,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: get_reputation
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(opportunity_id),
+                 type_: U64,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Option(
+                 ScSpecTypeOption {
+                     value_type: Udt(
+                         ScSpecTypeUdt {
+                             name: StringM(ReputationOutcome),
+                         },
+                     ),
+                 },
+             ),
+         ],
+     )
+
+ • Function: set_authorizer
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(new_authorizer),
+                 type_: Address,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: get_opportunity
+     Docs: Read one opportunity. Public.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(opportunity_id),
+                 type_: U64,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Option(
+                 ScSpecTypeOption {
+                     value_type: Udt(
+                         ScSpecTypeUdt {
+                             name: StringM(Opportunity),
+                         },
+                     ),
+                 },
+             ),
+         ],
+     )
+
+ • Function: retry_reputation
+     Docs: Keeper-only retry of the original settlement facts; no caller-supplied score inputs.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(opportunity_id),
+                 type_: U64,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: revoke_financing
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(opportunity_id),
+                 type_: U64,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: get_authorization
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(opportunity_id),
+                 type_: U64,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Option(
+                 ScSpecTypeOption {
+                     value_type: Udt(
+                         ScSpecTypeUdt {
+                             name: StringM(FinancingAuthorization),
+                         },
+                     ),
+                 },
+             ),
+         ],
+     )
+
+ • Function: authorize_financing
+     Docs: Register one off-chain underwriting decision without publishing case data.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(opportunity_id),
+                 type_: U64,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(authorization),
+                 type_: Udt(
+                     ScSpecTypeUdt {
+                         name: StringM(FinancingAuthorization),
+                     },
+                 ),
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: maintain_opportunity
+     Docs: Keeper maintenance for long-lived loans and replay markers. Must run\nbefore any key archives; an archived key requires a separate restore.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(opportunity_id),
+                 type_: U64,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Error: Error
+     Cases:
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(NotInitialized),
+            value: 1,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(AlreadyInitialized),
+            value: 2,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(OpportunityNotFound),
+            value: 3,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(OpportunityAlreadyExists),
+            value: 4,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(PassportNotFound),
+            value: 5,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(`collateral_amount` didn't equal `principal * collateralRatio(band)`.),
+            name: StringM(CollateralMismatch),
+            value: 6,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(The call isn't valid for the opportunity's current status.),
+            name: StringM(InvalidStatus),
+            value: 7,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(`amount` is zero, negative, or otherwise out of range.),
+            name: StringM(InvalidAmount),
+            value: 8,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(`fund` would push `funded` past `principal`.),
+            name: StringM(OverFunding),
+            value: 9,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(`repay` would push `repaid` past the total amount due.),
+            name: StringM(RepaymentExceedsDue),
+            value: 10,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(`default` called before `due_at` + the grace period.),
+            name: StringM(NotYetDue),
+            value: 11,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(The business's Passport is frozen or revoked.),
+            name: StringM(PassportNotActive),
+            value: 12,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(The business's Passport does not carry an accepted KYB.),
+            name: StringM(KybNotAccepted),
+            value: 13,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(Paused),
+            value: 14,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(The admin may not also hold an operational role.),
+            name: StringM(RolesMustDiffer),
+            value: 15,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(NoPendingAdmin),
+            value: 16,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(The keeper may only unwind an opportunity whose business is no longer eligible.),
+            name: StringM(StillEligible),
+            value: 17,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(AuthorizationMissing),
+            value: 18,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(AuthorizationExpired),
+            value: 19,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(AuthorizationRevoked),
+            value: 20,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(AuthorizationConsumed),
+            value: 21,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(AuthorizationMismatch),
+            value: 22,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(TermsExceedApproval),
+            value: 23,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(NonceAlreadyUsed),
+            value: 24,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(ArithmeticOverflow),
+            value: 25,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(NonceMarkerMissing),
+            value: 26,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(ReputationNotReady),
+            value: 27,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(ReputationAlreadyReported),
+            value: 28,
+        }
+
+ • Union: DataKey
+     Docs: Storage keys. Roles live in instance storage; each opportunity and its\ninvestor shares are persistent entries keyed by the caller-supplied id.
+     Cases:
+      • VoidV0(
+            ScSpecUdtUnionCaseVoidV0 {
+                doc: StringM(),
+                name: StringM(Admin),
+            },
+        )
+      • VoidV0(
+            ScSpecUdtUnionCaseVoidV0 {
+                doc: StringM(An admin handover in progress (two-step: propose, then accept).),
+                name: StringM(PendingAdmin),
+            },
+        )
+      • VoidV0(
+            ScSpecUdtUnionCaseVoidV0 {
+                doc: StringM(When true, no new opportunity, funding or release; repayments, defaults\nand cancellations still work.),
+                name: StringM(Paused),
+            },
+        )
+      • VoidV0(
+            ScSpecUdtUnionCaseVoidV0 {
+                doc: StringM(Address of the deployed `business_passport` contract.),
+                name: StringM(Passport),
+            },
+        )
+      • VoidV0(
+            ScSpecUdtUnionCaseVoidV0 {
+                doc: StringM(Address of the deployed `credit_score` contract.),
+                name: StringM(Score),
+            },
+        )
+      • VoidV0(
+            ScSpecUdtUnionCaseVoidV0 {
+                doc: StringM(USDC Stellar Asset Contract address.),
+                name: StringM(Token),
+            },
+        )
+      • VoidV0(
+            ScSpecUdtUnionCaseVoidV0 {
+                doc: StringM(Address allowed to call `default` after due + grace.),
+                name: StringM(Keeper),
+            },
+        )
+      • VoidV0(
+            ScSpecUdtUnionCaseVoidV0 {
+                doc: StringM(),
+                name: StringM(Authorizer),
+            },
+        )
+      • TupleV0(
+            ScSpecUdtUnionCaseTupleV0 {
+                doc: StringM(),
+                name: StringM(Authorization),
+                type_: VecM(
+                    [
+                        U64,
+                    ],
+                ),
+            },
+        )
+      • TupleV0(
+            ScSpecUdtUnionCaseTupleV0 {
+                doc: StringM(),
+                name: StringM(UsedNonce),
+                type_: VecM(
+                    [
+                        BytesN(
+                            ScSpecTypeBytesN {
+                                n: 32,
+                            },
+                        ),
+                    ],
+                ),
+            },
+        )
+      • TupleV0(
+            ScSpecUdtUnionCaseTupleV0 {
+                doc: StringM(),
+                name: StringM(Opportunity),
+                type_: VecM(
+                    [
+                        U64,
+                    ],
+                ),
+            },
+        )
+      • TupleV0(
+            ScSpecUdtUnionCaseTupleV0 {
+                doc: StringM(Per-opportunity map of investor address -> amount funded.),
+                name: StringM(Shares),
+                type_: VecM(
+                    [
+                        U64,
+                    ],
+                ),
+            },
+        )
+      • TupleV0(
+            ScSpecUdtUnionCaseTupleV0 {
+                doc: StringM(),
+                name: StringM(Reputation),
+                type_: VecM(
+                    [
+                        U64,
+                    ],
+                ),
+            },
+        )
+
+ • Struct: Opportunity
+     Docs: One funding opportunity. Amounts are USDC (the SAC token configured at\n`init`), in the token's native `i128` unit (stroops).
+     Fields:
+      • apr_bps: U32
+      • business: Address
+      • collateral_amount: I128
+      • due_at: U64
+        StringM(Unix seconds the loan is due. Set when `release` is called\n(the clock starts when the business actually receives the money).)
+      • funded: I128
+        StringM(USDC pulled from investors so far. Capped at `principal`.)
+      • principal: I128
+      • repaid: I128
+        StringM(USDC pulled from the business so far, toward `total_due`.)
+      • status: Udt(
+            ScSpecTypeUdt {
+                name: StringM(OpportunityStatus),
+            },
+        )
+      • term_days: U32
+
+ • Enum: OpportunityStatus
+     Docs: Lifecycle of a funding opportunity held by this escrow.
+     Cases:
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(Collateral locked; accepting investor funding.),
+            name: StringM(Open),
+            value: 0,
+        }
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(Fully funded; awaiting release of principal to the business.),
+            name: StringM(Funded),
+            value: 1,
+        }
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(Principal released to the business; loan is live.),
+            name: StringM(Active),
+            value: 2,
+        }
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(Fully repaid: investors paid, collateral returned, score updated.),
+            name: StringM(Repaid),
+            value: 3,
+        }
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(Defaulted after due + grace: collateral (and any partial repayment)\nseized pro-rata to investors, score penalized.),
+            name: StringM(Defaulted),
+            value: 4,
+        }
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(Unwound before the principal was released: investors and collateral refunded.),
+            name: StringM(Cancelled),
+            value: 5,
+        }
+
+ • Struct: ReputationOutcome
+     Docs: The settlement facts are fixed when funds move. A keeper may retry only these facts.
+     Fields:
+      • business: Address
+      • defaulted: Bool
+      • external: Bool
+      • on_time: Bool
+      • reported: Bool
+      • settled_at: U64
+
+ • Struct: FinancingAuthorization
+     Docs: One underwriting decision, bound to a single opportunity. No KYB PII is stored.
+     Fields:
+      • business: Address
+      • consumed: Bool
+      • decision_hash: BytesN(
+            ScSpecTypeBytesN {
+                n: 32,
+            },
+        )
+      • expires_at: U64
+      • max_apr_bps: U32
+      • max_principal: I128
+      • max_term_days: U32
+      • nonce: BytesN(
+            ScSpecTypeBytesN {
+                n: 32,
+            },
+        )
+      • policy_hash: BytesN(
+            ScSpecTypeBytesN {
+                n: 32,
+            },
+        )
+      • revoked: Bool
+
+ • Error: Error
+     Docs: Contract error codes.
+     Cases:
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(NotInitialized),
+            value: 1,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(AlreadyInitialized),
+            value: 2,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(NotAuthorized),
+            value: 3,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(PassportNotFound),
+            value: 4,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(PassportAlreadyIssued),
+            value: 5,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(InvalidScore),
+            value: 6,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(NotAccepted),
+            value: 7,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(PassportFrozen),
+            value: 8,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(PassportRevoked),
+            value: 9,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(MetadataTooLong),
+            value: 10,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(CredentialNotFound),
+            value: 11,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(CredentialAlreadyExists),
+            value: 12,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(TooManyCredentials),
+            value: 13,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(InvalidStatusTransition),
+            value: 14,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(The admin may not also hold an operational role.),
+            name: StringM(RolesMustDiffer),
+            value: 15,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(NoPendingAdmin),
+            value: 16,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(A credential's expiry must be in the future.),
+            name: StringM(InvalidExpiry),
+            value: 17,
+        }
+
+ • Union: DataKey
+     Docs: Storage keys. Roles live in instance storage; each Passport is a persistent\nentry keyed by the business address.\n\nTwo write roles are intentionally separated:\n- `Issuer` issues Passports, sets KYB status, and manages status and\ncredentials (the Fondealo backend / admin key acting on an approved KYB).\n- `RepManager` applies reputation updates \xe2\x80\x94 this is the `credit_score`\ncontract, which updates the Passport via a cross-contract call. It is\nunset at deployment (nobody can apply reputation) until the admin wires it.\n\nThe owner (the business) controls only its own `metadata_uri`.
+     Cases:
+      • VoidV0(
+            ScSpecUdtUnionCaseVoidV0 {
+                doc: StringM(),
+                name: StringM(Admin),
+            },
+        )
+      • VoidV0(
+            ScSpecUdtUnionCaseVoidV0 {
+                doc: StringM(An admin handover in progress (two-step: propose, then accept).),
+                name: StringM(PendingAdmin),
+            },
+        )
+      • VoidV0(
+            ScSpecUdtUnionCaseVoidV0 {
+                doc: StringM(),
+                name: StringM(Issuer),
+            },
+        )
+      • VoidV0(
+            ScSpecUdtUnionCaseVoidV0 {
+                doc: StringM(),
+                name: StringM(RepManager),
+            },
+        )
+      • VoidV0(
+            ScSpecUdtUnionCaseVoidV0 {
+                doc: StringM(Next `passport_id` to hand out.),
+                name: StringM(NextId),
+            },
+        )
+      • TupleV0(
+            ScSpecUdtUnionCaseTupleV0 {
+                doc: StringM(),
+                name: StringM(Passport),
+                type_: VecM(
+                    [
+                        Address,
+                    ],
+                ),
+            },
+        )
+      • TupleV0(
+            ScSpecUdtUnionCaseTupleV0 {
+                doc: StringM(One credential, keyed by (business, kind).),
+                name: StringM(Credential),
+                type_: VecM(
+                    [
+                        Address,
+                        Symbol,
+                    ],
+                ),
+            },
+        )
+      • TupleV0(
+            ScSpecUdtUnionCaseTupleV0 {
+                doc: StringM(Ordered list of credential kinds attached to a business.),
+                name: StringM(CredentialKinds),
+                type_: VecM(
+                    [
+                        Address,
+                    ],
+                ),
+            },
+        )
+
+ • Struct: Passport
+     Docs: The on-chain Business Passport: only trust-bearing facts live here.\nPII / KYB documents live off-chain and are committed to via `data_hash`.\nRead accessors are public so any Stellar contract can consume this trust primitive.\n\nThe Passport is a **non-transferable credential**: `owner` is set once at\nissuance and no function can change it.
+     Fields:
+      • data_hash: BytesN(
+            ScSpecTypeBytesN {
+                n: 32,
+            },
+        )
+        StringM(Commitment (hash) to the off-chain KYB bundle.)
+      • issued_at: U64
+        StringM(Ledger timestamp (unix seconds) of issuance.)
+      • kyb_status: Udt(
+            ScSpecTypeUdt {
+                name: StringM(KybStatus),
+            },
+        )
+      • loans_repaid: U32
+        StringM(Lifetime loans fully repaid.)
+      • loans_total: U32
+        StringM(Lifetime loans taken.)
+      • metadata_uri: String
+        StringM(Pointer to off-chain identity metadata (display name, theme). Deliberately\n**not** credit information: colours and styling are never stored here.)
+      • on_time_streak: U32
+        StringM(Consecutive on-time repayments.)
+      • owner: Address
+        StringM(The business's Stellar account. Immutable.)
+      • passport_id: U64
+        StringM(Sequential, contract-unique identifier assigned at issuance.)
+      • risk_band: Udt(
+            ScSpecTypeUdt {
+                name: StringM(RiskBand),
+            },
+        )
+      • score: U32
+        StringM(Credit reputation score, `0..=SCORE_MAX`.)
+      • status: Udt(
+            ScSpecTypeUdt {
+                name: StringM(PassportStatus),
+            },
+        )
+      • updated_at: U64
+        StringM(Ledger timestamp (unix seconds) of last mutation.)
+
+ • Enum: RiskBand
+     Docs: Risk tier derived from the score. `A` is the lowest risk (best terms), `E` the highest.
+     Cases:
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(A),
+            value: 0,
+        }
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(B),
+            value: 1,
+        }
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(C),
+            value: 2,
+        }
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(D),
+            value: 3,
+        }
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(E),
+            value: 4,
+        }
+
+ • Enum: KybStatus
+     Docs: KYB (Know-Your-Business) lifecycle, mirroring the SEP-12 customer status model\nso a real anchor/KYB provider can be dropped in later without changing the shape.
+     Cases:
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(No KYB on file yet.),
+            name: StringM(None),
+            value: 0,
+        }
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(Submitted, under review.),
+            name: StringM(Processing),
+            value: 1,
+        }
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(Approved \xe2\x80\x94 the business is eligible to hold a Passport.),
+            name: StringM(Accepted),
+            value: 2,
+        }
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(Rejected \xe2\x80\x94 not eligible.),
+            name: StringM(Rejected),
+            value: 3,
+        }
+
+ • Struct: Credential
+     Docs: A verifiable claim attached to a Passport (e.g. `tax_reg`, `ubo_check`).\nOnly a hash of the underlying evidence is on-chain; the evidence stays off-chain.
+     Fields:
+      • data_hash: BytesN(
+            ScSpecTypeBytesN {
+                n: 32,
+            },
+        )
+        StringM(Commitment (hash) to the off-chain evidence.)
+      • expires_at: U64
+        StringM(Ledger timestamp (unix seconds) after which the claim no longer holds.\nA verifier must check it; `is_credential_valid` does.)
+      • issued_at: U64
+        StringM(Ledger timestamp (unix seconds) when it was attested.)
+      • issuer: Address
+        StringM(The issuer that attested it.)
+      • kind: Symbol
+        StringM(Short identifier of the claim type (a Soroban `Symbol`).)
+      • status: Udt(
+            ScSpecTypeUdt {
+                name: StringM(CredentialStatus),
+            },
+        )
+
+ • Enum: PassportStatus
+     Docs: Lifecycle of a Passport. Non-transferable credentials still need a way to be\nsuspended (investigation, expired KYB) or withdrawn (fraud) \xe2\x80\x94 ownership never\nmoves, only this status does.
+     Cases:
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(Normal operation.),
+            name: StringM(Active),
+            value: 0,
+        }
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(Temporarily suspended by the issuer: still readable, but reputation and\nmetadata cannot change and no credentials can be added. Reversible.),
+            name: StringM(Frozen),
+            value: 1,
+        }
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(Permanently withdrawn by the issuer. Terminal.),
+            name: StringM(Revoked),
+            value: 2,
+        }
+
+ • Enum: CredentialStatus
+     Docs: Lifecycle of a single credential attached to a Passport.
+     Cases:
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(Active),
+            value: 0,
+        }
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(Withdrawn by the issuer. Kept as an audit trail, never deleted.),
+            name: StringM(Revoked),
+            value: 1,
+        }
+
+
