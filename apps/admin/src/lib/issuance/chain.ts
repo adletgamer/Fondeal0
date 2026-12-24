@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import { PassportClient } from '@fondealo/sdk/passport';
 import { rpc, TransactionBuilder, type Transaction } from '@stellar/stellar-sdk';
 import { normalizeHash } from './eligibility';
@@ -40,7 +41,7 @@ export class PassportChain {
 
   async submit(signedXdr: string, expectedHash: string): Promise<void> {
     const tx = TransactionBuilder.fromXDR(signedXdr, this.config.networkPassphrase) as Transaction;
-    if (tx.hash().toString('hex') !== expectedHash)
+    if (Buffer.from(tx.hash()).toString('hex') !== expectedHash)
       throw new Error('Stored transaction hash mismatch');
     const result = await this.rpc.sendTransaction(tx);
     if (result.status === 'ERROR') throw new Error('Soroban RPC rejected signed transaction');
