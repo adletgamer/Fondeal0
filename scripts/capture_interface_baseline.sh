@@ -9,7 +9,7 @@
 # Needs stellar-cli on PATH and the pinned Rust toolchain with the wasm32v1-none
 # target (both set up by `rustup` from rust-toolchain.toml).
 # Output (default docs/upgrade-baseline/interface/):
-#   <contract>.inspect.txt   `stellar contract inspect` output
+#   <contract>.interface.rs  `stellar contract info interface` output
 #   <contract>.sha256        SHA-256 and size of the built Wasm
 #   VERSIONS.txt             tool versions used
 set -euo pipefail
@@ -20,8 +20,8 @@ mkdir -p "$OUT"
 
 command -v stellar >/dev/null || { echo "error: stellar-cli not found on PATH" >&2; exit 1; }
 
-cargo build --manifest-path "$ROOT/packages/soroban/Cargo.toml" \
-  --target wasm32v1-none --release --locked
+WASM_DIR="$ROOT/packages/soroban/target/stellar-build"
+stellar contract build --locked --manifest-path "$ROOT/packages/soroban/Cargo.toml" --out-dir "$WASM_DIR"
 
 {
   echo "date: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -30,11 +30,10 @@ cargo build --manifest-path "$ROOT/packages/soroban/Cargo.toml" \
   stellar --version | head -1
 } > "$OUT/VERSIONS.txt"
 
-WASM_DIR="$ROOT/packages/soroban/target/wasm32v1-none/release"
 for name in business_passport credit_score loan_escrow; do
   wasm="$WASM_DIR/$name.wasm"
   [ -s "$wasm" ] || { echo "error: $wasm not built" >&2; exit 1; }
-  stellar contract inspect --wasm "$wasm" > "$OUT/$name.inspect.txt"
+  stellar contract info interface --wasm "$wasm" > "$OUT/$name.interface.rs"
   printf '%s  %s bytes  %s\n' "$(sha256sum "$wasm" | cut -d' ' -f1)" "$(wc -c < "$wasm")" "$name.wasm" > "$OUT/$name.sha256"
   echo "captured $name"
 done
