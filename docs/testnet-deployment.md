@@ -29,7 +29,7 @@ Never use a Mainnet key. Never commit a secret. The manifest holds only public a
 ### Create the wallets (once)
 
 ```bash
-cargo install --locked stellar-cli --version 28.1.0 --no-default-features
+cargo install --locked stellar-cli --version 30.1.0 --no-default-features
 ./scripts/deploy_testnet.sh --wallets-only
 ```
 
@@ -49,7 +49,7 @@ The deployment runs on GitHub, not on your machine, and every run needs your app
 Needs Rust (the repo pins the version), node 22, and:
 
 ```bash
-cargo install --locked stellar-cli --version 28.1.0 --no-default-features
+cargo install --locked stellar-cli --version 30.1.0 --no-default-features
 ```
 
 Then, from the repository root:

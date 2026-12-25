@@ -48,9 +48,9 @@ and exact-authorization negatives for every role.
 cargo test                                   # native unit tests
 cargo fmt --all --check                      # formatting
 cargo clippy --all-targets -- -D warnings    # lints
-cargo build --target wasm32v1-none --release   # build wasm
+stellar contract build --locked                # build wasm (stellar-cli 30+)
 ```
 
 Deploy to Testnet with `scripts/deploy_testnet.sh` and check it with
-`scripts/verify_testnet.sh` (requires `stellar-cli` 28.1.0). Runbook:
+`scripts/verify_testnet.sh` (requires `stellar-cli` 30.1.0). Runbook:
 [`docs/testnet-deployment.md`](../../docs/testnet-deployment.md).

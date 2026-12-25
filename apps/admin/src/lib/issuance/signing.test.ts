@@ -9,6 +9,8 @@ import {
 } from '@stellar/stellar-sdk';
 import { attachVerifiedIssuerSignature } from './signing';
 
+const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString('hex');
+
 describe('external issuer signature boundary', () => {
   it('accepts only a valid signature from the transaction source', () => {
     const issuer = Keypair.random();
@@ -21,19 +23,19 @@ describe('external issuer signature boundary', () => {
       .setTimeout(60)
       .build();
     const unsignedXdr = unsigned.toXDR();
-    const signature = issuer.sign(unsigned.hash()).toString('hex');
+    const signature = hex(issuer.sign(unsigned.hash()));
     const signed = attachVerifiedIssuerSignature(
       unsignedXdr,
       signature,
       issuer.publicKey(),
       Networks.TESTNET,
     );
-    expect(signed.hash).toBe(unsigned.hash().toString('hex'));
+    expect(signed.hash).toBe(hex(unsigned.hash()));
     expect(signed.signedXdr).not.toBe(unsignedXdr);
     expect(() =>
       attachVerifiedIssuerSignature(
         unsignedXdr,
-        wrong.sign(unsigned.hash()).toString('hex'),
+        hex(wrong.sign(unsigned.hash())),
         issuer.publicKey(),
         Networks.TESTNET,
       ),

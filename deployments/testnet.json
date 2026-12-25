@@ -3,9 +3,9 @@
   "note": "Public data only. Stellar Testnet is reset periodically; these ids are not permanent.",
   "network": "testnet",
   "networkPassphrase": "Test SDF Network ; September 2015",
-  "deployedAt": "2026-12-04T17:53:37Z",
-  "gitCommit": "77e8601c094c4947e0fec864ace8a60ef2da0334",
-  "stellarCli": "stellar 28.0.0 (300aaf69ab100536678bdb641428b06f06b318ea)",
+  "deployedAt": "2026-12-24T20:45:01Z",
+  "gitCommit": "60f18d2b1d34cf40556f85a7b319987427abe544",
+  "stellarCli": "stellar 30.1.0 (91ab0ef30cfe5c01264433970f496d54fac70b7a)",
   "roles": {
     "admin": "GD3E2HEMKTQ2N4KEVG6ZNVV2NC5YOWZTVAMGJXZJKA3TTMJ47CJHSRQT",
     "issuer": "GDKXQFREA76LXIH7Y2SLDTZCG65GD5QMWQQASYSZHGHDKLRESG6TY4ZG",
@@ -18,20 +18,20 @@
   },
   "contracts": {
     "businessPassport": {
-      "id": "CDNOZY7IWDB4TLH7AKXQGVRLKZYW5EABFRSKZ5ASZM5ERSJQEWS7BTMC",
-      "wasmHash": "9b8508bd7b27417be7ab8bfad16adce7dffac56c0d4b5999ed600220bd3d7a4a"
+      "id": "CD3CX3AA2F3LYPUI6H5EG5VCGJ7VQ3YEGWCYRLGP526DHSGTO6PXEXYV",
+      "wasmHash": "4a7b8a0e191c576a08fd2c046da49ee100ffb0b251b4d05db6a0f986b514b001"
     },
     "reputation": {
-      "id": "CBBJMZGC7APZHXQVDLRJG7F6KUFOC3YO7CKSZ43KTL5UJXD4GCAPZ4XT",
-      "wasmHash": "09cf4fd32d9f09dfd430d84091f5d854bb78c139eba1a8daa5efe530c15f9d13"
+      "id": "CDZVGWY6V5WH5SJBPDHNVDOLMZUTY6HMALNXWVC2HBQJCN46DFGSDMNT",
+      "wasmHash": "7d1a44bfcda9641d2dad05218e8dde0b687ce91f2582d2f27d2412b590f8ad08"
     },
     "loanEscrow": {
-      "id": "CCZOPJBPVCDNDCX6WYK2VJ6RSZNENGVWTUERS2FILS6VCTSXUTC7FJ2R",
-      "wasmHash": "fb3fd5d56dcd6cb47a2c74648fef6c5b9de0664b00c0a921aa0e2e2841032b58"
+      "id": "CBISZ3M46ZVPXUBIXW5VSOX2IIFNFWB5SMNJPLBPGN5BAR253DL23VQS",
+      "wasmHash": "4e68795ea26e99393fd0ef3026f184260a3d42804420ce2ecedbdc8771717d75"
     }
   },
   "wiring": {
-    "business_passport.reputation_manager": "CBBJMZGC7APZHXQVDLRJG7F6KUFOC3YO7CKSZ43KTL5UJXD4GCAPZ4XT",
-    "credit_score.reporter": "CCZOPJBPVCDNDCX6WYK2VJ6RSZNENGVWTUERS2FILS6VCTSXUTC7FJ2R"
+    "business_passport.reputation_manager": "CDZVGWY6V5WH5SJBPDHNVDOLMZUTY6HMALNXWVC2HBQJCN46DFGSDMNT",
+    "credit_score.reporter": "CBISZ3M46ZVPXUBIXW5VSOX2IIFNFWB5SMNJPLBPGN5BAR253DL23VQS"
   }
 }
