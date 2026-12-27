@@ -1,32 +1,10 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { JetBrains_Mono, Onest, Unbounded } from 'next/font/google';
 import { PrivyProviders } from '@/components/privy-providers';
+import { jetbrainsMono, onest, onestExt, unbounded, unboundedExt } from '@/lib/fonts';
 import { THEME_INIT_SCRIPT } from '@/lib/theme';
 import '@fondealo/ui/styles.css';
 import './globals.css';
-
-// Identity type (docs/brand/identity.md): Onest for text and app headings,
-// Unbounded for the wordmark and marketing display lines only.
-const onest = Onest({
-  subsets: ['latin', 'latin-ext'],
-  variable: '--font-sans',
-  display: 'swap',
-});
-
-const unbounded = Unbounded({
-  subsets: ['latin', 'latin-ext'],
-  weight: ['500', '600', '700'],
-  variable: '--font-brand',
-  display: 'swap',
-});
-
-// Ledger type: addresses, hashes, amounts — inside the app only.
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ['latin'],
-  variable: '--font-mono',
-  display: 'swap',
-});
 
 const title = 'Fondealo — Tu empresa tiene potencial. Hazlo visible.';
 const description =
@@ -67,7 +45,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       lang="es-PE"
       data-theme="dark"
       suppressHydrationWarning
-      className={`${onest.variable} ${unbounded.variable} ${jetbrainsMono.variable}`}
+      className={`${onest.variable} ${onestExt.variable} ${unbounded.variable} ${unboundedExt.variable} ${jetbrainsMono.variable}`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
