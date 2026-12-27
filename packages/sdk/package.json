@@ -22,9 +22,9 @@
     "build": "tsc"
   },
   "dependencies": {
-    "@creit.tech/stellar-wallets-kit": "^2.6.0",
+    "@creit.tech/stellar-wallets-kit": "^2.8.0",
     "@fondealo/types": "workspace:*",
-    "@stellar/stellar-sdk": "^16.3.0",
+    "@stellar/stellar-sdk": "^17.5.0",
     "buffer": "^6.0.3"
   },
   "devDependencies": {

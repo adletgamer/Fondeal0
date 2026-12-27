@@ -1,0 +1,970 @@
+Env Meta: AAAAAAAAABsAAAAA
+ • Protocol Version: 27
+
+Contract Meta:
+ • rsver: 1.93.1
+ • rssdkver: 27.0.6#60926a20d1f9f0a669d5fe551636f42a1302f0c0
+
+Contract Spec:
+ • Function: get
+     Docs: Read a Passport. Public \xe2\x80\x94 this is the composable trust primitive.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(business),
+                 type_: Address,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Option(
+                 ScSpecTypeOption {
+                     value_type: Udt(
+                         ScSpecTypeUdt {
+                             name: StringM(Passport),
+                         },
+                     ),
+                 },
+             ),
+         ],
+     )
+
+ • Function: admin
+     Docs: Current admin. Public.
+     Inputs: VecM(
+         [],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Address,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: issue
+     Docs: Issue a Passport for `business`. Issuer-gated. Fails if one already exists.\n`initial_score` is bounded to `0..=SCORE_MAX`; the initial risk band is\nderived from it. Only businesses with `KybStatus::Accepted` may be issued.\nThe Passport starts `Active` with an empty `metadata_uri`.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(business),
+                 type_: Address,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(kyb_status),
+                 type_: Udt(
+                     ScSpecTypeUdt {
+                         name: StringM(KybStatus),
+                     },
+                 ),
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(initial_score),
+                 type_: U32,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(data_hash),
+                 type_: BytesN(
+                     ScSpecTypeBytesN {
+                         n: 32,
+                     },
+                 ),
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: exists
+     Docs: Whether a Passport exists for `business`. Public.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(business),
+                 type_: Address,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Bool,
+         ],
+     )
+
+ • Function: freeze
+     Docs: Suspend a Passport (`Active` \xe2\x86\x92 `Frozen`). Issuer-gated, reversible.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(business),
+                 type_: Address,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: issuer
+     Docs: Current issuer. Public.
+     Inputs: VecM(
+         [],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Address,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: revoke
+     Docs: Permanently withdraw a Passport (`Active`/`Frozen` \xe2\x86\x92 `Revoked`).\nIssuer-gated, terminal.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(business),
+                 type_: Address,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: set_kyb
+     Docs: Update KYB status of an existing Passport. Issuer-gated. A revoked\nPassport cannot be changed.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(business),
+                 type_: Address,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(status),
+                 type_: Udt(
+                     ScSpecTypeUdt {
+                         name: StringM(KybStatus),
+                     },
+                 ),
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: bump_ttl
+     Docs: Extend the TTL of a Passport (and the contract instance) to keep reputation\nalive across long inactivity. Public \xe2\x80\x94 anyone may pay to keep a record warm.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(business),
+                 type_: Address,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: unfreeze
+     Docs: Lift a suspension (`Frozen` \xe2\x86\x92 `Active`). Issuer-gated.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(business),
+                 type_: Address,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: is_active
+     Docs: Whether `business` holds a Passport that is currently `Active`. Public \xe2\x80\x94\nother contracts (e.g. an escrow) can gate on this instead of decoding the\nwhole struct.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(business),
+                 type_: Address,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Bool,
+         ],
+     )
+
+ • Function: set_issuer
+     Docs: Rotate the issuer. Admin-gated. The issuer may never be the admin.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(new_issuer),
+                 type_: Address,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: credentials
+     Docs: Every credential attached to `business`, in attachment order. Public.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(business),
+                 type_: Address,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Vec(
+                 ScSpecTypeVec {
+                     element_type: Udt(
+                         ScSpecTypeUdt {
+                             name: StringM(Credential),
+                         },
+                     ),
+                 },
+             ),
+         ],
+     )
+
+ • Function: accept_admin
+     Docs: Step two: the proposed admin accepts and becomes admin.
+     Inputs: VecM(
+         [],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: __constructor
+     Docs: Fix the roles at deployment. Runs atomically with the deploy, so nobody\ncan initialize the contract first. The admin may not also be the issuer.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(admin),
+                 type_: Address,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(issuer),
+                 type_: Address,
+             },
+         ],
+     )
+     Output: VecM(
+         [],
+     )
+
+ • Function: pending_admin
+     Docs: The admin proposed by `propose_admin`, if a handover is in progress. Public.
+     Inputs: VecM(
+         [],
+     )
+     Output: VecM(
+         [
+             Option(
+                 ScSpecTypeOption {
+                     value_type: Address,
+                 },
+             ),
+         ],
+     )
+
+ • Function: propose_admin
+     Docs: Step one of an admin handover. Admin-gated. Nothing changes until the\nproposed address accepts, so a typo cannot lock the contract.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(proposed),
+                 type_: Address,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: add_credential
+     Docs: Attach a verifiable credential (e.g. `KYB`) to an `Active` Passport, valid\nuntil `expires_at` (ledger seconds, must be in the future). Issuer-gated.\nA kind that was revoked or has expired can be attached again (renewal);\nan active, unexpired one cannot be overwritten. Every attachment and\nrevocation is an event, which is the audit trail.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(business),
+                 type_: Address,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(kind),
+                 type_: Symbol,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(data_hash),
+                 type_: BytesN(
+                     ScSpecTypeBytesN {
+                         n: 32,
+                     },
+                 ),
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(expires_at),
+                 type_: U64,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: get_credential
+     Docs: Read one credential. Public.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(business),
+                 type_: Address,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(kind),
+                 type_: Symbol,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Option(
+                 ScSpecTypeOption {
+                     value_type: Udt(
+                         ScSpecTypeUdt {
+                             name: StringM(Credential),
+                         },
+                     ),
+                 },
+             ),
+         ],
+     )
+
+ • Function: update_metadata
+     Docs: Point the Passport at off-chain identity metadata (display name, theme,\npattern). **Owner-gated**: only the business itself can restyle its own\nPassport, and only while it is `Active`. This touches no credit field.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(business),
+                 type_: Address,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(metadata_uri),
+                 type_: String,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: apply_reputation
+     Docs: Apply a reputation update from the Fondealo score engine (the product\nspec's `update_score`). Reputation-manager gated (the `credit_score`\ncontract). The score contract computes the new values; the Passport is the\nstore of record. `score` is bounded and the risk band is re-derived. Fails\nwhile the Passport is frozen or revoked.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(business),
+                 type_: Address,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(score),
+                 type_: U32,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(loans_total),
+                 type_: U32,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(loans_repaid),
+                 type_: U32,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(on_time_streak),
+                 type_: U32,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: revoke_credential
+     Docs: Withdraw a credential. Issuer-gated. Allowed even while the Passport is\nfrozen, so a compromised claim can always be pulled.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(business),
+                 type_: Address,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(kind),
+                 type_: Symbol,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: reputation_manager
+     Docs: Current reputation manager (the `credit_score` contract). Public.
+     Inputs: VecM(
+         [],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Address,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: is_credential_valid
+     Docs: Whether `business` holds an `Active`, unexpired `kind` credential on an\n`Active` Passport. Public: what a verifier should call.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(business),
+                 type_: Address,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(kind),
+                 type_: Symbol,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Bool,
+         ],
+     )
+
+ • Function: issue_with_credential
+     Docs: ABI v2: issue the Passport and its KYB commitment in one Soroban call.\nThe existing issue/add_credential methods remain for older clients.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(business),
+                 type_: Address,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(initial_score),
+                 type_: U32,
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(data_hash),
+                 type_: BytesN(
+                     ScSpecTypeBytesN {
+                         n: 32,
+                     },
+                 ),
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(credential_hash),
+                 type_: BytesN(
+                     ScSpecTypeBytesN {
+                         n: 32,
+                     },
+                 ),
+             },
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(credential_expires_at),
+                 type_: U64,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Function: set_reputation_manager
+     Docs: Set or rotate the reputation manager (the `credit_score` contract). Admin-gated.
+     Inputs: VecM(
+         [
+             ScSpecFunctionInputV0 {
+                 doc: StringM(),
+                 name: StringM(new_manager),
+                 type_: Address,
+             },
+         ],
+     )
+     Output: VecM(
+         [
+             Result(
+                 ScSpecTypeResult {
+                     ok_type: Void,
+                     error_type: Error,
+                 },
+             ),
+         ],
+     )
+
+ • Error: Error
+     Docs: Contract error codes.
+     Cases:
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(NotInitialized),
+            value: 1,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(AlreadyInitialized),
+            value: 2,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(NotAuthorized),
+            value: 3,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(PassportNotFound),
+            value: 4,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(PassportAlreadyIssued),
+            value: 5,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(InvalidScore),
+            value: 6,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(NotAccepted),
+            value: 7,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(PassportFrozen),
+            value: 8,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(PassportRevoked),
+            value: 9,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(MetadataTooLong),
+            value: 10,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(CredentialNotFound),
+            value: 11,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(CredentialAlreadyExists),
+            value: 12,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(TooManyCredentials),
+            value: 13,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(InvalidStatusTransition),
+            value: 14,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(The admin may not also hold an operational role.),
+            name: StringM(RolesMustDiffer),
+            value: 15,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(NoPendingAdmin),
+            value: 16,
+        }
+      • ScSpecUdtErrorEnumCaseV0 {
+            doc: StringM(A credential's expiry must be in the future.),
+            name: StringM(InvalidExpiry),
+            value: 17,
+        }
+
+ • Union: DataKey
+     Docs: Storage keys. Roles live in instance storage; each Passport is a persistent\nentry keyed by the business address.\n\nTwo write roles are intentionally separated:\n- `Issuer` issues Passports, sets KYB status, and manages status and\ncredentials (the Fondealo backend / admin key acting on an approved KYB).\n- `RepManager` applies reputation updates \xe2\x80\x94 this is the `credit_score`\ncontract, which updates the Passport via a cross-contract call. It is\nunset at deployment (nobody can apply reputation) until the admin wires it.\n\nThe owner (the business) controls only its own `metadata_uri`.
+     Cases:
+      • VoidV0(
+            ScSpecUdtUnionCaseVoidV0 {
+                doc: StringM(),
+                name: StringM(Admin),
+            },
+        )
+      • VoidV0(
+            ScSpecUdtUnionCaseVoidV0 {
+                doc: StringM(An admin handover in progress (two-step: propose, then accept).),
+                name: StringM(PendingAdmin),
+            },
+        )
+      • VoidV0(
+            ScSpecUdtUnionCaseVoidV0 {
+                doc: StringM(),
+                name: StringM(Issuer),
+            },
+        )
+      • VoidV0(
+            ScSpecUdtUnionCaseVoidV0 {
+                doc: StringM(),
+                name: StringM(RepManager),
+            },
+        )
+      • VoidV0(
+            ScSpecUdtUnionCaseVoidV0 {
+                doc: StringM(Next `passport_id` to hand out.),
+                name: StringM(NextId),
+            },
+        )
+      • TupleV0(
+            ScSpecUdtUnionCaseTupleV0 {
+                doc: StringM(),
+                name: StringM(Passport),
+                type_: VecM(
+                    [
+                        Address,
+                    ],
+                ),
+            },
+        )
+      • TupleV0(
+            ScSpecUdtUnionCaseTupleV0 {
+                doc: StringM(One credential, keyed by (business, kind).),
+                name: StringM(Credential),
+                type_: VecM(
+                    [
+                        Address,
+                        Symbol,
+                    ],
+                ),
+            },
+        )
+      • TupleV0(
+            ScSpecUdtUnionCaseTupleV0 {
+                doc: StringM(Ordered list of credential kinds attached to a business.),
+                name: StringM(CredentialKinds),
+                type_: VecM(
+                    [
+                        Address,
+                    ],
+                ),
+            },
+        )
+
+ • Struct: Passport
+     Docs: The on-chain Business Passport: only trust-bearing facts live here.\nPII / KYB documents live off-chain and are committed to via `data_hash`.\nRead accessors are public so any Stellar contract can consume this trust primitive.\n\nThe Passport is a **non-transferable credential**: `owner` is set once at\nissuance and no function can change it.
+     Fields:
+      • data_hash: BytesN(
+            ScSpecTypeBytesN {
+                n: 32,
+            },
+        )
+        StringM(Commitment (hash) to the off-chain KYB bundle.)
+      • issued_at: U64
+        StringM(Ledger timestamp (unix seconds) of issuance.)
+      • kyb_status: Udt(
+            ScSpecTypeUdt {
+                name: StringM(KybStatus),
+            },
+        )
+      • loans_repaid: U32
+        StringM(Lifetime loans fully repaid.)
+      • loans_total: U32
+        StringM(Lifetime loans taken.)
+      • metadata_uri: String
+        StringM(Pointer to off-chain identity metadata (display name, theme). Deliberately\n**not** credit information: colours and styling are never stored here.)
+      • on_time_streak: U32
+        StringM(Consecutive on-time repayments.)
+      • owner: Address
+        StringM(The business's Stellar account. Immutable.)
+      • passport_id: U64
+        StringM(Sequential, contract-unique identifier assigned at issuance.)
+      • risk_band: Udt(
+            ScSpecTypeUdt {
+                name: StringM(RiskBand),
+            },
+        )
+      • score: U32
+        StringM(Credit reputation score, `0..=SCORE_MAX`.)
+      • status: Udt(
+            ScSpecTypeUdt {
+                name: StringM(PassportStatus),
+            },
+        )
+      • updated_at: U64
+        StringM(Ledger timestamp (unix seconds) of last mutation.)
+
+ • Enum: RiskBand
+     Docs: Risk tier derived from the score. `A` is the lowest risk (best terms), `E` the highest.
+     Cases:
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(A),
+            value: 0,
+        }
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(B),
+            value: 1,
+        }
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(C),
+            value: 2,
+        }
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(D),
+            value: 3,
+        }
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(E),
+            value: 4,
+        }
+
+ • Enum: KybStatus
+     Docs: KYB (Know-Your-Business) lifecycle, mirroring the SEP-12 customer status model\nso a real anchor/KYB provider can be dropped in later without changing the shape.
+     Cases:
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(No KYB on file yet.),
+            name: StringM(None),
+            value: 0,
+        }
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(Submitted, under review.),
+            name: StringM(Processing),
+            value: 1,
+        }
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(Approved \xe2\x80\x94 the business is eligible to hold a Passport.),
+            name: StringM(Accepted),
+            value: 2,
+        }
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(Rejected \xe2\x80\x94 not eligible.),
+            name: StringM(Rejected),
+            value: 3,
+        }
+
+ • Struct: Credential
+     Docs: A verifiable claim attached to a Passport (e.g. `tax_reg`, `ubo_check`).\nOnly a hash of the underlying evidence is on-chain; the evidence stays off-chain.
+     Fields:
+      • data_hash: BytesN(
+            ScSpecTypeBytesN {
+                n: 32,
+            },
+        )
+        StringM(Commitment (hash) to the off-chain evidence.)
+      • expires_at: U64
+        StringM(Ledger timestamp (unix seconds) after which the claim no longer holds.\nA verifier must check it; `is_credential_valid` does.)
+      • issued_at: U64
+        StringM(Ledger timestamp (unix seconds) when it was attested.)
+      • issuer: Address
+        StringM(The issuer that attested it.)
+      • kind: Symbol
+        StringM(Short identifier of the claim type (a Soroban `Symbol`).)
+      • status: Udt(
+            ScSpecTypeUdt {
+                name: StringM(CredentialStatus),
+            },
+        )
+
+ • Enum: PassportStatus
+     Docs: Lifecycle of a Passport. Non-transferable credentials still need a way to be\nsuspended (investigation, expired KYB) or withdrawn (fraud) \xe2\x80\x94 ownership never\nmoves, only this status does.
+     Cases:
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(Normal operation.),
+            name: StringM(Active),
+            value: 0,
+        }
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(Temporarily suspended by the issuer: still readable, but reputation and\nmetadata cannot change and no credentials can be added. Reversible.),
+            name: StringM(Frozen),
+            value: 1,
+        }
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(Permanently withdrawn by the issuer. Terminal.),
+            name: StringM(Revoked),
+            value: 2,
+        }
+
+ • Enum: CredentialStatus
+     Docs: Lifecycle of a single credential attached to a Passport.
+     Cases:
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(),
+            name: StringM(Active),
+            value: 0,
+        }
+      • ScSpecUdtEnumCaseV0 {
+            doc: StringM(Withdrawn by the issuer. Kept as an audit trail, never deleted.),
+            name: StringM(Revoked),
+            value: 1,
+        }
+
+

@@ -12,7 +12,7 @@ import { Keypair, rpc, TransactionBuilder, xdr, type Transaction } from '@stella
 /** The signature-base hash an external signer must sign for this transaction. */
 export function transactionHashHex(xdrEnvelope: string, networkPassphrase: string): `0x${string}` {
   const tx = TransactionBuilder.fromXDR(xdrEnvelope, networkPassphrase) as Transaction;
-  return `0x${tx.hash().toString('hex')}`;
+  return `0x${Buffer.from(tx.hash()).toString('hex')}`;
 }
 
 export interface SubmitResult {
@@ -48,7 +48,7 @@ export async function submitSignedTransaction(
   const server = new rpc.Server(rpcUrl, { allowHttp: rpcUrl.startsWith('http://') });
   const sent = await server.sendTransaction(tx);
   if (sent.status === 'ERROR') {
-    throw new Error(`Transaction rejected: ${JSON.stringify(sent.errorResult ?? sent.status)}`);
+    throw new Error(`Transaction rejected: ${sent.errorResult?.toXDR('base64') ?? sent.status}`);
   }
 
   const deadline = Date.now() + 30_000;

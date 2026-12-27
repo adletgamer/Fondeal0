@@ -7,9 +7,10 @@
 # Setup, once (Settings -> Environments):
 #   1. Create the environment `testnet` and add yourself as a required reviewer,
 #      so every run waits for your approval.
-#   2. Add three environment secrets, each a Testnet secret key (S...) for a
+#   2. Add four environment secrets, each a Testnet secret key (S...) for a
 #      different account: STELLAR_TESTNET_ADMIN_SECRET,
-#      STELLAR_TESTNET_ISSUER_SECRET, STELLAR_TESTNET_KEEPER_SECRET.
+#      STELLAR_TESTNET_ISSUER_SECRET, STELLAR_TESTNET_KEEPER_SECRET,
+#      STELLAR_TESTNET_AUTHORIZER_SECRET.
 #      Testnet keys only. Never put a Mainnet key here.
 name: Deploy contracts to Testnet
 
@@ -52,12 +53,12 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cargo/bin/stellar
-          key: stellar-cli-28.1.0-nodefault-${{ runner.os }}
+          key: stellar-cli-30.1.0-nodefault-${{ runner.os }}
       # Without default features: no OS keyring or Ledger support (and no
       # libdbus build dependency). Keys live in the CLI's file keystore.
-      - name: Install stellar-cli 28.1.0
+      - name: Install stellar-cli 30.1.0
         if: steps.cli-cache.outputs.cache-hit != 'true'
-        run: cargo install --locked stellar-cli --version 28.1.0 --no-default-features
+        run: cargo install --locked stellar-cli --version 30.1.0 --no-default-features
 
       - uses: actions/setup-node@v4
         with:
@@ -68,8 +69,9 @@ jobs:
           ADMIN_SECRET_KEY: ${{ secrets.STELLAR_TESTNET_ADMIN_SECRET }}
           ISSUER_SECRET_KEY: ${{ secrets.STELLAR_TESTNET_ISSUER_SECRET }}
           KEEPER_SECRET_KEY: ${{ secrets.STELLAR_TESTNET_KEEPER_SECRET }}
+          AUTHORIZER_SECRET_KEY: ${{ secrets.STELLAR_TESTNET_AUTHORIZER_SECRET }}
         run: |
-          for s in ADMIN_SECRET_KEY ISSUER_SECRET_KEY KEEPER_SECRET_KEY; do
+          for s in ADMIN_SECRET_KEY ISSUER_SECRET_KEY KEEPER_SECRET_KEY AUTHORIZER_SECRET_KEY; do
             [ -n "${!s}" ] || { echo "::error::missing environment secret for $s"; exit 1; }
           done
           ./scripts/deploy_testnet.sh

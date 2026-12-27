@@ -14,7 +14,7 @@
 # apply reputation or report a loan outcome: the roles are unset, not open.
 #
 # Prerequisites: Rust (rust-toolchain.toml pins it, with the wasm32v1-none
-# target), stellar-cli 28.x, node 22, and network access to Stellar Testnet.
+# target), stellar-cli 30.x, node 22, and network access to Stellar Testnet.
 #
 # Identities live in the stellar-cli keystore under these names:
 #   fondealo-admin   rotates roles, wires contracts, pays for deployment, and
@@ -76,12 +76,12 @@ net=(--network "$NETWORK")
 # ---------------------------------------------------------------- preflight
 say "0/8 Preflight"
 command -v stellar >/dev/null ||
-  die "stellar-cli not found (cargo install --locked stellar-cli --version 28.1.0 --no-default-features)"
+  die "stellar-cli not found (cargo install --locked stellar-cli --version 30.1.0 --no-default-features)"
 command -v node >/dev/null || die "node not found"
 CLI_VERSION="$(stellar --version | head -n1)"
 case "$CLI_VERSION" in
-  *" 28."* | *" 29."*) ;;
-  *) die "stellar-cli 28.x expected, found: $CLI_VERSION" ;;
+  *" 30."*) ;;
+  *) die "stellar-cli 30.x expected, found: $CLI_VERSION" ;;
 esac
 PASSPHRASE="$(stellar network ls --long 2>/dev/null | awk -v n="$NETWORK" '
   $0 ~ "^Name: "n"$" {found=1; next}
@@ -169,7 +169,7 @@ fi
 # across machines.
 say "3/8 Build (stellar contract build)"
 rm -rf "$WASM_DIR"
-stellar contract build --manifest-path "$SOROBAN_DIR/Cargo.toml" --out-dir "$WASM_DIR" >/dev/null
+stellar contract build --locked --manifest-path "$SOROBAN_DIR/Cargo.toml" --out-dir "$WASM_DIR" >/dev/null
 sha() { sha256sum "$1" | cut -d' ' -f1; }
 PASSPORT_WASM="$WASM_DIR/business_passport.wasm"
 SCORE_WASM="$WASM_DIR/credit_score.wasm"
